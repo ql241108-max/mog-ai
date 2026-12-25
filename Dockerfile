@@ -9,6 +9,8 @@ WORKDIR /app
 # System libraries required by OpenCV & MediaPipe + curl for model download
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    libegl1 \
+    libgles2 \
     libgl1 \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
