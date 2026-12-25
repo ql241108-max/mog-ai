@@ -25,6 +25,34 @@ let cameraFacingMode = "user";
 let cameraMirror = true;
 let lightTimer = null;
 
+let videoLibraryCache = [];
+let activeVideoGroup = "Tất cả";
+
+function extractYoutubeId(url) {
+  if (!url || typeof url !== "string") return null;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      return id || null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      if (parsed.pathname === "/watch") {
+        return parsed.searchParams.get("v") || null;
+      }
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "embed" || parts[0] === "shorts") && parts[1]) {
+        return parts[1];
+      }
+    }
+  } catch {
+    const match = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
 // ==================== GOAL CHIPS MULTI-SELECT ====================
 function syncGoalChipsFromInput() {
   const input = document.getElementById("goalInput");
@@ -72,6 +100,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     document.getElementById(`tab-${target}`).classList.add("active");
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
+    if (target === "videos") loadVideoLibrary();
   });
 });
 
@@ -528,31 +557,6 @@ function renderResults(data) {
   }
 
   renderRecommendedGoals(data);
-
-function extractYoutubeId(url) {
-  if (!url || typeof url !== "string") return null;
-  try {
-    const parsed = new URL(url.trim());
-    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-    if (host === "youtu.be") {
-      const id = parsed.pathname.split("/").filter(Boolean)[0];
-      return id || null;
-    }
-    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
-      if (parsed.pathname === "/watch") {
-        return parsed.searchParams.get("v") || null;
-      }
-      const parts = parsed.pathname.split("/").filter(Boolean);
-      if ((parts[0] === "embed" || parts[0] === "shorts") && parts[1]) {
-        return parts[1];
-      }
-    }
-  } catch {
-    const match = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
-    if (match) return match[1];
-  }
-  return null;
-}
 
   const casesList = document.getElementById("casesList");
   casesList.innerHTML = "";
@@ -1074,3 +1078,159 @@ async function deleteHabit(id) {
   await fetch(`/api/habits/${id}`, { method: "DELETE" });
   loadHabits();
 }
+
+// ==================== VIDEO LIBRARY TAB ====================
+async function loadVideoLibrary() {
+  const grid = document.getElementById("videoLibraryGrid");
+  if (!grid) return;
+  if (!videoLibraryCache.length) {
+    grid.innerHTML = `<p style="color:var(--muted);margin:0">Đang tải thư viện video...</p>`;
+    try {
+      const res = await fetch("/api/videos");
+      videoLibraryCache = await parseApiResponse(res, "Không tải được thư viện video");
+    } catch (err) {
+      grid.innerHTML = `<p style="color:#fca5a5;margin:0">${err.message}</p>`;
+      return;
+    }
+  }
+  renderVideoLibrary();
+}
+
+function renderVideoLibrary() {
+  const grid = document.getElementById("videoLibraryGrid");
+  const countEl = document.getElementById("videoCountLabel");
+  const query = (document.getElementById("videoSearchInput")?.value || "").trim().toLowerCase();
+  if (!grid) return;
+
+  const filtered = videoLibraryCache.filter((v) => {
+    const matchGroup = activeVideoGroup === "Tất cả" || v.group === activeVideoGroup;
+    if (!matchGroup) return false;
+    if (!query) return true;
+    const hay = `${v.title} ${v.group} ${v.condition_name} ${(v.source_docs || []).join(" ")}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  if (countEl) countEl.textContent = `${filtered.length} video`;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<p style="color:var(--muted);margin:0">Không tìm thấy video phù hợp.</p>`;
+    return;
+  }
+
+  grid.innerHTML = "";
+  filtered.forEach((v) => {
+    const vid = extractYoutubeId(v.url);
+    const thumbUrl = vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : "";
+    const card = document.createElement("div");
+    card.className = "video-lib-card";
+
+    const mediaSlot = document.createElement("div");
+    let isPlaying = false;
+
+    const renderThumb = () => {
+      isPlaying = false;
+      mediaSlot.innerHTML = `
+        <div class="video-thumb-box" title="Bấm để phát video">
+          ${thumbUrl ? `<img src="${thumbUrl}" alt="${(v.title || "").replace(/"/g, "&quot;")}" loading="lazy" />` : ""}
+          <div class="video-play-overlay">
+            <div class="video-play-circle">▶</div>
+          </div>
+        </div>
+      `;
+      mediaSlot.querySelector(".video-thumb-box")?.addEventListener("click", renderPlayer);
+      if (watchBtn) watchBtn.textContent = "▶ Xem ngay";
+    };
+
+    const renderPlayer = () => {
+      if (!vid) {
+        window.open(v.url, "_blank", "noopener,noreferrer");
+        return;
+      }
+      isPlaying = true;
+      mediaSlot.innerHTML = `
+        <div class="video-iframe-box" style="border-radius:0">
+          <iframe
+            src="https://www.youtube.com/embed/${vid}?autoplay=1&rel=0"
+            title="${(v.title || "Video hướng dẫn").replace(/"/g, "&quot;")}"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+      `;
+      if (watchBtn) watchBtn.textContent = "✕ Đóng video";
+    };
+
+    const body = document.createElement("div");
+    body.className = "video-lib-body";
+    const srcText = (v.source_docs || []).join(", ");
+    body.innerHTML = `
+      <div class="video-lib-meta">
+        <span class="pill">${v.group || "Bài tập"}</span>
+      </div>
+      <h3 class="video-lib-title">${v.title || "Video hướng dẫn"}</h3>
+      <p class="video-lib-cond">${v.condition_name || ""}</p>
+      ${srcText ? `<div class="sources" style="margin-top:0">Nguồn: ${srcText}</div>` : ""}
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "video-lib-actions";
+
+    const watchBtn = document.createElement("button");
+    watchBtn.type = "button";
+    watchBtn.className = "btn-sec";
+    watchBtn.textContent = "▶ Xem ngay";
+    watchBtn.addEventListener("click", () => {
+      if (isPlaying) renderThumb();
+      else renderPlayer();
+    });
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "btn-sec";
+    addBtn.textContent = "+ Thêm vào Checklist";
+    addBtn.addEventListener("click", async () => {
+      addBtn.disabled = true;
+      try {
+        const res = await fetch("/api/habits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: `Tập ${v.title}`, phase: "7d" }),
+        });
+        await parseApiResponse(res, "Không thêm được vào Checklist");
+        addBtn.textContent = "Đã thêm ✓";
+      } catch (err) {
+        addBtn.disabled = false;
+        alert(err.message);
+      }
+    });
+
+    const extLink = document.createElement("a");
+    extLink.className = "video-ext-link";
+    extLink.href = v.url;
+    extLink.target = "_blank";
+    extLink.rel = "noopener noreferrer";
+    extLink.textContent = "YouTube ↗";
+
+    actions.appendChild(watchBtn);
+    actions.appendChild(addBtn);
+    actions.appendChild(extLink);
+    body.appendChild(actions);
+
+    renderThumb();
+    card.appendChild(mediaSlot);
+    card.appendChild(body);
+    grid.appendChild(card);
+  });
+}
+
+document.querySelectorAll("#videoFilterChips .goal-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("#videoFilterChips .goal-chip").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    activeVideoGroup = chip.dataset.group || "Tất cả";
+    renderVideoLibrary();
+  });
+});
+
+document.getElementById("videoSearchInput")?.addEventListener("input", renderVideoLibrary);

@@ -1,4 +1,4 @@
-const CACHE_NAME = "mog-ai-shell-v6";
+const CACHE_NAME = "mog-ai-shell-v7";
 const SHELL_ASSETS = [
   "/",
   "/manifest.json",

@@ -25,6 +25,7 @@
         <button class="tab-btn active" data-tab="analyze">Phân tích mới</button>
         <button class="tab-btn" data-tab="history">Lịch sử & So sánh</button>
         <button class="tab-btn" data-tab="habits">Checklist hằng ngày</button>
+        <button class="tab-btn" data-tab="videos">Thư viện Video</button>
       </nav>
     </header>
 
@@ -209,6 +210,32 @@
         </form>
 
         <div id="habitsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: VIDEO LIBRARY -->
+    <section id="tab-videos" class="tab-panel">
+      <div class="card">
+        <div class="video-lib-header">
+          <div>
+            <h2 style="margin:0 0 4px;font-size:1.15rem">Thư viện Video bài tập</h2>
+            <p class="subtitle">Toàn bộ video hướng dẫn trích trực tiếp từ bộ 25 tài liệu gốc — xem ngay hoặc thêm vào Checklist hằng ngày.</p>
+          </div>
+          <span id="videoCountLabel" class="pill">0 video</span>
+        </div>
+
+        <div class="video-lib-controls">
+          <div id="videoFilterChips" class="video-filter-chips">
+            <button type="button" class="goal-chip active" data-group="Tất cả">Tất cả</button>
+            <button type="button" class="goal-chip" data-group="Mắt">Mắt</button>
+            <button type="button" class="goal-chip" data-group="Hàm & Cằm">Hàm & Cằm</button>
+            <button type="button" class="goal-chip" data-group="Tư thế & Lệch mặt">Tư thế & Lệch mặt</button>
+            <button type="button" class="goal-chip" data-group="Lưỡi & Thở">Lưỡi & Thở</button>
+          </div>
+          <input id="videoSearchInput" type="text" placeholder="Tìm nhanh theo tên bài tập (vd: Chin Tuck, Mewing, Atlas...)" />
+        </div>
+
+        <div id="videoLibraryGrid" class="video-lib-grid"></div>
       </div>
     </section>
   </div>

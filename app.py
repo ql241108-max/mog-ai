@@ -230,6 +230,61 @@ async def serve_service_worker():
     )
 
 
+VIDEO_GROUP_BY_CASE = {
+    "eye_lazy_convergence": "Mắt",
+    "jaw_recessed_downswung": "Hàm & Cằm",
+    "jaw_gonial_ramus_chin": "Hàm & Cằm",
+    "face_asymmetry_posture": "Tư thế & Lệch mặt",
+    "posture_breathing_back_chain": "Tư thế & Lệch mặt",
+    "mouth_tongue_tie": "Lưỡi & Thở",
+}
+
+
+def load_all_videos() -> list[dict]:
+    if not RULES_PATH.exists():
+        return []
+    try:
+        data = json.loads(RULES_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+    seen_urls: set[str] = set()
+    items: list[dict] = []
+    for case in data.get("cases", []):
+        cid = case.get("case_id", "")
+        cat = case.get("category", "")
+        group = VIDEO_GROUP_BY_CASE.get(cid)
+        if not group:
+            if cat == "eyes":
+                group = "Mắt"
+            elif cat == "jaw_lower_third":
+                group = "Hàm & Cằm"
+            elif cat == "posture_harmony" or cat == "proportions_symmetry":
+                group = "Tư thế & Lệch mặt"
+            else:
+                group = "Lưỡi & Thở"
+
+        condition_name = str(case.get("condition_name", ""))
+        source_docs = case.get("source_docs") if isinstance(case.get("source_docs"), list) else []
+        for v in case.get("videos", []) or []:
+            if not isinstance(v, dict):
+                continue
+            url = str(v.get("url", "")).strip()
+            if not url or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            items.append(
+                {
+                    "title": str(v.get("title", "")).strip(),
+                    "url": url,
+                    "group": group,
+                    "condition_name": condition_name,
+                    "source_docs": source_docs,
+                }
+            )
+    return items
+
+
 @app.get("/api/health")
 async def health_check():
     return {
@@ -443,6 +498,11 @@ async def analyze_face(
     finally:
         del front_bytes, side_bytes, parts
         gc.collect()
+
+
+@app.get("/api/videos")
+async def list_videos():
+    return load_all_videos()
 
 
 @app.get("/api/history")
