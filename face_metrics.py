@@ -5,6 +5,7 @@ Hỗ trợ cả MediaPipe Tasks API mới (0.10.20+) lẫn solutions.face_mesh c
 
 from __future__ import annotations
 
+import gc
 import math
 from pathlib import Path
 from typing import Any, Dict, List
@@ -106,13 +107,30 @@ def analyze_front_landmarks(image_bytes: bytes) -> Dict[str, Any]:
 
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    del arr
     if img_bgr is None:
         return {"available": False, "reason": "Không thể giải mã ảnh để đo landmark."}
 
     h, w = img_bgr.shape[:2]
-    img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    max_dim = max(h, w)
+    if max_dim > 1024:
+        scale = 1024.0 / max_dim
+        img_bgr = cv2.resize(
+            img_bgr,
+            (max(1, int(w * scale)), max(1, int(h * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+        h, w = img_bgr.shape[:2]
 
-    lm, err = _extract_landmarks(img_rgb)
+    img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    del img_bgr
+
+    try:
+        lm, err = _extract_landmarks(img_rgb)
+    finally:
+        del img_rgb
+        gc.collect()
+
     if err or not lm:
         return {"available": False, "reason": err or "Không đo được landmark."}
 

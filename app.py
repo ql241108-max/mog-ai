@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import json
 import os
 import sqlite3
@@ -8,9 +9,9 @@ from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import types
@@ -54,6 +55,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Lỗi máy chủ nội bộ: {exc}"},
+    )
 
 
 def init_db() -> None:
@@ -197,12 +206,24 @@ async def health_check():
 async def measure_landmarks_only(
     front_image: UploadFile = File(..., description="Ảnh chụp thẳng để đo 478 điểm mốc MediaPipe"),
 ):
-    if front_image.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.")
-    front_bytes = await front_image.read()
-    if len(front_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Ảnh vượt quá 10MB.")
-    return analyze_front_landmarks(front_bytes)
+    front_bytes = None
+    try:
+        if front_image.content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(status_code=400, detail="Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.")
+        front_bytes = await front_image.read()
+        if len(front_bytes) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(status_code=400, detail="Ảnh vượt quá 10MB.")
+        return analyze_front_landmarks(front_bytes)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Lỗi khi đo 478 điểm mốc MediaPipe: {exc}"},
+        )
+    finally:
+        del front_bytes
+        gc.collect()
 
 
 @app.post("/api/analyze")
@@ -213,161 +234,175 @@ async def analyze_face(
     gender: str = Form("nam"),
     goal: str = Form("Cải thiện tổng thể khuôn mặt và lộ trình phát triển bền vững"),
 ):
-    if front_image.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=400, detail="Ảnh chụp thẳng chỉ hỗ trợ JPG, PNG hoặc WebP.")
-
-    front_bytes = await front_image.read()
-    if len(front_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Ảnh chụp thẳng vượt quá 10MB.")
-
-    landmarks_data = analyze_front_landmarks(front_bytes)
-    landmarks_summary_for_ai = {
-        k: v for k, v in landmarks_data.items() if k != "overlay_points"
-    }
-
-    parts = [
-        types.Part.from_bytes(data=front_bytes, mime_type=front_image.content_type),
-    ]
-
+    front_bytes = None
     side_bytes = None
-    has_side = False
-    if side_image and side_image.filename:
-        if side_image.content_type not in ALLOWED_IMAGE_TYPES:
-            raise HTTPException(status_code=400, detail="Ảnh góc nghiêng chỉ hỗ trợ JPG, PNG hoặc WebP.")
-        side_bytes = await side_image.read()
-        if len(side_bytes) > MAX_FILE_SIZE_BYTES:
-            raise HTTPException(status_code=400, detail="Ảnh góc nghiêng vượt quá 10MB.")
-        if side_bytes:
-            parts.append(types.Part.from_bytes(data=side_bytes, mime_type=side_image.content_type))
-            has_side = True
+    parts = None
+    try:
+        if front_image.content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(status_code=400, detail="Ảnh chụp thẳng chỉ hỗ trợ JPG, PNG hoặc WebP.")
 
-    user_context = (
-        f"Hãy phân tích khuôn mặt dựa trên {'2 ảnh (ảnh 1: góc thẳng, ảnh 2: góc nghiêng)' if has_side else '1 ảnh góc thẳng (chưa có ảnh góc nghiêng)'}.\n"
-        f"- Độ tuổi người dùng: {age}\n"
-        f"- Giới tính: {gender}\n"
-        f"- Mục tiêu ưu tiên: {goal}\n"
-        f"- Chỉ số đo hình học MediaPipe (478 điểm mốc): {json.dumps(landmarks_summary_for_ai, ensure_ascii=False)}\n\n"
-        "Yêu cầu bắt buộc:\n"
-        "1. Kiểm tra chất lượng ảnh trước: nếu ảnh thẳng bị lệch góc nặng, quá tối/ngược sáng, mờ nhòe hoặc che khuất không đủ rõ để đo chính xác, đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và báo thẳng lý do trong photo_quality_note thay vì đoán mò.\n"
-        "2. Chấm điểm trung thực theo phân phối chuẩn: mức trung bình của số đông là 5.0–5.5/10 (tuyệt đối không nới tay đẩy lên 7–8/10), trên 7.5 phải thực sự xuất sắc theo đúng tỉ lệ trong bộ 25 tài liệu. Cấm khen xã giao, nói giảm nói tránh hay động viên chung chung.\n"
-        "3. Trích dẫn trực tiếp số đo MediaPipe (ESR, độ đối xứng %, 3 tầng mặt, Canthal Tilt, fWHR) và chỉ thẳng từng điểm yếu thực tế trên ảnh (lệch tỉ lệ, góc hàm, mỡ mặt/bloat, vùng mắt, da, tư thế) kèm giải pháp thực tế.\n"
-        "4. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
-        "5. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
-        "6. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
-        "7. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
-    )
-    parts.append(user_context)
+        front_bytes = await front_image.read()
+        if len(front_bytes) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(status_code=400, detail="Ảnh chụp thẳng vượt quá 10MB.")
 
-    client = get_gemini_client()
-    primary_model = get_model_name()
-    candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
-    system_instruction = load_system_instruction()
+        landmarks_data = analyze_front_landmarks(front_bytes)
+        gc.collect()
+        landmarks_summary_for_ai = {
+            k: v for k, v in landmarks_data.items() if k != "overlay_points"
+        }
 
-    last_error = None
-    result = None
-    used_model = primary_model
+        parts = [
+            types.Part.from_bytes(data=front_bytes, mime_type=front_image.content_type),
+        ]
 
-    for idx, model_name in enumerate(candidate_models):
-        attempts = 2 if idx == 0 else 1
-        for attempt in range(attempts):
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=parts,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        response_mime_type="application/json",
-                        temperature=0.15,
-                    ),
-                )
-                raw_text = (response.text or "").strip()
-                result = json.loads(raw_text)
-                used_model = model_name
-                break
-            except json.JSONDecodeError as exc:
-                raise HTTPException(
-                    status_code=502,
-                    detail=f"Gemini ({model_name}) trả về dữ liệu không phải JSON hợp lệ: {exc}",
-                )
-            except Exception as exc:
-                last_error = exc
-                err_str = str(exc)
-                if "404" in err_str or "NOT_FOUND" in err_str:
+        has_side = False
+        if side_image and side_image.filename:
+            if side_image.content_type not in ALLOWED_IMAGE_TYPES:
+                raise HTTPException(status_code=400, detail="Ảnh góc nghiêng chỉ hỗ trợ JPG, PNG hoặc WebP.")
+            side_bytes = await side_image.read()
+            if len(side_bytes) > MAX_FILE_SIZE_BYTES:
+                raise HTTPException(status_code=400, detail="Ảnh góc nghiêng vượt quá 10MB.")
+            if side_bytes:
+                parts.append(types.Part.from_bytes(data=side_bytes, mime_type=side_image.content_type))
+                has_side = True
+
+        user_context = (
+            f"Hãy phân tích khuôn mặt dựa trên {'2 ảnh (ảnh 1: góc thẳng, ảnh 2: góc nghiêng)' if has_side else '1 ảnh góc thẳng (chưa có ảnh góc nghiêng)'}.\n"
+            f"- Độ tuổi người dùng: {age}\n"
+            f"- Giới tính: {gender}\n"
+            f"- Mục tiêu ưu tiên: {goal}\n"
+            f"- Chỉ số đo hình học MediaPipe (478 điểm mốc): {json.dumps(landmarks_summary_for_ai, ensure_ascii=False)}\n\n"
+            "Yêu cầu bắt buộc:\n"
+            "1. Kiểm tra chất lượng ảnh trước: nếu ảnh thẳng bị lệch góc nặng, quá tối/ngược sáng, mờ nhòe hoặc che khuất không đủ rõ để đo chính xác, đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và báo thẳng lý do trong photo_quality_note thay vì đoán mò.\n"
+            "2. Chấm điểm trung thực theo phân phối chuẩn: mức trung bình của số đông là 5.0–5.5/10 (tuyệt đối không nới tay đẩy lên 7–8/10), trên 7.5 phải thực sự xuất sắc theo đúng tỉ lệ trong bộ 25 tài liệu. Cấm khen xã giao, nói giảm nói tránh hay động viên chung chung.\n"
+            "3. Trích dẫn trực tiếp số đo MediaPipe (ESR, độ đối xứng %, 3 tầng mặt, Canthal Tilt, fWHR) và chỉ thẳng từng điểm yếu thực tế trên ảnh (lệch tỉ lệ, góc hàm, mỡ mặt/bloat, vùng mắt, da, tư thế) kèm giải pháp thực tế.\n"
+            "4. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
+            "5. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
+            "6. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
+            "7. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
+        )
+        parts.append(user_context)
+
+        client = get_gemini_client()
+        primary_model = get_model_name()
+        candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+        system_instruction = load_system_instruction()
+
+        last_error = None
+        result = None
+        used_model = primary_model
+
+        for idx, model_name in enumerate(candidate_models):
+            attempts = 2 if idx == 0 else 1
+            for attempt in range(attempts):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=parts,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            response_mime_type="application/json",
+                            temperature=0.15,
+                        ),
+                    )
+                    raw_text = (response.text or "").strip()
+                    result = json.loads(raw_text)
+                    used_model = model_name
                     break
-                if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
-                    await asyncio.sleep(1.5)
-                    continue
+                except json.JSONDecodeError as exc:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Gemini ({model_name}) trả về dữ liệu không phải JSON hợp lệ: {exc}",
+                    )
+                except Exception as exc:
+                    last_error = exc
+                    err_str = str(exc)
+                    if "404" in err_str or "NOT_FOUND" in err_str:
+                        break
+                    if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                        await asyncio.sleep(1.5)
+                        continue
+                    break
+            if result is not None:
                 break
-        if result is not None:
-            break
 
-    if result is None:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Các model Gemini đều đang quá tải tạm thời. Vui lòng thử lại sau vài giây. Chi tiết: {last_error}",
+        if result is None:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Các model Gemini đều đang quá tải tạm thời. Vui lòng thử lại sau vài giây. Chi tiết: {last_error}",
+            )
+
+        scan_id = uuid.uuid4().hex[:12]
+        created_at = datetime.now().isoformat(timespec="seconds")
+
+        front_ext = EXT_BY_MIME.get(front_image.content_type, ".jpg")
+        front_filename = f"{scan_id}_front{front_ext}"
+        (UPLOADS_DIR / front_filename).write_bytes(front_bytes)
+        front_url = f"/uploads/{front_filename}"
+
+        side_url = None
+        if has_side and side_bytes:
+            side_ext = EXT_BY_MIME.get(side_image.content_type, ".jpg")
+            side_filename = f"{scan_id}_side{side_ext}"
+            (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
+            side_url = f"/uploads/{side_filename}"
+
+        photo_gradable = bool(result.get("photo_gradable", True))
+        if not photo_gradable:
+            overall_score = 0.0
+            potential_score = 0.0
+        else:
+            overall_score = float(result.get("overall_score", 0.0))
+            potential_score = float(result.get("potential_score", min(9.5, round(overall_score + 1.0, 1))))
+            if potential_score < overall_score:
+                potential_score = overall_score
+
+        result["photo_gradable"] = photo_gradable
+        result["scan_id"] = scan_id
+        result["created_at"] = created_at
+        result["used_model"] = used_model
+        result["overall_score"] = round(overall_score, 1)
+        result["potential_score"] = round(potential_score, 1)
+        result["front_image_url"] = front_url
+        result["side_image_url"] = side_url
+        result["landmarks_metrics"] = landmarks_data
+
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """
+                INSERT INTO scans (
+                    id, created_at, age, gender, goal, overall_score, potential_score,
+                    used_model, front_image_url, side_image_url, landmarks_json, result_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    created_at,
+                    age,
+                    gender,
+                    goal,
+                    overall_score,
+                    potential_score,
+                    used_model,
+                    front_url,
+                    side_url,
+                    json.dumps(landmarks_data, ensure_ascii=False),
+                    json.dumps(result, ensure_ascii=False),
+                ),
+            )
+            conn.commit()
+
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Lỗi khi phân tích ảnh trên máy chủ: {exc}"},
         )
-
-    scan_id = uuid.uuid4().hex[:12]
-    created_at = datetime.now().isoformat(timespec="seconds")
-
-    front_ext = EXT_BY_MIME.get(front_image.content_type, ".jpg")
-    front_filename = f"{scan_id}_front{front_ext}"
-    (UPLOADS_DIR / front_filename).write_bytes(front_bytes)
-    front_url = f"/uploads/{front_filename}"
-
-    side_url = None
-    if has_side and side_bytes:
-        side_ext = EXT_BY_MIME.get(side_image.content_type, ".jpg")
-        side_filename = f"{scan_id}_side{side_ext}"
-        (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
-        side_url = f"/uploads/{side_filename}"
-
-    photo_gradable = bool(result.get("photo_gradable", True))
-    if not photo_gradable:
-        overall_score = 0.0
-        potential_score = 0.0
-    else:
-        overall_score = float(result.get("overall_score", 0.0))
-        potential_score = float(result.get("potential_score", min(9.5, round(overall_score + 1.0, 1))))
-        if potential_score < overall_score:
-            potential_score = overall_score
-
-    result["photo_gradable"] = photo_gradable
-    result["scan_id"] = scan_id
-    result["created_at"] = created_at
-    result["used_model"] = used_model
-    result["overall_score"] = round(overall_score, 1)
-    result["potential_score"] = round(potential_score, 1)
-    result["front_image_url"] = front_url
-    result["side_image_url"] = side_url
-    result["landmarks_metrics"] = landmarks_data
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            INSERT INTO scans (
-                id, created_at, age, gender, goal, overall_score, potential_score,
-                used_model, front_image_url, side_image_url, landmarks_json, result_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                scan_id,
-                created_at,
-                age,
-                gender,
-                goal,
-                overall_score,
-                potential_score,
-                used_model,
-                front_url,
-                side_url,
-                json.dumps(landmarks_data, ensure_ascii=False),
-                json.dumps(result, ensure_ascii=False),
-            ),
-        )
-        conn.commit()
-
-    return result
+    finally:
+        del front_bytes, side_bytes, parts
+        gc.collect()
 
 
 @app.get("/api/history")

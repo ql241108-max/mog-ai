@@ -75,6 +75,76 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   });
 });
 
+// ==================== IMAGE COMPRESSION & SAFE API PARSE ====================
+async function compressImageFile(file, maxSide = 1024, quality = 0.85) {
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+    if (!width || !height) return file;
+
+    const longest = Math.max(width, height);
+    if (longest > maxSide) {
+      const scale = maxSide / longest;
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", quality)
+    );
+    if (!blob) return file;
+
+    const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+async function parseApiResponse(res, fallbackMsg = "Yêu cầu thất bại.") {
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  if (contentType.includes("application/json")) {
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || `${fallbackMsg} (HTTP ${res.status})`);
+    }
+    return data;
+  }
+
+  // Server returned non-JSON (e.g. Render 502/503/504 HTML error page)
+  await res.text().catch(() => "");
+  if (res.status === 502 || res.status === 503) {
+    throw new Error(
+      `Lỗi máy chủ (HTTP ${res.status}): Server đang khởi động lại hoặc quá tải tạm thời. Vui lòng thử lại sau 10–15 giây.`
+    );
+  }
+  if (res.status === 504) {
+    throw new Error(
+      `Lỗi máy chủ (HTTP 504): Quá thời gian xử lý (Timeout). Hãy thử lại hoặc dùng ảnh nhẹ hơn.`
+    );
+  }
+  throw new Error(
+    `${fallbackMsg} (HTTP ${res.status} — máy chủ trả về dữ liệu không phải JSON).`
+  );
+}
+
 // ==================== FILE INPUT & LIVE MEDIAPIPE MEASURE ====================
 document.getElementById("frontInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -91,25 +161,27 @@ document.getElementById("toggleOverlayBtn").addEventListener("click", () => {
   drawLandmarkOverlay();
 });
 
-function setFrontFile(file) {
-  frontFileObj = file;
+async function setFrontFile(file) {
+  const compressed = await compressImageFile(file, 1024, 0.85);
+  frontFileObj = compressed;
   const img = document.getElementById("frontPreview");
   const wrap = document.getElementById("frontPreviewWrap");
   img.onload = () => {
     wrap.style.display = "flex";
-    measureFrontLandmarks(file);
+    measureFrontLandmarks(compressed);
   };
-  img.src = URL.createObjectURL(file);
+  img.src = URL.createObjectURL(compressed);
 }
 
-function setSideFile(file) {
-  sideFileObj = file;
+async function setSideFile(file) {
+  const compressed = await compressImageFile(file, 1024, 0.85);
+  sideFileObj = compressed;
   const img = document.getElementById("sidePreview");
   const wrap = document.getElementById("sidePreviewWrap");
   img.onload = () => {
     wrap.style.display = "flex";
   };
-  img.src = URL.createObjectURL(file);
+  img.src = URL.createObjectURL(compressed);
 }
 
 async function measureFrontLandmarks(file) {
@@ -119,15 +191,15 @@ async function measureFrontLandmarks(file) {
   fd.append("front_image", file);
   try {
     const res = await fetch("/api/measure", { method: "POST", body: fd });
-    const data = await res.json();
+    const data = await parseApiResponse(res, "Không thể đo 478 điểm mốc");
     latestLandmarks = data;
     renderMetricsPills(data, pillsEl);
     if (data.available) {
       document.getElementById("toggleOverlayBtn").style.display = "inline-block";
       drawLandmarkOverlay();
     }
-  } catch {
-    pillsEl.innerHTML = "";
+  } catch (err) {
+    pillsEl.innerHTML = `<span class="pill warn">${err.message}</span>`;
   }
 }
 
@@ -395,8 +467,7 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
 
   try {
     const res = await fetch("/api/analyze", { method: "POST", body: formData });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Không thể phân tích ảnh.");
+    const data = await parseApiResponse(res, "Không thể phân tích ảnh");
     renderResults(data);
   } catch (err) {
     errBox.textContent = err.message;
