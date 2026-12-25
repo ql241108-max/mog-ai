@@ -81,6 +81,22 @@ async function checkAuthSession() {
   }
 }
 
+function getOrCreateDeviceId() {
+  const KEY = "mog_device_id";
+  try {
+    let id = localStorage.getItem(KEY);
+    if (!id || id.length < 16) {
+      const arr = new Uint8Array(24);
+      crypto.getRandomValues(arr);
+      id = Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(KEY, id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("accessKeyInput");
@@ -93,7 +109,10 @@ document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ access_key: input.value.trim() }),
+      body: JSON.stringify({
+        access_key: input.value.trim(),
+        device_id: getOrCreateDeviceId(),
+      }),
     });
     const data = await parseApiResponse(res, "Đăng nhập thất bại");
     input.value = "";
@@ -190,7 +209,10 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
     if (target === "videos") loadVideoLibrary();
-    if (target === "admin") loadAdminCodes();
+    if (target === "admin") {
+      loadAdminCodes();
+      loadAdminScans();
+    }
   });
 });
 
@@ -1387,16 +1409,33 @@ async function loadAdminCodes() {
             Tạo lúc: ${(it.created_at || "").replace("T", " ")}${it.activated_at ? ` • Mở lần đầu: ${it.activated_at.replace("T", " ")}` : ""}
           </div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div class="admin-actions-group">
           <button type="button" class="btn-sec copy-btn">Copy link</button>
-          <button type="button" class="btn-sec btn-danger revoke-btn" ${it.is_active ? "" : "disabled"}>${it.is_active ? "Khóa link" : "Đã khóa"}</button>
+          <button type="button" class="btn-sec unlock-btn">Mở khóa thiết bị / Reset</button>
+          <button type="button" class="btn-sec revoke-btn" ${it.is_active ? "" : "disabled"}>${it.is_active ? "Khóa link" : "Đã khóa"}</button>
+          <button type="button" class="btn-sec btn-danger delete-code-btn">Xóa</button>
         </div>
       `;
       row.querySelector(".copy-btn").addEventListener("click", (ev) => copyInviteUrl(fullUrl, ev.currentTarget));
+
+      const unlockBtn = row.querySelector(".unlock-btn");
+      unlockBtn.addEventListener("click", async () => {
+        if (!confirm(`Mở khóa thiết bị / Reset link cho "${it.label || it.code}"? Khách sẽ có thể kích hoạt lại bằng đúng link cũ.`)) return;
+        unlockBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/codes/${it.code}/unlock`, { method: "POST" });
+          await parseApiResponse(r, "Không thể mở khóa thiết bị");
+          loadAdminCodes();
+        } catch (err) {
+          unlockBtn.disabled = false;
+          alert(err.message);
+        }
+      });
+
       const revokeBtn = row.querySelector(".revoke-btn");
       if (it.is_active) {
         revokeBtn.addEventListener("click", async () => {
-          if (!confirm(`Khóa vĩnh viễn đường dẫn của "${it.label || it.code}"?`)) return;
+          if (!confirm(`Tạm khóa đường dẫn của "${it.label || it.code}"?`)) return;
           revokeBtn.disabled = true;
           try {
             const r = await fetch(`/api/admin/codes/${it.code}/revoke`, { method: "POST" });
@@ -1408,6 +1447,72 @@ async function loadAdminCodes() {
           }
         });
       }
+
+      const deleteBtn = row.querySelector(".delete-code-btn");
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm(`Xóa vĩnh viễn link "${it.label || it.code}" cùng toàn bộ ảnh và lịch sử phân tích của khách này?`)) return;
+        deleteBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/codes/${it.code}`, { method: "DELETE" });
+          await parseApiResponse(r, "Không thể xóa link khách");
+          loadAdminCodes();
+          loadAdminScans();
+        } catch (err) {
+          deleteBtn.disabled = false;
+          alert(err.message);
+        }
+      });
+
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    listEl.innerHTML = `<p style="color:#fca5a5;margin:0">${err.message}</p>`;
+  }
+}
+
+async function loadAdminScans() {
+  const listEl = document.getElementById("adminScansList");
+  if (!listEl) return;
+  listEl.innerHTML = `<p style="color:var(--muted);margin:0">Đang tải lịch sử phân tích...</p>`;
+  try {
+    const res = await fetch("/api/admin/scans");
+    const items = await parseApiResponse(res, "Không tải được danh sách lịch sử");
+    if (!items.length) {
+      listEl.innerHTML = `<p style="color:var(--muted);margin:0">Chưa có bản ghi phân tích nào trong hệ thống.</p>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    items.forEach((it) => {
+      const row = document.createElement("div");
+      row.className = "history-row";
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px">
+          <img class="history-thumb" src="${it.front_image_url || ""}" alt="thumb" />
+          <div>
+            <strong>${Number(it.overall_score || 0).toFixed(1)} / 10</strong>
+            <span class="pill" style="margin-left:6px">${it.owner_label || it.owner_code}</span>
+            <div style="font-size:0.8rem;color:var(--muted);margin-top:3px">
+              ${(it.created_at || "").replace("T", " ")} • Tuổi ${it.age ?? "-"} • ID: ${it.id}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-sec btn-danger del-scan-btn">Xóa</button>
+        </div>
+      `;
+      const delBtn = row.querySelector(".del-scan-btn");
+      delBtn.addEventListener("click", async () => {
+        if (!confirm(`Xóa vĩnh viễn bản ghi phân tích (${it.owner_label || it.owner_code} — ${(it.created_at || "").replace("T", " ")}) cùng tệp ảnh liên quan?`)) return;
+        delBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/scans/${it.id}`, { method: "DELETE" });
+          await parseApiResponse(r, "Không thể xóa bản ghi phân tích");
+          loadAdminScans();
+        } catch (err) {
+          delBtn.disabled = false;
+          alert(err.message);
+        }
+      });
       listEl.appendChild(row);
     });
   } catch (err) {

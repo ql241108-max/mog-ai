@@ -104,6 +104,12 @@ header {
   font-size: 0.8rem;
   word-break: break-all;
 }
+.admin-actions-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
 .status-unused { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
 .status-bound { background: rgba(34, 197, 94, 0.18); color: #86efac; }
 .status-revoked { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
@@ -872,10 +878,11 @@ input[type="number"], input[type="text"], select {
   .admin-link-row > div:last-child {
     width: 100%;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .admin-link-row > div:last-child .btn-sec {
-    flex: 1;
+    flex: 1 1 calc(50% - 4px);
   }
   .score-hero {
     gap: 14px;

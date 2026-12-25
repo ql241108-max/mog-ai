@@ -426,11 +426,122 @@ class NewHabitRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     access_key: str
+    device_id: Optional[str] = None
+
+
+class ActivateGuestLinkRequest(BaseModel):
+    device_id: str = ""
 
 
 class CreateInviteCodeRequest(BaseModel):
     label: str = ""
     max_scans: int = Field(default=5, ge=1, le=500)
+
+
+def _render_activate_link_html(code: str, label: str, remaining_scans: int, max_scans: int) -> HTMLResponse:
+    safe_label = (label or code).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    safe_code = code.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    html = f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>MOG AI — Kích hoạt đường dẫn</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0b0f17; color: #e6edf7; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      padding: 20px;
+    }}
+    .box {{
+      max-width: 440px; width: 100%; background: #131a26; border: 1px solid #263248;
+      border-radius: 16px; padding: 28px 22px; text-align: center;
+    }}
+    h1 {{
+      margin: 0 0 8px; font-size: 1.5rem;
+      background: linear-gradient(90deg, #60a5fa, #22d3ee);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }}
+    .sub {{ margin: 0 0 16px; color: #93a4be; font-size: 0.94rem; line-height: 1.5; }}
+    .pill {{
+      display: inline-block; padding: 5px 12px; border-radius: 99px; font-size: 0.84rem; font-weight: 700;
+      background: rgba(34, 197, 94, 0.16); border: 1px solid rgba(34, 197, 94, 0.4); color: #86efac;
+      margin-bottom: 18px;
+    }}
+    .btn {{
+      width: 100%; min-height: 48px; padding: 13px 18px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, #3b82f6, #22d3ee); color: #06101f;
+      font-weight: 700; font-size: 1rem; cursor: pointer;
+    }}
+    .btn:disabled {{ opacity: 0.6; cursor: not-allowed; }}
+    .note {{ margin-top: 12px; font-size: 0.8rem; color: #93a4be; line-height: 1.45; }}
+    .err {{
+      display: none; margin-top: 14px; padding: 11px 12px; border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca; font-size: 0.88rem; text-align: left;
+    }}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>MOG AI</h1>
+    <p class="sub">Xin chào <strong>{safe_label}</strong>.<br/>Bấm nút bên dưới để kích hoạt và mở ứng dụng trên thiết bị này.</p>
+    <div class="pill">Còn {remaining_scans} / {max_scans} lượt chấm</div>
+    <button id="activateBtn" class="btn" type="button">Bắt đầu / Kích hoạt</button>
+    <div id="errBox" class="err"></div>
+    <p class="note">Liên kết sẽ được gắn với trình duyệt trên thiết bị này (đổi 4G/Wi-Fi hay tải lại trang vẫn vào bình thường).</p>
+  </div>
+  <script>
+    function getOrCreateDeviceId() {{
+      const KEY = "mog_device_id";
+      try {{
+        let id = localStorage.getItem(KEY);
+        if (!id || id.length < 16) {{
+          const arr = new Uint8Array(24);
+          crypto.getRandomValues(arr);
+          id = Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+          localStorage.setItem(KEY, id);
+        }}
+        return id;
+      }} catch {{
+        return "fallback-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }}
+    }}
+
+    const btn = document.getElementById("activateBtn");
+    const errBox = document.getElementById("errBox");
+    btn.addEventListener("click", async () => {{
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Đang kích hoạt...";
+      try {{
+        const res = await fetch("/api/k/{safe_code}/activate", {{
+          method: "POST",
+          headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ device_id: getOrCreateDeviceId() }}),
+        }});
+        const data = await res.json().catch(() => ({{}}));
+        if (!res.ok) {{
+          throw new Error(data.detail || "Không thể kích hoạt đường dẫn này.");
+        }}
+        window.location.href = data.redirect || "/";
+      }} catch (err) {{
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Bắt đầu / Kích hoạt";
+      }}
+    }});
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=html,
+        status_code=200,
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/")
@@ -441,10 +552,59 @@ async def serve_index():
     )
 
 
+@app.head("/k/{code}")
+async def head_guest_link(code: str):
+    # Never consume or lock links on HEAD preview requests (Zalo/Messenger/FB bots)
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/k/{code}")
-async def activate_guest_link(code: str, request: Request):
+async def view_guest_link(code: str, request: Request):
+    # GET never consumes or locks the link (prevents Zalo/Messenger/FB preview bots from burning links)
+    clean_code = code.strip()
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
+            (clean_code,),
+        ).fetchone()
+
+    if not row or row["is_active"] != 1:
+        return _render_link_error_html(
+            "Đường dẫn này không tồn tại hoặc đã hết hiệu lực."
+        )
+
+    existing_hash = (row["bound_token_hash"] or "").strip()
+    if existing_hash:
+        cookie_payload = _decode_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
+        if (
+            cookie_payload
+            and cookie_payload.get("role") == "guest"
+            and cookie_payload.get("code") == clean_code
+            and hmac.compare_digest(existing_hash, _sha256_hex(str(cookie_payload.get("tok", ""))))
+        ):
+            return RedirectResponse(url="/", status_code=302)
+
+    max_scans = int(row["max_scans"])
+    used_scans = int(row["used_scans"])
+    remaining = max(0, max_scans - used_scans)
+    return _render_activate_link_html(row["code"], row["label"] or row["code"], remaining, max_scans)
+
+
+@app.post("/api/k/{code}/activate")
+async def activate_guest_link_post(
+    code: str,
+    payload: ActivateGuestLinkRequest,
+    request: Request,
+    response: Response,
+):
     clean_code = code.strip()
     _check_rate_limit(request)
+
+    device_id = (payload.device_id or "").strip()
+    if len(device_id) < 8:
+        device_id = secrets.token_urlsafe(32)
+    dev_hash = _sha256_hex(device_id)
 
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
@@ -455,16 +615,13 @@ async def activate_guest_link(code: str, request: Request):
 
         if not row or row["is_active"] != 1:
             _record_failed_attempt(request)
-            return _render_link_error_html(
-                "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+            raise HTTPException(
+                status_code=403,
+                detail="Đường dẫn này không tồn tại hoặc đã bị khóa.",
             )
 
         existing_hash = (row["bound_token_hash"] or "").strip()
-
-        # Case 1: Link not yet activated -> bind to this device & set HttpOnly Cookie
         if not existing_hash:
-            raw_tok = secrets.token_urlsafe(32)
-            tok_hash = _sha256_hex(raw_tok)
             now_str = datetime.now().isoformat(timespec="seconds")
             cur = conn.execute(
                 """
@@ -472,40 +629,54 @@ async def activate_guest_link(code: str, request: Request):
                 SET bound_token_hash = ?, activated_at = ?
                 WHERE code = ? AND is_active = 1 AND (bound_token_hash IS NULL OR bound_token_hash = '')
                 """,
-                (tok_hash, now_str, clean_code),
+                (dev_hash, now_str, clean_code),
             )
             conn.commit()
-            if cur.rowcount == 1:
-                resp = RedirectResponse(url="/", status_code=302)
-                _set_session_cookie(
-                    resp,
-                    request,
-                    {
-                        "role": "guest",
-                        "code": clean_code,
-                        "tok": raw_tok,
-                        "exp": time.time() + SESSION_MAX_AGE_SECONDS,
-                    },
+            if cur.rowcount != 1:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Đường dẫn này vừa được kích hoạt trên thiết bị khác.",
                 )
-                return resp
-            # Lost a race condition to another device
-            return _render_link_error_html(
-                "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+            _set_session_cookie(
+                response,
+                request,
+                {
+                    "role": "guest",
+                    "code": clean_code,
+                    "tok": device_id,
+                    "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+                },
             )
+            return {"ok": True, "redirect": "/"}
 
-        # Case 2: Already bound -> allow ONLY if current device cookie matches bound_token_hash
+        # Already bound: allow if localStorage device_id OR current cookie matches bound_token_hash
         cookie_payload = _decode_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
-        if (
+        cookie_matches = (
             cookie_payload
             and cookie_payload.get("role") == "guest"
             and cookie_payload.get("code") == clean_code
             and hmac.compare_digest(existing_hash, _sha256_hex(str(cookie_payload.get("tok", ""))))
-        ):
-            return RedirectResponse(url="/", status_code=302)
+        )
+        device_matches = hmac.compare_digest(existing_hash, dev_hash)
+
+        if device_matches or cookie_matches:
+            valid_tok = device_id if device_matches else str(cookie_payload.get("tok", ""))
+            _set_session_cookie(
+                response,
+                request,
+                {
+                    "role": "guest",
+                    "code": clean_code,
+                    "tok": valid_tok,
+                    "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+                },
+            )
+            return {"ok": True, "redirect": "/"}
 
         _record_failed_attempt(request)
-        return _render_link_error_html(
-            "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+        raise HTTPException(
+            status_code=403,
+            detail="Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực.",
         )
 
 
@@ -570,9 +741,11 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
             raise HTTPException(status_code=401, detail="Mã truy cập không đúng hoặc đã hết hiệu lực.")
 
         existing_hash = (row["bound_token_hash"] or "").strip()
+        req_device_id = (payload.device_id or "").strip()
+        raw_tok = req_device_id if len(req_device_id) >= 8 else secrets.token_urlsafe(32)
+        tok_hash = _sha256_hex(raw_tok)
+
         if not existing_hash:
-            raw_tok = secrets.token_urlsafe(32)
-            tok_hash = _sha256_hex(raw_tok)
             now_str = datetime.now().isoformat(timespec="seconds")
             conn.execute(
                 "UPDATE invite_codes SET bound_token_hash = ?, activated_at = ? WHERE code = ?",
@@ -591,17 +764,30 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
             )
         else:
             cookie_payload = _decode_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
-            if not (
+            cookie_matches = (
                 cookie_payload
                 and cookie_payload.get("role") == "guest"
                 and cookie_payload.get("code") == guest_code
                 and hmac.compare_digest(existing_hash, _sha256_hex(str(cookie_payload.get("tok", ""))))
-            ):
+            )
+            device_matches = bool(req_device_id) and hmac.compare_digest(existing_hash, tok_hash)
+            if not (cookie_matches or device_matches):
                 _record_failed_attempt(request)
                 raise HTTPException(
                     status_code=403,
                     detail="Mã khách này đã được kích hoạt trên thiết bị khác.",
                 )
+            valid_tok = raw_tok if device_matches else str(cookie_payload.get("tok", ""))
+            _set_session_cookie(
+                response,
+                request,
+                {
+                    "role": "guest",
+                    "code": guest_code,
+                    "tok": valid_tok,
+                    "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+                },
+            )
 
         max_scans = int(row["max_scans"])
         used_scans = int(row["used_scans"])
@@ -699,6 +885,90 @@ async def admin_revoke_code(code: str, session: dict = Depends(require_admin)):
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
     return {"revoked": code, "is_active": False}
+
+
+@app.post("/api/admin/codes/{code}/unlock")
+async def admin_unlock_code(code: str, session: dict = Depends(require_admin)):
+    with sqlite3.connect(DB_PATH) as conn:
+        cur = conn.execute(
+            "UPDATE invite_codes SET bound_token_hash = NULL, activated_at = NULL, is_active = 1 WHERE code = ?",
+            (code,),
+        )
+        conn.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
+    return {"unlocked": code, "is_active": True, "status": "unused"}
+
+
+@app.delete("/api/admin/codes/{code}")
+async def admin_delete_code(code: str, session: dict = Depends(require_admin)):
+    image_urls: list[str] = []
+    with sqlite3.connect(DB_PATH) as conn:
+        exists = conn.execute("SELECT 1 FROM invite_codes WHERE code = ?", (code,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách để xóa.")
+
+        scan_rows = conn.execute(
+            "SELECT front_image_url, side_image_url FROM scans WHERE owner_code = ?",
+            (code,),
+        ).fetchall()
+        for r in scan_rows:
+            for u in r:
+                if u:
+                    image_urls.append(u)
+
+        habit_ids = [
+            r[0] for r in conn.execute("SELECT id FROM habits WHERE owner_code = ?", (code,)).fetchall()
+        ]
+        for hid in habit_ids:
+            conn.execute("DELETE FROM habit_logs WHERE habit_id = ?", (hid,))
+        conn.execute("DELETE FROM habits WHERE owner_code = ?", (code,))
+        conn.execute("DELETE FROM scans WHERE owner_code = ?", (code,))
+        conn.execute("DELETE FROM invite_codes WHERE code = ?", (code,))
+        conn.commit()
+
+    for url in image_urls:
+        file_path = UPLOADS_DIR / Path(url).name
+        if file_path.exists():
+            file_path.unlink(missing_ok=True)
+    return {"deleted": code, "deleted_images": len(image_urls)}
+
+
+@app.get("/api/admin/scans")
+async def admin_list_all_scans(session: dict = Depends(require_admin)):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            """
+            SELECT s.id, s.created_at, s.age, s.gender, s.overall_score, s.potential_score,
+                   s.owner_code, s.front_image_url, s.side_image_url,
+                   COALESCE(i.label, CASE WHEN s.owner_code = 'ADMIN' THEN 'Admin' ELSE s.owner_code END) AS owner_label
+            FROM scans s
+            LEFT JOIN invite_codes i ON i.code = s.owner_code
+            ORDER BY s.created_at DESC
+            """
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.delete("/api/admin/scans/{scan_id}")
+async def admin_delete_any_scan(scan_id: str, session: dict = Depends(require_admin)):
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT front_image_url, side_image_url FROM scans WHERE id = ?",
+            (scan_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi phân tích để xóa.")
+        conn.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
+        conn.commit()
+
+    for url in row:
+        if url:
+            file_path = UPLOADS_DIR / Path(url).name
+            if file_path.exists():
+                file_path.unlink(missing_ok=True)
+    return {"deleted": scan_id}
 
 
 @app.get("/manifest.json")
@@ -1218,14 +1488,20 @@ async def serve_protected_upload(filename: str, session: dict = Depends(require_
     expected_url = f"/uploads/{safe_name}"
     owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            """
-            SELECT 1 FROM scans
-            WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
-            LIMIT 1
-            """,
-            (owner_code, expected_url, expected_url),
-        ).fetchone()
+        if session["role"] == "admin":
+            row = conn.execute(
+                "SELECT 1 FROM scans WHERE front_image_url = ? OR side_image_url = ? LIMIT 1",
+                (expected_url, expected_url),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT 1 FROM scans
+                WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
+                LIMIT 1
+                """,
+                (owner_code, expected_url, expected_url),
+            ).fetchone()
     if not row:
         raise HTTPException(status_code=403, detail="Bạn không có quyền xem ảnh này.")
     file_path = UPLOADS_DIR / safe_name

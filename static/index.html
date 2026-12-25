@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
 <body>
   <!-- AUTH LOGIN SCREEN -->
@@ -289,6 +289,14 @@
         </div>
         <div id="adminCodesList"></div>
       </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <h2 style="margin:0;font-size:1.15rem">Quản lý toàn bộ lịch sử phân tích</h2>
+          <button type="button" class="btn-sec" onclick="loadAdminScans()">Làm mới</button>
+        </div>
+        <div id="adminScansList"></div>
+      </div>
     </section>
   </div>
 
@@ -321,7 +329,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
