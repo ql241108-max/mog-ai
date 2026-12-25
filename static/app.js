@@ -411,15 +411,30 @@ function renderResults(data) {
   latestResult = data;
   document.getElementById("results").style.display = "block";
 
+  const isGradable = data.photo_gradable !== false;
   const overall = Number(data.overall_score || 0);
   const potential = Number(data.potential_score || overall);
   const delta = Math.max(0, potential - overall);
 
-  document.getElementById("overallScore").textContent = overall.toFixed(1);
-  document.getElementById("potentialScore").textContent = potential.toFixed(1);
-  document.getElementById("potentialDelta").textContent = `+${delta.toFixed(1)} TIỀM NĂNG`;
-  document.getElementById("potentialNote").textContent = data.potential_explanation || "";
-  document.getElementById("photoNote").textContent = data.photo_quality_note || "";
+  const photoNoteEl = document.getElementById("photoNote");
+  if (!isGradable) {
+    document.getElementById("overallScore").textContent = "N/A";
+    document.getElementById("potentialScore").textContent = "N/A";
+    document.getElementById("potentialDelta").textContent = "CẦN CHỤP LẠI";
+    document.getElementById("potentialNote").textContent =
+      "Ảnh chưa đủ điều kiện chấm chính xác (lệch góc, thiếu sáng hoặc mờ). Hãy chụp lại ảnh thẳng rõ nét, đủ sáng rồi thử lại.";
+    document.getElementById("potentialNote").style.color = "#fca5a5";
+    photoNoteEl.style.color = "#fde68a";
+    photoNoteEl.textContent = data.photo_quality_note || "";
+  } else {
+    document.getElementById("overallScore").textContent = overall.toFixed(1);
+    document.getElementById("potentialScore").textContent = potential.toFixed(1);
+    document.getElementById("potentialDelta").textContent = `+${delta.toFixed(1)} TIỀM NĂNG`;
+    document.getElementById("potentialNote").style.color = "#86efac";
+    document.getElementById("potentialNote").textContent = data.potential_explanation || "";
+    photoNoteEl.style.color = "var(--muted)";
+    photoNoteEl.textContent = data.photo_quality_note || "";
+  }
 
   renderMetricsPills(data.landmarks_metrics, document.getElementById("resultMetricsPills"));
 

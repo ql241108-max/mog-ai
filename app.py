@@ -247,13 +247,14 @@ async def analyze_face(
         f"- Giới tính: {gender}\n"
         f"- Mục tiêu ưu tiên: {goal}\n"
         f"- Chỉ số đo hình học MediaPipe (478 điểm mốc): {json.dumps(landmarks_summary_for_ai, ensure_ascii=False)}\n\n"
-        "Yêu cầu:\n"
-        "1. Chấm điểm tổng (overall_score, 0-10), điểm tiềm năng tối đa thực tế (potential_score, >= overall_score) kèm potential_explanation, và điểm chi tiết 6 nhóm.\n"
-        "2. Nếu MediaPipe đo được ESR, độ đối xứng %, tỷ lệ 3 phần mặt, Canthal Tilt hoặc fWHR, hãy trích dẫn chính xác số đo đó vào phần nhận xét.\n"
-        "3. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
-        "4. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
-        "5. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
-        "6. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
+        "Yêu cầu bắt buộc:\n"
+        "1. Kiểm tra chất lượng ảnh trước: nếu ảnh thẳng bị lệch góc nặng, quá tối/ngược sáng, mờ nhòe hoặc che khuất không đủ rõ để đo chính xác, đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và báo thẳng lý do trong photo_quality_note thay vì đoán mò.\n"
+        "2. Chấm điểm trung thực theo phân phối chuẩn: mức trung bình của số đông là 5.0–5.5/10 (tuyệt đối không nới tay đẩy lên 7–8/10), trên 7.5 phải thực sự xuất sắc theo đúng tỉ lệ trong bộ 25 tài liệu. Cấm khen xã giao, nói giảm nói tránh hay động viên chung chung.\n"
+        "3. Trích dẫn trực tiếp số đo MediaPipe (ESR, độ đối xứng %, 3 tầng mặt, Canthal Tilt, fWHR) và chỉ thẳng từng điểm yếu thực tế trên ảnh (lệch tỉ lệ, góc hàm, mỡ mặt/bloat, vùng mắt, da, tư thế) kèm giải pháp thực tế.\n"
+        "4. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
+        "5. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
+        "6. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
+        "7. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
     )
     parts.append(user_context)
 
@@ -276,7 +277,7 @@ async def analyze_face(
                     config=types.GenerateContentConfig(
                         system_instruction=system_instruction,
                         response_mime_type="application/json",
-                        temperature=0.3,
+                        temperature=0.15,
                     ),
                 )
                 raw_text = (response.text or "").strip()
@@ -321,14 +322,21 @@ async def analyze_face(
         (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
         side_url = f"/uploads/{side_filename}"
 
-    overall_score = float(result.get("overall_score", 0.0))
-    potential_score = float(result.get("potential_score", min(9.5, round(overall_score + 1.2, 1))))
-    if potential_score < overall_score:
-        potential_score = overall_score
+    photo_gradable = bool(result.get("photo_gradable", True))
+    if not photo_gradable:
+        overall_score = 0.0
+        potential_score = 0.0
+    else:
+        overall_score = float(result.get("overall_score", 0.0))
+        potential_score = float(result.get("potential_score", min(9.5, round(overall_score + 1.0, 1))))
+        if potential_score < overall_score:
+            potential_score = overall_score
 
+    result["photo_gradable"] = photo_gradable
     result["scan_id"] = scan_id
     result["created_at"] = created_at
     result["used_model"] = used_model
+    result["overall_score"] = round(overall_score, 1)
     result["potential_score"] = round(potential_score, 1)
     result["front_image_url"] = front_url
     result["side_image_url"] = side_url
