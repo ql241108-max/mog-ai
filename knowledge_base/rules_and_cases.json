@@ -1,0 +1,419 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "generated_at": "2026-12-25",
+    "source_file": "tài liệu.docx",
+    "total_source_docs": 26,
+    "active_docs_count": 25,
+    "out_of_scope_docs": [
+      {
+        "doc_id": "14HdjvedXRY5HMjxPgqBxURWOaoUUTo2or158Y2j8zEU",
+        "title": "Cách học hiệu quả",
+        "reason": "Tài liệu kỹ năng học tập phổ thông, không thuộc phạm vi chấm điểm khuôn mặt & ngoại hình."
+      }
+    ],
+    "conflict_resolution_rules": [
+      {
+        "topic": "Tư thế vai và ngực",
+        "conflict": "Doc 'Lệch mặt' khuyên kéo vai ra sau, ngực mở rộng; Doc 'cải thiện tư thế(cho chad)' và 'thở' cảnh báo không gồng kéo vai/ưỡn ngực.",
+        "resolution": "Ưu tiên tư thế trung tính tự nhiên: thả lỏng vai, xương ức trung tính, sau gáy dài, thở mũi 360 độ (theo 'thở' và 'cải thiện tư thế(cho chad)')."
+      },
+      {
+        "topic": "Sữa chưa tiệt trùng / thịt sống",
+        "conflict": "Doc 'SOFTMAXXING' nhắc sữa tươi nguyên chất; Doc 'bloat mặt và cơ thể' cấm uống sữa chưa tiệt trùng và ăn thịt sống vì nguy cơ nhiễm khuẩn.",
+        "resolution": "Áp dụng quy tắc an toàn thực phẩm: chỉ dùng sữa đã tiệt trùng/an toàn vệ sinh, không khuyến nghị sữa sống hoặc thịt sống."
+      },
+      {
+        "topic": "Dùng nhiều thực phẩm bổ sung (Supplement Stack)",
+        "conflict": "Các doc Looksmaxxing liệt kê nhiều supplement; Doc 'Hướng dẫn chọn supplement' và 'Blood Circulation Maxxing' đặt giới hạn an toàn nghiêm ngặt.",
+        "resolution": "Ưu tiên ăn uống trước ('Food first, pill later'), chỉ thử 1 món đơn lẻ trong 2-4 tuần, kiểm tra trùng hoạt chất, cấm trộn nhiều chất làm loãng máu (Dầu cá + Nattokinase + Ginkgo), hỏi bác sĩ nếu dưới 18 tuổi hoặc có bệnh nền."
+      }
+    ],
+    "safety_guardrails": [
+      "Không khuyến nghị phẫu thuật xâm lấn, steroid, thuốc kê đơn (Tretinoin, Latisse, Accutane) hoặc hormone/tiền hormone (DHEA, Pregnenolone) như chỉ định y khoa; luôn đính kèm lưu ý tham khảo bác sĩ chuyên khoa.",
+      "Cảnh báo đi khám ngay với các dấu hiệu y tế: vàng lòng trắng mắt (liên quan gan/bilirubin), đầy bụng/phù nề kéo dài nhiều tuần, đau nhói ống đồng/khớp cổ, mùi cơ thể thay đổi đột ngột bất thường.",
+      "Không khuyến nghị lạm dụng hydrocortisone bôi mũi, thuốc lợi tiểu/thảo dược lợi tiểu (bồ công anh) để giảm sưng mặt, đập gót chân (heel smashing) hay bóp mạnh cơ cắn.",
+      "Phân nhánh theo độ tuổi: các mục dậy thì/GH/Mewing hiệu quả nhất dưới 25 tuổi; Ashwagandha và Tretinoin yêu cầu 18+ hoặc có chỉ định bác sĩ."
+    ]
+  },
+  "scoring_rubric": {
+    "scale": "0-10",
+    "categories": [
+      {
+        "id": "proportions_symmetry",
+        "name": "Tỉ lệ & Độ đối xứng khuôn mặt",
+        "weight": 0.25,
+        "measurement_method": "mediapipe_landmarks + vision",
+        "key_metrics": [
+          {
+            "metric": "ESR (Eye Separation Ratio / tỉ lệ mặt quan trọng)",
+            "ideal_range": "0.45 - 0.47",
+            "warning_threshold": "< 0.45",
+            "source_doc": "tỉ lệ mặt quan trọng"
+          },
+          {
+            "metric": "Độ đối xứng hai bên (lông mày, mắt, đường hàm)",
+            "ideal_range": "Cân đối, độ lệch < 3%",
+            "warning_threshold": "Lệch rõ 1 bên lông mày hoặc đường hàm",
+            "source_doc": "Lệch mặt"
+          }
+        ]
+      },
+      {
+        "id": "jaw_lower_third",
+        "name": "Hàm & 1/3 khuôn mặt dưới",
+        "weight": 0.25,
+        "measurement_method": "mediapipe_landmarks (front + side profile) + vision",
+        "key_metrics": [
+          {
+            "metric": "Gonial Angle (Góc hàm - cần ảnh góc nghiêng)",
+            "ideal_range": "115° - 130°",
+            "warning_threshold": "< 115° hoặc > 130°",
+            "source_doc": "cách cải thiện vùng hàm"
+          },
+          {
+            "metric": "Độ rõ đường viền hàm, cành hàm, cằm & nọng cằm",
+            "ideal_range": "Đường hàm sắc nét, không thụt/lẹm, không nọng cằm hay bloat",
+            "source_doc": "cách cải thiện vùng hàm"
+          }
+        ]
+      },
+      {
+        "id": "eyes",
+        "name": "Vùng mắt (lòng trắng, mi, lông mày, quầng thâm)",
+        "weight": 0.18,
+        "measurement_method": "vision + mediapipe_landmarks",
+        "key_metrics": [
+          {
+            "metric": "Độ trắng sáng lòng trắng mắt, quầng thâm, mật độ lông mày/lông mi, độ cân bằng trục mắt",
+            "ideal_range": "Lòng trắng sáng không đỏ/vàng, ít quầng thâm, lông mày dày cân đối",
+            "source_doc": "lòng trắng mắt, mắt, Blood Circulation Maxxing"
+          }
+        ]
+      },
+      {
+        "id": "skin_bloat",
+        "name": "Làn da & Độ gọn (Bloat / Puffiness)",
+        "weight": 0.17,
+        "measurement_method": "vision",
+        "key_metrics": [
+          {
+            "metric": "Độ đều màu, mụn viêm, lỗ chân lông, độ săn chắc collagen, mức độ sưng phù/giữ nước",
+            "ideal_range": "Da sáng đều, ít viêm, không sưng phù mặt",
+            "source_doc": "Tối ưu hóa quá trình sản xuất collagen cho da, bloat mặt và cơ thể, Guide sinh hoạt và ăn uống để da đẹp hơn và giảm bloat"
+          }
+        ]
+      },
+      {
+        "id": "nose_lips",
+        "name": "Mũi & Môi",
+        "weight": 0.10,
+        "measurement_method": "vision + mediapipe_landmarks",
+        "key_metrics": [
+          {
+            "metric": "Độ gọn bề mặt mũi (dầu, lỗ chân lông, đỏ viêm) và độ ẩm/căng mọng của môi",
+            "ideal_range": "Mũi gọn không bóng dầu/viêm đỏ, môi đủ ẩm và đầy đặn",
+            "source_doc": "nhỏ mũi, môi"
+          }
+        ]
+      },
+      {
+        "id": "posture_harmony",
+        "name": "Tư thế đầu–cổ & Tổng thể hài hòa",
+        "weight": 0.05,
+        "measurement_method": "vision (side/front)",
+        "key_metrics": [
+          {
+            "metric": "Tư thế đầu hướng trước (forward head posture), trục tai–vai–hông, thói quen thở mũi",
+            "ideal_range": "Đầu thẳng trục, cổ dài tự nhiên, vai thả lỏng",
+            "source_doc": "cải thiện tư thế(cho chad), thở, bài tập tốt nhất"
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "eye_red_dry",
+      "category": "eyes",
+      "condition_name": "Lòng trắng mắt đỏ, khô, kém sáng",
+      "source_docs": ["lòng trắng mắt", "mắt"],
+      "detect_signals": ["Mắt đỏ, nổi tia máu", "Bề mặt nhãn cầu khô, xỉn màu", "Người dùng hút thuốc/vape, thiếu ngủ hoặc dùng màn hình nhiều"],
+      "advice_steps": [
+        "Tránh thuốc lá, thuốc lá điện tử và các chất kích thích.",
+        "Ngủ đủ giấc và uống đủ nước hàng ngày để giảm khô và đỏ mắt.",
+        "Không dụi mắt.",
+        "Áp dụng quy tắc 20-20-20: cứ sau 20 phút nhìn màn hình, nhìn vật cách xa ít nhất 6 mét (20 feet) trong 20 giây.",
+        "Dùng nước mắt nhân tạo khi khô mắt; hàng ngày ưu tiên thuốc nhỏ mắt truyền thống (chỉ dùng loại làm trắng nhanh cho dịp đặc biệt).",
+        "Bổ sung dinh dưỡng: Omega-3, Vitamin A, Vitamin C."
+      ],
+      "warnings": ["Thuốc nhỏ mắt làm trắng có thể nguy hiểm hoặc gây đỏ tái phát nếu lạm dụng; cẩn trọng tác dụng phụ chảy nước mắt."]
+    },
+    {
+      "case_id": "eye_yellow_sclera",
+      "category": "eyes",
+      "condition_name": "Vàng lòng trắng mắt (nghi tích tụ bilirubin)",
+      "source_docs": ["lòng trắng mắt"],
+      "detect_signals": ["Lòng trắng mắt ngả vàng rõ rệt"],
+      "advice_steps": [
+        "Kiểm tra sức khỏe gan càng sớm càng tốt; đây là dấu hiệu bilirubin tích tụ do gan quá tải hoặc tổn thương."
+      ],
+      "warnings": ["Dấu hiệu y khoa cần đi khám bác sĩ, không tự xử lý bằng thuốc nhỏ mắt thẩm mỹ."]
+    },
+    {
+      "case_id": "eye_dark_circles_circulation",
+      "category": "eyes",
+      "condition_name": "Quầng thâm mắt xanh tím / da mặt xỉn nhợt do tuần hoàn máu kém",
+      "source_docs": ["Blood Circulation Maxxing: Cẩm Nang Toàn Tập"],
+      "detect_signals": ["Quầng thâm dưới mắt ánh xanh tím", "Da mặt nhợt nhạt, xám xịt dù đã dưỡng da"],
+      "advice_steps": [
+        "Tăng tuần hoàn máu: cardio 30 phút/ngày (5-7 ngày/tuần) hoặc 10.000 bước/ngày, kết hợp HIIT 2-3 lần/tuần và bài tập bắp chân (Calf raises 3 hiệp x 15-20 lần/ngày).",
+        "Đứng dậy đi lại 1-2 phút sau mỗi 30-60 phút ngồi; gác chân lên tường 10-15 phút/ngày.",
+        "Tắm nóng/lạnh luân phiên (3-5 phút nóng → 30-60 giây lạnh, lặp 3-5 vòng, kết thúc bằng lạnh).",
+        "Ăn thực phẩm giàu nitrat (củ dền, rau bó xôi, cải xoăn, cần tây), cá béo 2-3 lần/tuần, quả mọng, tỏi đập dập để 10 phút trước khi nấu.",
+        "Ngủ đủ 7-9 tiếng (tuổi teen 8-10 tiếng) trong phòng mát 15-19°C; thở mũi và tập thở 4-7-8."
+      ],
+      "warnings": ["Không dùng nước súc miệng khi uống nước ép củ dền (diệt vi khuẩn chuyển hóa NO). Cấm trộn nhiều chất làm loãng máu (Dầu cá + Nattokinase + Ginkgo)."]
+    },
+    {
+      "case_id": "eye_lashes_brows_thin",
+      "category": "eyes",
+      "condition_name": "Lông mi ngắn/thưa hoặc lông mày thưa/nhạt",
+      "source_docs": ["mắt"],
+      "detect_signals": ["Lông mi thưa ngắn", "Lông mày nhạt, thiếu độ dày"],
+      "advice_steps": [
+        "Lông mi: có thể tham khảo serum dưỡng mi The Ordinary (kinh tế) hoặc Latisse (hiệu quả cao hơn nhưng đắt).",
+        "Lông mày: bôi Minoxidil hoặc dầu thầu dầu (Castor oil) kiên trì (tác dụng chậm); hoặc kẻ lông mày để cải thiện tức thì."
+      ],
+      "warnings": ["Latisse chỉ bôi lên sợi lông mi, tránh dính vào gốc mi/da mắt vì có thể gây thâm mắt."]
+    },
+    {
+      "case_id": "eye_lazy_convergence",
+      "category": "eyes",
+      "condition_name": "Mắt không đều, mắt lười (lazy eye) hoặc lác ẩn (convergence insufficiency)",
+      "source_docs": ["mắt"],
+      "detect_signals": ["Hai trục mắt hơi lệch", "Mắt nhanh mỏi khi nhìn gần", "Khi tập Brock String thấy dây đứt đoạn hoặc chỉ thấy 1 sợi"],
+      "advice_steps": [
+        "Tập Pencil Push-Up cho hội tụ mắt.",
+        "Tập chuỗi hạt Brock (Brock String): dây dài ~1.5m xỏ 3 hạt khác màu, 1 đầu buộc cố định, 1 đầu đặt ở mũi; nhìn lần lượt từng hạt sao cho thấy 2 sợi dây giao nhau tạo chữ X ngay tại hạt đang nhìn.",
+        "Tập Up-Down, Left-Right: giữ nguyên đầu, đảo mắt hết cỡ lên–xuống–trái–phải 5-10 lần mỗi hướng."
+      ],
+      "warnings": ["Nếu mắt lác rõ hoặc nhìn đôi kéo dài, nên khám bác sĩ nhãn khoa."]
+    },
+    {
+      "case_id": "ratio_low_esr",
+      "category": "proportions_symmetry",
+      "condition_name": "Tỉ lệ khoảng cách mắt/bề rộng mặt (ESR) thấp dưới 0.45",
+      "source_docs": ["tỉ lệ mặt quan trọng"],
+      "detect_signals": ["ESR < 0.45 (chuẩn lý tưởng 0.45 - 0.47)", "Khoảng trống giữa khóe mắt ngoài và tóc mai rộng"],
+      "advice_steps": [
+        "Do tỉ lệ xương này không thể thay đổi tự nhiên, tập trung tối ưu hiệu ứng thị giác (styling).",
+        "Tạo kiểu tóc giúp trán trông hẹp hơn; ưu tiên tóc dài rẽ ngôi giữa để gom sự chú ý vào trung tâm khuôn mặt và đôi mắt.",
+        "Để dáng lông mày hơi cong/tròn, đặt gần mắt hơn và làm dày/rộng lông mày để lấp khoảng trống giữa đuôi mắt và tóc mai."
+      ],
+      "warnings": ["Giải pháp mang tính ngụy trang thị giác (styling), không làm thay đổi cấu trúc xương."]
+    },
+    {
+      "case_id": "face_asymmetry_posture",
+      "category": "proportions_symmetry",
+      "condition_name": "Lệch mặt (lệch lông mày, đường hàm, khớp cắn không đều)",
+      "source_docs": ["Lệch mặt", "bài tập tốt nhất", "Nghiêng hông+luyện cơ chày trước", "Guide ngủ đúng để phục hồi cơ thể tốt hơn"],
+      "detect_signals": ["Một bên lông mày cao hơn bên kia", "Đường viền hàm hai bên không cân đối", "Đầu nghiêng nhẹ hoặc cổ nhô về trước"],
+      "advice_steps": [
+        "Kiểm tra tư thế toàn thân (lệch hông/nghiêng xương chậu, lệch cổ): tập Pelvic Tilt (10-15 lần), Glute Bridge (3 hiệp x 12-15 lần), Dead Bug (3 hiệp x 10 cặp), RKC Plank (15-20s x 3-4 lần), giãn cơ gập hông tư thế quỳ (45-60s/bên) và xả cơ bằng Foam Roller.",
+        "Tập trục cổ–vai: Chin Tucks (giữ 5 giây, 12-15 lần x 2-3 hiệp/ngày), Neck Side-Bend Stretch (10-15s/bên), Wall Slide (10-15 lần x 2 hiệp), Doorway Stretch (20-30s x 2-3 lần).",
+        "Điều chỉnh tư thế ngủ: ưu tiên nằm ngửa với gối độ cao vừa phải. Nếu nằm nghiêng: dùng gối ôm, giữ 2 tay và 2 chân cân bằng, kẹp gối giữa 2 đầu gối và tuyệt đối không để tay/gối đẩy vào xương hàm. Tránh nằm sấp.",
+        "Nếu nghi lệch khớp xương đội (Atlas) hoặc khớp cắn nghiêm trọng, thăm khám vật lý trị liệu hoặc nha sĩ/chỉnh nha."
+      ],
+      "warnings": ["Cẩn thận chấn thương khi tập Neck Bridge (mới tập phải lót gối mềm, giữ 5-10s x 5 lần); không tự bẻ khớp cổ mạnh tại nhà."]
+    },
+    {
+      "case_id": "jaw_bloat_fat",
+      "category": "jaw_lower_third",
+      "condition_name": "Đường viền hàm mờ do mỡ mặt hoặc tích nước (bloat)",
+      "source_docs": ["cách cải thiện vùng hàm", "bloat mặt và cơ thể", "SOFTMAXXING"],
+      "detect_signals": ["Đường viền hàm không sắc nét", "Má/cằm dưới có mô mềm hoặc sưng phù", "Tỷ lệ mỡ cơ thể > 15-16%"],
+      "advice_steps": [
+        "Giảm mỡ cơ thể về vùng tối ưu (~10-12% ở nam) bằng thâm hụt calo kiểm soát, đủ protein (1.6-1.8 g/kg), cardio và tập sức mạnh.",
+        "Giảm bloat: hạn chế đồ siêu chế biến, giảm muối/đường cao vào buổi tối, tránh rượu bia và nước có gas, uống đủ nước đều trong ngày.",
+        "Ăn chậm, nhai kỹ, đi bộ nhẹ 5-15 phút sau ăn; có thể bổ sung chất xơ từ từ hoặc enzyme tiêu hóa (Bromelain) nếu hay đầy bụng.",
+        "Massage dẫn lưu bạch huyết nhẹ 2-5 phút (vuốt rất nhẹ từ giữa mặt ra tai rồi xuống cổ về xương đòn)."
+      ],
+      "warnings": ["Không dùng thuốc hoặc thảo dược lợi tiểu (như bồ công anh) để ép nhỏ mặt. Không bóp mạnh cơ cắn (gây đau và nặng TMJ)."]
+    },
+    {
+      "case_id": "jaw_recessed_downswung",
+      "category": "jaw_lower_third",
+      "condition_name": "Hàm tụt / phát triển hướng xuống (Recessed / Downswung Jaw) & thở miệng",
+      "source_docs": ["cách cải thiện vùng hàm", "cải thiện tư thế(cho chad)", "thở"],
+      "detect_signals": ["Hàm dưới tụt lùi so với trục mặt trên góc nghiêng", "Môi hay hở, có thói quen thở bằng miệng"],
+      "advice_steps": [
+        "Chuyển hoàn toàn sang thở mũi mọi lúc (kể cả khi ngủ; cân nhắc dán miệng nếu không tắc nghẽn mũi).",
+        "Duy trì tư thế lưỡi đúng (Mewing: áp nhẹ lưỡi lên vòm miệng, hàm thả lỏng, môi khép nhẹ) — hiệu quả rõ hơn ở người dưới 25 tuổi.",
+        "Kết hợp căn chỉnh tư thế cổ trung tính (Chin Tucks, cằm thu nhẹ, sau gáy dài).",
+        "Nếu vòm miệng quá hẹp không đặt vừa lưỡi hoặc trên 25 tuổi muốn cải thiện cấu trúc xương rõ rệt, cần thăm khám bác sĩ chỉnh nha (palate expander) hoặc phẫu thuật hàm mặt."
+      ],
+      "warnings": ["Trên 25 tuổi xương ít dẻo nên Mewing chủ yếu cải thiện tư thế mô mềm/cổ dưới cằm hơn là đổi cấu trúc xương."]
+    },
+    {
+      "case_id": "jaw_gonial_ramus_chin",
+      "category": "jaw_lower_third",
+      "condition_name": "Góc hàm ngoài chuẩn (115°–130°), cành hàm ngắn, nọng cằm, cằm chẻ hoặc cằm yếu",
+      "source_docs": ["cách cải thiện vùng hàm", "bài tập tốt nhất"],
+      "detect_signals": ["Gonial Angle < 115° hoặc > 130°", "Cành hàm thẳng đứng dưới tai ngắn", "Có nọng cằm (double chin)", "Có rãnh giữa cằm (butt chin)"],
+      "advice_steps": [
+        "Nọng cằm (Double chin): tập bài tập cơ xương móng (hyoid exercises), Platysma Exercise (mím môi sát răng hàm trên, kéo cơ da cổ về trước giữ 3-5s x 10-15 lần) kết hợp giảm mỡ và sửa tư thế đầu nhô.",
+        "Ngụy trang thị giác bằng râu (cho nam): để râu dê (goatee) nếu cằm lẹm, hoặc râu ngắn lởm chởm (designer stubble) để tăng độ sắc nét cho đường hàm (tránh râu quá dài dày khi còn trẻ).",
+        "Cằm chẻ: tài liệu đề cập bôi Volufiline tại rãnh cằm hoặc can thiệp thẩm mỹ.",
+        "Góc hàm / cành hàm ngắn do cấu trúc xương: cải thiện tư thế + Mewing (dưới 25 tuổi) hoặc tham khảo chuyên gia chỉnh hình/hàm mặt nếu muốn thay đổi cấu trúc."
+      ],
+      "warnings": ["Mọi can thiệp phẫu thuật (jaw implants, osteotomy, bimax) đều là phẫu thuật xâm lấn lớn, chỉ nêu để tham khảo và cần tư vấn bác sĩ chuyên khoa."]
+    },
+    {
+      "case_id": "nose_oily_pores",
+      "category": "nose_lips",
+      "condition_name": "Mũi trông to/thô do bóng dầu, lỗ chân lông to, mụn đầu đen",
+      "source_docs": ["nhỏ mũi"],
+      "detect_signals": ["Vùng mũi bóng dầu, nhiều sợi bã nhờn/mụn đầu đen", "Bề mặt da mũi sần làm cánh mũi trông bè/nặng"],
+      "advice_steps": [
+        "Routine sáng: Sữa rửa mặt dịu nhẹ → Niacinamide 4-5% (hoặc 5-10% nếu da khỏe) → Dưỡng ẩm mỏng → Kem chống nắng SPF 30-50.",
+        "Routine tối: Rửa mặt → Luân phiên BHA (Salicylic Acid 0.5-2%, 2-3 tối/tuần) HOẶC Retinoid (adapalene/retinol lượng 1 hạt đậu, 2-3 tối/tuần, thấy rõ sau 8-12 tuần) → Dưỡng ẩm.",
+        "Đắp mặt nạ đất sét (Clay mask) 1-2 lần/tuần để hút dầu (giúp mũi gọn thị giác 6-24 giờ), không để khô nứt và dưỡng ẩm ngay sau đó."
+      ],
+      "warnings": ["Tuyệt đối không lạm dụng hydrocortisone bôi mũi. Không dùng chồng BHA + Retinoid + Peel + Clay cùng lúc vì gây kích ứng đỏ/sưng mũi to hơn. Tránh Retinoid khi mang thai."]
+    },
+    {
+      "case_id": "nose_red_allergy_structural",
+      "category": "nose_lips",
+      "condition_name": "Mũi đỏ viêm (nghi rosacea), sưng do dị ứng, hoặc mũi to do cấu trúc xương/sụn",
+      "source_docs": ["nhỏ mũi"],
+      "detect_signals": ["Mũi đỏ, nóng rát, sần viêm", "Sưng nề kèm viêm mũi dị ứng", "Cánh mũi bè/xương mũi to bẩm sinh"],
+      "advice_steps": [
+        "Nếu mũi đỏ/viêm nghi rosacea nhẹ: cân nhắc Azelaic Acid 10-20%; giảm đồ cay nóng, rượu bia, đường/muối cao và tăng Omega-3.",
+        "Nếu sưng do viêm mũi/dị ứng: tránh dị nguyên, rửa mũi nước muối sinh lý và khám bác sĩ Tai Mũi Họng.",
+        "Nếu do cấu trúc xương/sụn: skincare không thu nhỏ được sụn/xương; dùng mẹo thị giác (giấy thấm dầu + phấn phủ mịn, contouring sống mũi nhẹ) và chụp ảnh bằng tiêu cự 2x-3x đặt xa mặt thay vì ống kính góc rộng sát mặt."
+      ],
+      "warnings": ["Skincare không thay đổi được kích thước xương hay sụn mũi."]
+    },
+    {
+      "case_id": "lips_thin_dry",
+      "category": "nose_lips",
+      "condition_name": "Môi mỏng, khô, nứt nẻ, thiếu căng mọng",
+      "source_docs": ["môi"],
+      "detect_signals": ["Môi khô bong tróc", "Môi xẹp, thiếu độ đầy đặn"],
+      "advice_steps": [
+        "Chải môi nhẹ nhàng bằng bàn chải đánh răng mềm để tẩy tế bào chết và kích thích tuần hoàn máu giúp môi hồng, đầy hơn tạm thời.",
+        "Thoa serum Axit Hyaluronic (HA) để cấp ẩm, tạo hiệu ứng đệm căng mọng.",
+        "Khóa ẩm bằng một lớp Vaseline để làm mịn bề mặt và tăng độ bắt sáng giúp môi trông đầy hơn."
+      ],
+      "warnings": ["Chải môi nhẹ tay tránh trầy xước/kích ứng; hiệu ứng đầy đặn mang tính tạm thời và cần duy trì đều."]
+    },
+    {
+      "case_id": "skin_collagen_aging",
+      "category": "skin_bloat",
+      "condition_name": "Da thiếu độ săn chắc, nếp nhăn sớm, cần tối ưu tổng hợp collagen",
+      "source_docs": ["Tối ưu hóa quá trình sản xuất collagen cho da"],
+      "detect_signals": ["Da kém đàn hồi, có nếp nhăn nhỏ", "Tổn thương da do ánh nắng"],
+      "advice_steps": [
+        "Ưu tiên số 1: Kem chống nắng SPF 50+ PA++++ hằng ngày (màng lọc khoáng Zinc oxide/Titanium dioxide hoặc hữu cơ thế hệ mới Uvinul/Tinosorb), bôi đủ lượng và bôi lại.",
+        "Đảm bảo dinh dưỡng nền: đủ protein, Vitamin C, kẽm, sắt, magie.",
+        "Hoạt chất bôi theo thứ tự ưu tiên: dưỡng ẩm bảo vệ hàng rào da → Tretinoin (từ 0.025%, chỉ dùng khi đủ tuổi/có tư vấn) → Vitamin C L-ascorbic acid 10-20% (pH < 3.5) kết hợp Vitamin E & Ferulic hoặc Niacinamide 5% → Peptide hỗ trợ (Matrixyl 3000 ~8% nguyên liệu, Matrixyl Synthe'6 ~2%, Madecassoside từ 0.1%).",
+        "Uống hỗ trợ (tùy chọn): Collagen peptide + Astaxanthin; cân nhắc Pycnogenol."
+      ],
+      "warnings": ["Tretinoin là thuốc kê đơn: dưới 18 tuổi hoặc có bệnh lý da bắt buộc hỏi bác sĩ da liễu. Không dùng chung cùng lúc Tretinoin + Vitamin C 20% pH thấp + Glycolic acid 20% (phá hàng rào da). Không tự peel Glycolic acid 20% thường xuyên tại nhà."]
+    },
+    {
+      "case_id": "skin_acne_bloat_lifestyle",
+      "category": "skin_bloat",
+      "condition_name": "Mặt sưng phù (puffiness), da xỉn/mụn viêm, đầy bụng do lối sống",
+      "source_docs": ["Guide sinh hoạt và ăn uống để da đẹp hơn và giảm bloat", "bloat mặt và cơ thể", "CÁCH KHÔI PHỤC SỨC KHỎE ĐƯỜNG RUỘT"],
+      "detect_signals": ["Mặt sưng vào buổi sáng", "Da xỉn màu, hay nổi mụn viêm", "Đầy hơi, nặng bụng sau ăn"],
+      "advice_steps": [
+        "Giữ đều 70-80% bốn trụ cột: ngủ 7-9 tiếng cố định giờ (22:00-23:30 đến 06:00-08:00), giảm stress (thở chậm 5 phút/ngày), ăn chậm nhai kỹ + đi bộ nhẹ 5-10 phút sau ăn, vận động đều (đi bộ hàng ngày + tập sức mạnh 2-4 buổi/tuần).",
+        "Công thức bữa ăn: protein sạch (trứng, cá béo, thịt nạc, ức gà) + rau củ dễ tiêu (bí xanh, cà rốt, dưa leo, rau bina, khoai lang) + trái cây ít nặng bụng (kiwi, dâu, việt quất, đu đủ) + chất béo tốt (dầu olive, quả bơ).",
+        "Giảm mạnh đồ siêu chế biến, ăn quá mặn buổi tối, đường cao, nước có gas, rượu bia và ăn quá khuya.",
+        "Ghi nhật ký ăn uống 1-2 tuần nếu hay đầy bụng để lọc nhóm thực phẩm nhạy cảm (sữa/lactose, FODMAP); thử thực phẩm lên men (sữa chua, kefir, kimchi) từ lượng nhỏ."
+      ],
+      "warnings": ["Nếu đầy bụng kéo dài nhiều tuần, đau bụng rõ, mụn bùng phát kèm rối loạn nội tiết hoặc phù bất thường → cần đi khám bác sĩ."]
+    },
+    {
+      "case_id": "mouth_tongue_tie",
+      "category": "jaw_lower_third",
+      "condition_name": "Nghi ngờ dính thắng lưỡi / lưỡi bị co (Tongue-Tie)",
+      "source_docs": ["mini update:phát hiện bệnh chặt lưỡi,lưỡi bị co(dính thắng lưỡi)"],
+      "detect_signals": ["Khó đưa lưỡi áp sát lên vòm miệng khi tập Mewing", "Há miệng khi ngủ, ngáy hoặc nghi ngưng thở khi ngủ"],
+      "advice_steps": [
+        "Tự kiểm tra sơ bộ biên độ nâng lưỡi (tham khảo đánh giá 5 chiều của Dr. Zaghi).",
+        "Tập các bài tập chức năng cơ miệng–lưỡi (Myofunctional Therapy) và thăm khám nha sĩ/bác sĩ chuyên khoa nếu hạn chế vận động lưỡi rõ rệt."
+      ],
+      "warnings": ["Dính thắng lưỡi có thể liên quan chứng ngưng thở khi ngủ (sleep apnea), nên đánh giá y khoa thay vì tự cố ép lưỡi."]
+    },
+    {
+      "case_id": "posture_breathing_back_chain",
+      "category": "posture_harmony",
+      "condition_name": "Tư thế đầu nhô trước, cổ căng, thở ngực nông (lạm dụng chuỗi cơ trước)",
+      "source_docs": ["thở", "cải thiện tư thế(cho chad)", "bài tập tốt nhất"],
+      "detect_signals": ["Đầu chúi ra trước", "Vai nhấc lên khi hít vào, ngực ưỡn gồng hoặc vai gù", "Hàm hay siết căng"],
+      "advice_steps": [
+        "Thiết lập trục trung tính: cằm thu rất nhẹ, sau gáy dài, vai thả lỏng tự nhiên (không gồng kéo vai ra sau/ưỡn ngực), xương chậu trung tính, bàn chân đứng vững 3 điểm (gót – gốc ngón cái – gốc ngón út).",
+        "Tập thở mũi 360 độ: hít mũi chậm để bụng dưới, hai bên sườn và lưng dưới nở nhẹ; thở ra chậm dài hơn hít vào. Khi đi bộ: hít 2-3 bước, thở ra 3-4 bước.",
+        "Kết hợp Chin Tucks (12-15 lần x 2-3 hiệp/ngày) và Wall Slide (10-15 lần x 2 hiệp)."
+      ],
+      "warnings": ["Tránh gồng cứng lưng/bụng hoặc ưỡn ngực giả tạo; dấu hiệu đúng là cổ mềm, hàm bớt siết và thở êm."]
+    },
+    {
+      "case_id": "lifestyle_sleep_recovery",
+      "category": "lifestyle",
+      "condition_name": "Giấc ngủ kém chất lượng ảnh hưởng da, hormone và độ sưng mặt",
+      "source_docs": ["Guide ngủ đúng để phục hồi cơ thể tốt hơn", "SOFTMAXXING", "Cách tối đa hoá GH(hormone tăng trưởng)trong giai đoạn dậy thì"],
+      "detect_signals": ["Ngủ muộn, giờ giấc thất thường", "Sáng dậy mặt sưng, mệt mỏi, quầng thâm"],
+      "advice_steps": [
+        "Cố định khung ngủ 22:00-23:30 và dậy 06:00-08:00 (đủ 7-9 tiếng với người lớn, 8-10 tiếng với tuổi teen).",
+        "Đón ánh sáng tự nhiên 5-15 phút ngay sau khi thức dậy; tắt/giảm màn hình điện tử 1 tiếng trước khi ngủ.",
+        "Ăn tối cách giờ ngủ 2-3 tiếng; ngưng caffeine sau đầu giờ chiều.",
+        "Giữ phòng ngủ tối, yên tĩnh, mát (~18°C); có thể tắm nước ấm 1 tiếng trước ngủ và thở chậm 5 phút."
+      ],
+      "warnings": ["Tránh nằm sấp khi ngủ để không ép 1 bên mặt và nén cổ."]
+    },
+    {
+      "case_id": "lifestyle_nutrition_supplements",
+      "category": "lifestyle",
+      "condition_name": "Tối ưu dinh dưỡng & lựa chọn thực phẩm bổ sung an toàn",
+      "source_docs": ["Hướng dẫn chọn supplement", "Review các loại Supplements hỗ trợ", "dinh dưỡng", "SOFTMAXXING"],
+      "detect_signals": ["Chế độ ăn thiếu đạm/vi chất", "Ít ra nắng, ít ăn cá", "Người dùng hỏi về supplement hỗ trợ ngoại hình"],
+      "advice_steps": [
+        "Tính BMR và lượng calo phù hợp mục tiêu tăng/giảm mỡ; đảm bảo protein (~1.6-1.8 g/kg nếu tập luyện), đường và chất béo bão hòa dưới 10% calo.",
+        "Áp dụng thứ tự ưu tiên supplement theo thiếu hụt thực tế: (1) Vitamin D nếu ít nắng, (2) Canxi + K2 nếu khẩu phần ít canxi, (3) Omega-3 nếu rất ít ăn cá, (4) Magnesium nếu ăn ít rau/hạt hoặc ngủ kém, (5) Sắt/Kẽm chỉ khi có xét nghiệm/lý do rõ.",
+        "Chỉ thử 1 món đơn lẻ trong 2-4 tuần để theo dõi phản ứng trước khi thêm món khác; đọc kỹ nhãn tránh trùng hoạt chất."
+      ],
+      "warnings": ["Không tự uống sắt (Iron) khi chưa xét nghiệm. Ashwagandha chỉ dành cho 18+. Luôn ưu tiên thực phẩm tự nhiên trước."]
+    },
+    {
+      "case_id": "lifestyle_puberty_gh",
+      "category": "lifestyle",
+      "condition_name": "Tối ưu lối sống & tăng trưởng tự nhiên giai đoạn dậy thì (chỉ hiển thị khi người dùng khai báo đang tuổi dậy thì)",
+      "source_docs": ["Cách tối đa hoá GH(hormone tăng trưởng)trong giai đoạn dậy thì", "Kinh nghiệm tối ưu lối sống tuổi dậy thì", "SOFTMAXXING"],
+      "detect_signals": ["Người dùng trong độ tuổi dậy thì (13-19 tuổi) muốn tối ưu phát triển xương, chiều cao và khuôn mặt"],
+      "advice_steps": [
+        "Ngủ sâu đủ 8-10 tiếng trong phòng mát ~18°C, không ăn sát giờ ngủ (3-4 tiếng) để không làm Insulin ức chế GH.",
+        "Tập thể thao đều đặn kết hợp HIIT/chạy nước rút (30s tối đa / 30s nghỉ x 4-6 hiệp) và phơi nắng sáng 15-30 phút/ngày.",
+        "Ăn đủ protein (1.6-1.8 g/kg), thực phẩm tự nhiên, hạn chế đồ nhựa đựng đồ ăn/nước nóng, không hút thuốc lá.",
+        "Duy trì tư thế thẳng tự nhiên, thở mũi và Mewing sớm."
+      ],
+      "warnings": ["Tuyệt đối không dùng steroid (Roids) hay tự ý dùng thuốc kê đơn (Accutane) vì có thể làm đóng sụn tăng trưởng sớm. Không khuyến nghị xông hơi nhiệt độ quá cao (80-100°C) hoặc tự dùng stack liều cao (Alpha-GPC, GABA, L-DOPA) cho trẻ vị thành niên nếu không có theo dõi y tế."]
+    },
+    {
+      "case_id": "grooming_fragrance",
+      "category": "lifestyle",
+      "condition_name": "Grooming bổ trợ: Kiểm soát mùi cơ thể & chọn nước hoa nam theo mùa",
+      "source_docs": ["HƯỚNG DẪN TOÀN DIỆN VỀ MÙI HƯƠNG NAM GIỚI"],
+      "detect_signals": ["Mục gợi ý nâng điểm tổng thể / ấn tượng ngoài khuôn mặt"],
+      "advice_steps": [
+        "Nền tảng sạch sẽ: tắm sau vận động, vệ sinh kỹ nách/bẹn/bàn chân/răng lưỡi, thay đồ lót & tất mỗi ngày, dùng khử mùi (deodorant/antiperspirant).",
+        "Chọn hương theo mùa: Hè (cam chanh, biển, trà — vd. Acqua di Giò, Dior Sauvage), Thu (gỗ, hổ phách, gia vị nhẹ — vd. D&G The One), Đông (trầm, vanilla, quế — vd. PDM Layton), Xuân (gỗ sáng, cỏ cây — vd. Terre d'Hermès, Creed Aventus).",
+        "Lượng xịt: mùi nhẹ 3-5 xịt, trung bình 2-4 xịt, đậm 1-3 xịt (giảm khi ở phòng kín); test trên da vài giờ trước khi mua chai lớn."
+      ],
+      "warnings": ["Không dùng than hoạt tính để 'thải độc' nước hoa; không bôi các chế phẩm hormone/pheromone không rõ nguồn gốc lên da."]
+    }
+  ]
+}

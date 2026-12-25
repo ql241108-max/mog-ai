@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MOG AI" />
+  <title>MOG AI — Chấm điểm Khuôn mặt & Lộ trình Phát triển</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>MOG AI — Phân tích & Phát triển Khuôn mặt</h1>
+        <p class="subtitle">Đo 478 điểm mốc hình học + Gemini Vision bám sát bộ 25 tài liệu của bạn.</p>
+      </div>
+      <nav class="tabs no-print">
+        <button class="tab-btn active" data-tab="analyze">Phân tích mới</button>
+        <button class="tab-btn" data-tab="history">Lịch sử & So sánh</button>
+        <button class="tab-btn" data-tab="habits">Checklist hằng ngày</button>
+      </nav>
+    </header>
+
+    <!-- TAB 1: ANALYZE -->
+    <section id="tab-analyze" class="tab-panel active">
+      <form id="analyzeForm" class="card">
+        <div class="grid-2">
+          <!-- FRONT PHOTO -->
+          <div class="upload-card">
+            <div>
+              <label>Ảnh chụp thẳng (Bắt buộc)</label>
+              <div style="font-size:0.82rem;color:var(--muted)">Ánh sáng đều, mặt thẳng, camera ngang tầm mắt</div>
+            </div>
+            <div class="upload-actions">
+              <button type="button" class="btn-sec" onclick="document.getElementById('frontInput').click()">Tải ảnh từ máy</button>
+              <button type="button" class="btn-sec" onclick="openCamera('front')">Chụp bằng Camera</button>
+              <button type="button" class="btn-sec" id="toggleOverlayBtn" style="display:none">Ẩn/Hiện đường đo</button>
+            </div>
+            <input id="frontInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <div class="preview-wrap" id="frontPreviewWrap">
+              <img id="frontPreview" alt="Xem trước ảnh thẳng" />
+              <canvas id="frontOverlay"></canvas>
+            </div>
+            <div id="liveMetricsPills" class="metrics-pills"></div>
+          </div>
+
+          <!-- SIDE PHOTO -->
+          <div class="upload-card">
+            <div>
+              <label>Ảnh góc nghiêng 90° (Tùy chọn)</label>
+              <div style="font-size:0.82rem;color:var(--muted)">Quay ngang hoàn toàn 90° để chấm góc hàm (115°–130°) & tư thế cổ</div>
+            </div>
+            <div class="upload-actions">
+              <button type="button" class="btn-sec" onclick="document.getElementById('sideInput').click()">Tải ảnh từ máy</button>
+              <button type="button" class="btn-sec" onclick="openCamera('side')">Chụp góc 90° bằng Camera</button>
+            </div>
+            <input id="sideInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <div class="preview-wrap" id="sidePreviewWrap">
+              <img id="sidePreview" alt="Xem trước ảnh nghiêng" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:16px">
+          <div>
+            <label for="ageInput">Độ tuổi</label>
+            <input id="ageInput" type="number" min="10" max="90" value="19" required />
+          </div>
+          <div>
+            <label for="genderInput">Giới tính</label>
+            <select id="genderInput">
+              <option value="nam">Nam</option>
+              <option value="nu">Nữ</option>
+            </select>
+          </div>
+          <div>
+            <label for="goalInput">Mục tiêu ưu tiên</label>
+            <input id="goalInput" type="text" value="Cải thiện đường hàm, da và độ cân đối" />
+          </div>
+        </div>
+
+        <button id="submitBtn" class="btn-primary" type="submit">Phân tích & Chấm điểm bằng Gemini</button>
+        <div id="errorBox" class="error"></div>
+      </form>
+
+      <!-- RESULTS -->
+      <div id="results">
+        <div class="card">
+          <div class="score-hero">
+            <div class="rings-group">
+              <div class="score-ring">
+                <span class="num" id="overallScore">0.0</span>
+                <span class="lbl">HIỆN TẠI / 10</span>
+              </div>
+              <div class="score-ring potential">
+                <span class="num" id="potentialScore">0.0</span>
+                <span class="lbl" id="potentialDelta">TIỀM NĂNG</span>
+              </div>
+              <div style="max-width:440px">
+                <h2 style="margin:0 0 6px;font-size:1.2rem">Điểm tổng quan & Tiềm năng tối đa</h2>
+                <p id="potentialNote" style="margin:0 0 6px;color:#86efac;font-size:0.9rem"></p>
+                <p id="photoNote" style="margin:0;color:var(--muted);font-size:0.86rem"></p>
+              </div>
+            </div>
+            <div class="export-bar no-print">
+              <button type="button" class="btn-sec" id="syncHabitsBtn">+ Đưa lộ trình vào Checklist</button>
+              <button type="button" class="btn-sec" id="exportPngBtn">Tải Thẻ Ảnh (PNG)</button>
+              <button type="button" class="btn-sec" id="exportPdfBtn">Xuất Báo cáo PDF</button>
+            </div>
+          </div>
+          <div id="resultMetricsPills" class="metrics-pills" style="margin-top:14px"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 14px;font-size:1.12rem">Điểm chi tiết 6 hạng mục</h2>
+          <div id="categoryGrid" class="grid-2"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 14px;font-size:1.12rem">Các trường hợp phát hiện & Lời khuyên từ tài liệu</h2>
+          <div id="casesList"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 14px;font-size:1.12rem">Lộ trình phát triển đề xuất</h2>
+          <div id="actionPlan" class="grid-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HISTORY & COMPARE -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <h2 style="margin:0 0 12px;font-size:1.15rem">Biểu đồ tiến trình điểm số</h2>
+        <div id="progressChartWrap" style="width:100%;overflow-x:auto"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px;font-size:1.15rem">So sánh Trước / Sau</h2>
+        <div class="grid-2">
+          <div>
+            <label for="compareA">Lần chấm Trước (A)</label>
+            <select id="compareA"></select>
+          </div>
+          <div>
+            <label for="compareB">Lần chấm Sau (B)</label>
+            <select id="compareB"></select>
+          </div>
+        </div>
+        <button type="button" class="btn-sec" id="runCompareBtn" style="margin-top:12px">So sánh 2 lần chấm</button>
+        <div id="compareResult"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px;font-size:1.15rem">Danh sách các lần phân tích đã lưu</h2>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DAILY HABITS CHECKLIST -->
+    <section id="tab-habits" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <h2 style="margin:0;font-size:1.15rem">Checklist thói quen hằng ngày</h2>
+            <div id="habitDateLabel" style="font-size:0.85rem;color:var(--muted)"></div>
+          </div>
+          <div id="habitProgressText" style="font-weight:700;color:var(--accent-2)">0 / 0 hoàn thành</div>
+        </div>
+        <div class="bar-bg" style="height:10px;margin-bottom:16px">
+          <div id="habitProgressBar" class="bar-fill" style="width:0%"></div>
+        </div>
+
+        <form id="addHabitForm" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+          <input id="newHabitInput" type="text" placeholder="Thêm thói quen mới (vd: Tập Chin Tucks 15 lần, Ngủ trước 23h...)" style="flex:1;min-width:220px" />
+          <select id="newHabitPhase" style="width:150px">
+            <option value="7d">7 ngày đầu</option>
+            <option value="30d">30–90 ngày</option>
+            <option value="long">Dài hạn</option>
+          </select>
+          <button type="submit" class="btn-sec" style="padding:10px 16px">+ Thêm</button>
+        </form>
+
+        <div id="habitsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- LIVE CAMERA MODAL -->
+  <div id="cameraModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="camera-header">
+        <h3 id="cameraTitle" style="margin:0">Chụp ảnh thẳng</h3>
+        <div class="camera-header-actions">
+          <button type="button" class="btn-sec" id="switchCameraBtn" onclick="switchCamera()">Đổi Camera (Trước)</button>
+          <button type="button" class="btn-sec" onclick="closeCamera()">Đóng</button>
+        </div>
+      </div>
+      <div class="camera-stage">
+        <video id="cameraVideo" autoplay playsinline></video>
+        <svg id="guideFront" class="camera-guide" viewBox="0 0 400 300" preserveAspectRatio="none">
+          <ellipse cx="200" cy="145" rx="78" ry="108" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 4" />
+          <line x1="200" y1="20" x2="200" y2="280" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.7" />
+          <line x1="100" y1="128" x2="300" y2="128" stroke="#22c55e" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.7" />
+        </svg>
+        <svg id="guideSide" class="camera-guide" viewBox="0 0 400 300" preserveAspectRatio="none" style="display:none">
+          <path d="M 165 48 C 215 48, 252 78, 252 128 L 266 156 L 250 164 L 256 184 L 246 196 L 248 218 C 234 236, 200 242, 178 232 L 172 268" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-dasharray="6 4" />
+          <line x1="175" y1="25" x2="175" y2="275" stroke="#22c55e" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.7" />
+          <text x="20" y="28" fill="#fde68a" font-size="13" font-weight="bold">Quay ngang đủ 90° (không chụp góc 3/4)</text>
+        </svg>
+      </div>
+      <div id="lightStatus" class="light-status">Đang kiểm tra ánh sáng...</div>
+      <button type="button" class="btn-primary" style="margin-top:0" onclick="capturePhoto()">Chụp ảnh ngay</button>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

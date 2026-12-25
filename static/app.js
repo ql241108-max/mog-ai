@@ -1,0 +1,728 @@
+const CATEGORY_LABELS = {
+  proportions_symmetry: "Tỉ lệ & Độ đối xứng",
+  jaw_lower_third: "Hàm & 1/3 mặt dưới",
+  eyes: "Vùng mắt",
+  skin_bloat: "Làn da & Độ gọn (Bloat)",
+  nose_lips: "Mũi & Môi",
+  posture_harmony: "Tư thế & Hài hòa tổng thể",
+};
+
+const PHASE_LABELS = {
+  "7d": "7 ngày đầu",
+  "30d": "30–90 ngày",
+  long: "Dài hạn",
+};
+
+let frontFileObj = null;
+let sideFileObj = null;
+let latestLandmarks = null;
+let latestResult = null;
+let showOverlay = true;
+
+let cameraStream = null;
+let cameraTarget = "front";
+let cameraFacingMode = "user";
+let lightTimer = null;
+
+// ==================== TABS ====================
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    const target = btn.dataset.tab;
+    document.getElementById(`tab-${target}`).classList.add("active");
+    if (target === "history") loadHistory();
+    if (target === "habits") loadHabits();
+  });
+});
+
+// ==================== FILE INPUT & LIVE MEDIAPIPE MEASURE ====================
+document.getElementById("frontInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) setFrontFile(file);
+});
+
+document.getElementById("sideInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) setSideFile(file);
+});
+
+document.getElementById("toggleOverlayBtn").addEventListener("click", () => {
+  showOverlay = !showOverlay;
+  drawLandmarkOverlay();
+});
+
+function setFrontFile(file) {
+  frontFileObj = file;
+  const img = document.getElementById("frontPreview");
+  const wrap = document.getElementById("frontPreviewWrap");
+  img.onload = () => {
+    wrap.style.display = "flex";
+    measureFrontLandmarks(file);
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function setSideFile(file) {
+  sideFileObj = file;
+  const img = document.getElementById("sidePreview");
+  const wrap = document.getElementById("sidePreviewWrap");
+  img.onload = () => {
+    wrap.style.display = "flex";
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+async function measureFrontLandmarks(file) {
+  const pillsEl = document.getElementById("liveMetricsPills");
+  pillsEl.innerHTML = `<span class="pill">Đang đo 478 điểm mốc...</span>`;
+  const fd = new FormData();
+  fd.append("front_image", file);
+  try {
+    const res = await fetch("/api/measure", { method: "POST", body: fd });
+    const data = await res.json();
+    latestLandmarks = data;
+    renderMetricsPills(data, pillsEl);
+    if (data.available) {
+      document.getElementById("toggleOverlayBtn").style.display = "inline-block";
+      drawLandmarkOverlay();
+    }
+  } catch {
+    pillsEl.innerHTML = "";
+  }
+}
+
+function renderMetricsPills(data, container) {
+  if (!data || !data.available) {
+    container.innerHTML = data?.reason
+      ? `<span class="pill warn">${data.reason}</span>`
+      : "";
+    return;
+  }
+  const esrClass = data.esr >= 0.45 && data.esr <= 0.47 ? "ok" : "warn";
+  const symClass = data.symmetry_pct >= 90 ? "ok" : "warn";
+  const parts = [];
+  if (data.esr != null) parts.push(`<span class="pill ${esrClass}">ESR: ${data.esr} (chuẩn 0.45–0.47)</span>`);
+  if (data.symmetry_pct != null) parts.push(`<span class="pill ${symClass}">Đối xứng: ${data.symmetry_pct}%</span>`);
+  if (data.canthal_tilt_deg != null) parts.push(`<span class="pill">Canthal Tilt: ${data.canthal_tilt_deg > 0 ? "+" : ""}${data.canthal_tilt_deg}°</span>`);
+  if (data.fwhr != null) parts.push(`<span class="pill">fWHR: ${data.fwhr}</span>`);
+  if (data.facial_thirds) {
+    const t = data.facial_thirds;
+    parts.push(`<span class="pill">3 tầng mặt: ${t.upper_pct}% / ${t.mid_pct}% / ${t.lower_pct}%</span>`);
+  }
+  container.innerHTML = parts.join("");
+}
+
+function drawLandmarkOverlay() {
+  const img = document.getElementById("frontPreview");
+  const canvas = document.getElementById("frontOverlay");
+  const rect = img.getBoundingClientRect();
+  const wrapRect = document.getElementById("frontPreviewWrap").getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  canvas.style.left = `${rect.left - wrapRect.left}px`;
+  canvas.style.top = `${rect.top - wrapRect.top}px`;
+
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!showOverlay || !latestLandmarks || !latestLandmarks.available || !latestLandmarks.overlay_points) return;
+
+  const pts = latestLandmarks.overlay_points;
+  const toXY = (p) => [p.x * canvas.width, p.y * canvas.height];
+
+  const drawLine = (a, b, color, dash = []) => {
+    const [x1, y1] = toXY(a);
+    const [x2, y2] = toXY(b);
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash(dash);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // Trục đối xứng dọc (trán -> cằm)
+  drawLine(pts.top_forehead, pts.chin, "#3b82f6", [4, 4]);
+  // Bề rộng mặt (bizygomatic) & khoảng cách đồng tử (IPD)
+  drawLine(pts.left_face, pts.right_face, "#f59e0b", [5, 3]);
+  drawLine(pts.left_pupil, pts.right_pupil, "#22d3ee");
+  // Trục nghiêng 2 mắt
+  drawLine(pts.left_eye_outer, pts.left_eye_inner, "#22c55e");
+  drawLine(pts.right_eye_inner, pts.right_eye_outer, "#22c55e");
+  // Đường hàm dưới
+  drawLine(pts.left_jaw, pts.chin, "#a855f7");
+  drawLine(pts.right_jaw, pts.chin, "#a855f7");
+
+  // Chấm các điểm mốc chính
+  Object.values(pts).forEach((p) => {
+    const [x, y] = toXY(p);
+    ctx.beginPath();
+    ctx.fillStyle = "#22d3ee";
+    ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+window.addEventListener("resize", drawLandmarkOverlay);
+
+// ==================== LIVE CAMERA + 90° GUIDE + BACKLIGHT CHECK ====================
+function updateSwitchCameraLabel() {
+  const btn = document.getElementById("switchCameraBtn");
+  if (!btn) return;
+  btn.textContent =
+    cameraFacingMode === "user"
+      ? "Đổi Camera (Trước → Sau)"
+      : "Đổi Camera (Sau → Trước)";
+}
+
+async function startCameraStream() {
+  if (lightTimer) {
+    clearInterval(lightTimer);
+    lightTimer = null;
+  }
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((t) => t.stop());
+    cameraStream = null;
+  }
+
+  const statusEl = document.getElementById("lightStatus");
+  statusEl.style.color = "var(--text)";
+  statusEl.textContent = "Đang khởi động camera...";
+  updateSwitchCameraLabel();
+
+  try {
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: cameraFacingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+    } catch {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+    const video = document.getElementById("cameraVideo");
+    video.srcObject = cameraStream;
+    startLightMonitor(video);
+  } catch (err) {
+    statusEl.style.color = "#fca5a5";
+    statusEl.textContent = "Không mở được camera: " + err.message;
+  }
+}
+
+async function openCamera(target) {
+  cameraTarget = target;
+  cameraFacingMode = "user";
+  document.getElementById("cameraTitle").textContent =
+    target === "front" ? "Chụp ảnh thẳng (căn trong khung oval)" : "Chụp ảnh góc nghiêng 90°";
+  document.getElementById("guideFront").style.display = target === "front" ? "block" : "none";
+  document.getElementById("guideSide").style.display = target === "side" ? "block" : "none";
+
+  const modal = document.getElementById("cameraModal");
+  modal.classList.add("open");
+
+  await startCameraStream();
+}
+
+async function switchCamera() {
+  cameraFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+  await startCameraStream();
+}
+
+function closeCamera() {
+  if (lightTimer) clearInterval(lightTimer);
+  lightTimer = null;
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((t) => t.stop());
+    cameraStream = null;
+  }
+  document.getElementById("cameraModal").classList.remove("open");
+}
+
+function startLightMonitor(video) {
+  const sampleCanvas = document.createElement("canvas");
+  sampleCanvas.width = 64;
+  sampleCanvas.height = 48;
+  const sctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  const statusEl = document.getElementById("lightStatus");
+
+  lightTimer = setInterval(() => {
+    if (!video.videoWidth) return;
+    sctx.drawImage(video, 0, 0, 64, 48);
+    const data = sctx.getImageData(0, 0, 64, 48).data;
+    let centerSum = 0, centerCount = 0;
+    let borderSum = 0, borderCount = 0;
+    for (let y = 0; y < 48; y++) {
+      for (let x = 0; x < 64; x++) {
+        const idx = (y * 64 + x) * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (x >= 20 && x <= 44 && y >= 10 && y <= 38) {
+          centerSum += lum;
+          centerCount++;
+        } else {
+          borderSum += lum;
+          borderCount++;
+        }
+      }
+    }
+    const faceLum = centerSum / centerCount;
+    const bgLum = borderSum / borderCount;
+
+    if (bgLum - faceLum > 55) {
+      statusEl.style.color = "#fde68a";
+      statusEl.textContent = "Cảnh báo ngược sáng: phông nền phía sau quá sáng, hãy xoay mặt hướng về nguồn sáng.";
+    } else if (faceLum < 65) {
+      statusEl.style.color = "#fca5a5";
+      statusEl.textContent = "Ánh sáng hơi tối: hãy bật thêm đèn hoặc quay ra chỗ sáng hơn.";
+    } else if (faceLum > 215) {
+      statusEl.style.color = "#fde68a";
+      statusEl.textContent = "Hơi chói sáng: giảm nguồn sáng gắt chiếu trực tiếp vào mặt.";
+    } else {
+      statusEl.style.color = "#86efac";
+      statusEl.textContent = "Ánh sáng tốt! Giữ yên đầu đúng khung rồi bấm chụp.";
+    }
+  }, 500);
+}
+
+function capturePhoto() {
+  const video = document.getElementById("cameraVideo");
+  if (!video.videoWidth) return;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0);
+  c.toBlob((blob) => {
+    const file = new File([blob], `camera_${cameraTarget}_${Date.now()}.jpg`, { type: "image/jpeg" });
+    if (cameraTarget === "front") setFrontFile(file);
+    else setSideFile(file);
+    closeCamera();
+  }, "image/jpeg", 0.92);
+}
+
+// ==================== ANALYZE SUBMIT ====================
+document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById("errorBox");
+  const btn = document.getElementById("submitBtn");
+  errBox.style.display = "none";
+
+  if (!frontFileObj) {
+    errBox.textContent = "Vui lòng tải ảnh chụp thẳng hoặc chụp bằng camera.";
+    errBox.style.display = "block";
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("front_image", frontFileObj);
+  if (sideFileObj) formData.append("side_image", sideFileObj);
+  formData.append("age", document.getElementById("ageInput").value);
+  formData.append("gender", document.getElementById("genderInput").value);
+  formData.append("goal", document.getElementById("goalInput").value);
+
+  btn.disabled = true;
+  btn.textContent = "Đang đo hình học & phân tích bằng Gemini...";
+
+  try {
+    const res = await fetch("/api/analyze", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Không thể phân tích ảnh.");
+    renderResults(data);
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Phân tích & Chấm điểm bằng Gemini";
+  }
+});
+
+function renderResults(data) {
+  latestResult = data;
+  document.getElementById("results").style.display = "block";
+
+  const overall = Number(data.overall_score || 0);
+  const potential = Number(data.potential_score || overall);
+  const delta = Math.max(0, potential - overall);
+
+  document.getElementById("overallScore").textContent = overall.toFixed(1);
+  document.getElementById("potentialScore").textContent = potential.toFixed(1);
+  document.getElementById("potentialDelta").textContent = `+${delta.toFixed(1)} TIỀM NĂNG`;
+  document.getElementById("potentialNote").textContent = data.potential_explanation || "";
+  document.getElementById("photoNote").textContent = data.photo_quality_note || "";
+
+  renderMetricsPills(data.landmarks_metrics, document.getElementById("resultMetricsPills"));
+
+  const catGrid = document.getElementById("categoryGrid");
+  catGrid.innerHTML = "";
+  for (const [key, val] of Object.entries(data.category_scores || {})) {
+    const score = Number(val.score || 0);
+    const pct = Math.max(0, Math.min(100, score * 10));
+    const div = document.createElement("div");
+    div.className = "cat-item";
+    div.innerHTML = `
+      <div class="cat-head">
+        <span>${CATEGORY_LABELS[key] || key}</span>
+        <span>${score.toFixed(1)} / 10</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <p class="cat-desc">${val.summary || ""}</p>
+    `;
+    catGrid.appendChild(div);
+  }
+
+  const casesList = document.getElementById("casesList");
+  casesList.innerHTML = "";
+  (data.detected_cases || []).forEach((c) => {
+    const sev = (c.severity || "medium").toLowerCase();
+    const card = document.createElement("div");
+    card.className = "case-card";
+    const stepsHtml = (c.advice_steps || []).map((s) => `<li>${s}</li>`).join("");
+    const warnHtml = c.warnings && c.warnings.length
+      ? `<div class="warn-box"><strong>Lưu ý:</strong> ${c.warnings.join(" • ")}</div>`
+      : "";
+    const srcHtml = c.source_docs && c.source_docs.length
+      ? `<div class="sources">Nguồn tài liệu: ${c.source_docs.join(", ")}</div>`
+      : "";
+    card.innerHTML = `
+      <div>
+        <strong>${c.condition_name || c.case_id}</strong>
+        <span class="badge sev-${sev}">${sev}</span>
+      </div>
+      <div style="font-size:0.88rem;color:var(--muted);margin-top:4px">${c.evidence || ""}</div>
+      <ul>${stepsHtml}</ul>
+      ${warnHtml}
+      ${srcHtml}
+    `;
+    casesList.appendChild(card);
+  });
+
+  const plan = data.priority_action_plan || {};
+  const cols = [
+    ["7 ngày đầu (Làm ngay)", plan.quick_wins_7_days || []],
+    ["30 – 90 ngày (Routine)", plan.medium_term_30_90_days || []],
+    ["Dài hạn (Thói quen)", plan.long_term_habits || []],
+  ];
+  document.getElementById("actionPlan").innerHTML = cols
+    .map(
+      ([title, items]) => `
+      <div class="plan-col">
+        <h3>${title}</h3>
+        <ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>
+      </div>`
+    )
+    .join("");
+
+  document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+}
+
+// ==================== SYNC HABITS & EXPORTS ====================
+document.getElementById("syncHabitsBtn").addEventListener("click", async () => {
+  if (!latestResult || !latestResult.scan_id) return;
+  const res = await fetch(`/api/habits/from-scan/${latestResult.scan_id}`, { method: "POST" });
+  const data = await res.json();
+  alert(`Đã thêm ${data.added || 0} mục từ lộ trình vào Checklist hằng ngày!`);
+});
+
+document.getElementById("exportPdfBtn").addEventListener("click", () => {
+  window.print();
+});
+
+document.getElementById("exportPngBtn").addEventListener("click", () => {
+  if (!latestResult) return;
+  const c = document.createElement("canvas");
+  c.width = 1080;
+  c.height = 1350;
+  const ctx = c.getContext("2d");
+
+  // Background
+  ctx.fillStyle = "#0b0f17";
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Header
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 42px system-ui, sans-serif";
+  ctx.fillText("MOG AI — BÁO CÁO PHÂN TÍCH KHUÔN MẶT", 60, 90);
+  ctx.fillStyle = "#93a4be";
+  ctx.font = "24px system-ui, sans-serif";
+  const dateStr = (latestResult.created_at || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+  ctx.fillText(`Ngày chấm: ${dateStr}  •  Model: ${latestResult.used_model || "Gemini"}`, 60, 132);
+
+  // Score cards
+  const drawScoreBox = (x, title, val, color) => {
+    ctx.fillStyle = "#131a26";
+    ctx.fillRect(x, 170, 460, 180);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, 170, 460, 180);
+    ctx.fillStyle = "#93a4be";
+    ctx.font = "bold 22px system-ui, sans-serif";
+    ctx.fillText(title, x + 30, 215);
+    ctx.fillStyle = color;
+    ctx.font = "bold 76px system-ui, sans-serif";
+    ctx.fillText(`${Number(val || 0).toFixed(1)} / 10`, x + 30, 310);
+  };
+  drawScoreBox(60, "ĐIỂM HIỆN TẠI", latestResult.overall_score, "#22d3ee");
+  drawScoreBox(560, "ĐIỂM TIỀM NĂNG", latestResult.potential_score, "#22c55e");
+
+  // 6 categories
+  ctx.fillStyle = "#e6edf7";
+  ctx.font = "bold 28px system-ui, sans-serif";
+  ctx.fillText("ĐIỂM CHI TIẾT 6 HẠNG MỤC", 60, 415);
+
+  let y = 460;
+  for (const [key, val] of Object.entries(latestResult.category_scores || {})) {
+    const score = Number(val.score || 0);
+    ctx.fillStyle = "#e6edf7";
+    ctx.font = "24px system-ui, sans-serif";
+    ctx.fillText(CATEGORY_LABELS[key] || key, 60, y);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 24px system-ui, sans-serif";
+    ctx.fillText(`${score.toFixed(1)} / 10`, 920, y);
+
+    ctx.fillStyle = "#1a2333";
+    ctx.fillRect(60, y + 14, 960, 16);
+    ctx.fillStyle = "#3b82f6";
+    ctx.fillRect(60, y + 14, Math.max(0, Math.min(10, score)) * 96, 16);
+    y += 72;
+  }
+
+  // MediaPipe metrics if available
+  const lm = latestResult.landmarks_metrics;
+  if (lm && lm.available) {
+    ctx.fillStyle = "#93a4be";
+    ctx.font = "22px system-ui, sans-serif";
+    ctx.fillText(
+      `MediaPipe 478 điểm: ESR ${lm.esr ?? "-"}  |  Đối xứng ${lm.symmetry_pct ?? "-"}%  |  Canthal Tilt ${lm.canthal_tilt_deg ?? "-"}°  |  fWHR ${lm.fwhr ?? "-"}`,
+      60,
+      y + 30
+    );
+    y += 70;
+  }
+
+  // Top 7-day priorities
+  ctx.fillStyle = "#22c55e";
+  ctx.font = "bold 28px system-ui, sans-serif";
+  ctx.fillText("ƯU TIÊN HÀNH ĐỘNG 7 NGÀY ĐẦU", 60, y + 35);
+  ctx.fillStyle = "#e6edf7";
+  ctx.font = "22px system-ui, sans-serif";
+  const wins = (latestResult.priority_action_plan?.quick_wins_7_days || []).slice(0, 5);
+  wins.forEach((item, i) => {
+    const text = `• ${item}`.slice(0, 82);
+    ctx.fillText(text, 60, y + 80 + i * 42);
+  });
+
+  const link = document.createElement("a");
+  link.download = `mog-report-${dateStr}.png`;
+  link.href = c.toDataURL("image/png");
+  link.click();
+});
+
+// ==================== HISTORY & BEFORE/AFTER COMPARE ====================
+async function loadHistory() {
+  const res = await fetch("/api/history");
+  const items = await res.json();
+
+  renderProgressChart(items);
+
+  const selA = document.getElementById("compareA");
+  const selB = document.getElementById("compareB");
+  const optionsHtml = items
+    .map(
+      (it) =>
+        `<option value="${it.id}">${it.created_at.replace("T", " ")} — ${Number(it.overall_score).toFixed(1)}/10</option>`
+    )
+    .join("");
+  selA.innerHTML = optionsHtml;
+  selB.innerHTML = optionsHtml;
+  if (items.length >= 2) {
+    selA.value = items[items.length - 1].id; // Cũ hơn
+    selB.value = items[0].id; // Mới nhất
+  }
+
+  const listEl = document.getElementById("historyList");
+  if (!items.length) {
+    listEl.innerHTML = `<p style="color:var(--muted)">Chưa có lần chấm nào được lưu.</p>`;
+    return;
+  }
+  listEl.innerHTML = items
+    .map(
+      (it) => `
+      <div class="history-row">
+        <div style="display:flex;align-items:center;gap:12px">
+          <img class="history-thumb" src="${it.front_image_url || ""}" alt="thumb" />
+          <div>
+            <strong>${Number(it.overall_score).toFixed(1)} / 10</strong>
+            <span style="color:#86efac;font-size:0.86rem;margin-left:8px">Tiềm năng: ${Number(it.potential_score).toFixed(1)}</span>
+            <div style="font-size:0.82rem;color:var(--muted)">${it.created_at.replace("T", " ")} • Tuổi ${it.age}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-sec" onclick="viewSavedScan('${it.id}')">Xem chi tiết</button>
+          <button class="btn-sec btn-danger" onclick="deleteScan('${it.id}')">Xóa</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+function renderProgressChart(items) {
+  const wrap = document.getElementById("progressChartWrap");
+  if (items.length < 2) {
+    wrap.innerHTML = `<p style="color:var(--muted);margin:0">Cần ít nhất 2 lần chấm để vẽ biểu đồ tiến trình theo thời gian.</p>`;
+    return;
+  }
+  const ordered = [...items].reverse();
+  const W = 720, H = 220, pad = 36;
+  const stepX = (W - pad * 2) / Math.max(1, ordered.length - 1);
+  const toY = (s) => H - pad - (Math.max(0, Math.min(10, Number(s))) / 10) * (H - pad * 2);
+
+  const ptsOverall = ordered.map((d, i) => `${pad + i * stepX},${toY(d.overall_score)}`).join(" ");
+  const ptsPotential = ordered.map((d, i) => `${pad + i * stepX},${toY(d.potential_score)}`).join(" ");
+
+  const circles = ordered
+    .map((d, i) => {
+      const x = pad + i * stepX;
+      const y = toY(d.overall_score);
+      const label = d.created_at.slice(5, 10);
+      return `
+        <circle cx="${x}" cy="${y}" r="4.5" fill="#22d3ee" />
+        <text x="${x}" y="${y - 10}" fill="#e6edf7" font-size="11" text-anchor="middle">${Number(d.overall_score).toFixed(1)}</text>
+        <text x="${x}" y="${H - 10}" fill="#93a4be" font-size="10" text-anchor="middle">${label}</text>
+      `;
+    })
+    .join("");
+
+  wrap.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:780px;height:auto;background:#101724;border-radius:10px;border:1px solid #263248">
+      <polyline fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 4" points="${ptsPotential}" />
+      <polyline fill="none" stroke="#22d3ee" stroke-width="3" points="${ptsOverall}" />
+      ${circles}
+    </svg>
+    <div style="font-size:0.8rem;color:var(--muted);margin-top:6px">Đường liền xanh dương: Điểm hiện tại • Đường đứt xanh lá: Điểm tiềm năng</div>
+  `;
+}
+
+async function viewSavedScan(id) {
+  const res = await fetch(`/api/history/${id}`);
+  const data = await res.json();
+  document.querySelector('[data-tab="analyze"]').click();
+  renderResults(data);
+}
+
+async function deleteScan(id) {
+  if (!confirm("Xóa bản ghi lịch sử này?")) return;
+  await fetch(`/api/history/${id}`, { method: "DELETE" });
+  loadHistory();
+}
+
+document.getElementById("runCompareBtn").addEventListener("click", async () => {
+  const idA = document.getElementById("compareA").value;
+  const idB = document.getElementById("compareB").value;
+  if (!idA || !idB) return;
+
+  const [a, b] = await Promise.all([
+    fetch(`/api/history/${idA}`).then((r) => r.json()),
+    fetch(`/api/history/${idB}`).then((r) => r.json()),
+  ]);
+
+  const diff = Number(b.overall_score) - Number(a.overall_score);
+  const diffCls = diff >= 0 ? "delta-pos" : "delta-neg";
+  const diffStr = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}`;
+
+  const catRows = Object.keys(CATEGORY_LABELS)
+    .map((k) => {
+      const sa = Number(a.category_scores?.[k]?.score || 0);
+      const sb = Number(b.category_scores?.[k]?.score || 0);
+      const d = sb - sa;
+      return `
+        <div class="history-row" style="margin-bottom:6px;padding:8px 12px">
+          <span>${CATEGORY_LABELS[k]}</span>
+          <span>${sa.toFixed(1)} → <strong>${sb.toFixed(1)}</strong> <span class="${d >= 0 ? "delta-pos" : "delta-neg"}">(${d >= 0 ? "+" : ""}${d.toFixed(1)})</span></span>
+        </div>`;
+    })
+    .join("");
+
+  document.getElementById("compareResult").innerHTML = `
+    <div class="compare-box">
+      <div class="compare-col">
+        <div style="font-weight:700;margin-bottom:6px">Trước (${a.created_at.slice(0, 10)}) — ${Number(a.overall_score).toFixed(1)}/10</div>
+        <img src="${a.front_image_url || ""}" alt="Trước" />
+      </div>
+      <div class="compare-col">
+        <div style="font-weight:700;margin-bottom:6px">Sau (${b.created_at.slice(0, 10)}) — ${Number(b.overall_score).toFixed(1)}/10 <span class="${diffCls}">(${diffStr})</span></div>
+        <img src="${b.front_image_url || ""}" alt="Sau" />
+      </div>
+    </div>
+    <div style="margin-top:14px">${catRows}</div>
+  `;
+});
+
+// ==================== DAILY HABITS CHECKLIST ====================
+async function loadHabits() {
+  const res = await fetch("/api/habits");
+  const data = await res.json();
+  document.getElementById("habitDateLabel").textContent = `Ngày hôm nay: ${data.date}`;
+
+  const habits = data.habits || [];
+  const doneCount = habits.filter((h) => h.completed_today).length;
+  const pct = habits.length ? Math.round((doneCount / habits.length) * 100) : 0;
+  document.getElementById("habitProgressText").textContent = `${doneCount} / ${habits.length} hoàn thành (${pct}%)`;
+  document.getElementById("habitProgressBar").style.width = `${pct}%`;
+
+  const listEl = document.getElementById("habitsList");
+  if (!habits.length) {
+    listEl.innerHTML = `<p style="color:var(--muted)">Chưa có thói quen nào. Bạn có thể bấm "+ Đưa lộ trình vào Checklist" sau khi chấm điểm, hoặc tự thêm ở trên.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = habits
+    .map(
+      (h) => `
+      <div class="habit-item">
+        <div class="habit-left">
+          <input type="checkbox" ${h.completed_today ? "checked" : ""} onchange="toggleHabit(${h.id})" />
+          <div>
+            <div class="${h.completed_today ? "habit-done" : ""}">${h.title}</div>
+            <div style="font-size:0.78rem;color:var(--muted)">${PHASE_LABELS[h.phase] || h.phase}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="streak-badge">Chuỗi: ${h.streak} ngày</span>
+          <button class="btn-sec btn-danger" onclick="deleteHabit(${h.id})">Xóa</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+document.getElementById("addHabitForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("newHabitInput");
+  const title = input.value.trim();
+  if (!title) return;
+  await fetch("/api/habits", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, phase: document.getElementById("newHabitPhase").value }),
+  });
+  input.value = "";
+  loadHabits();
+});
+
+async function toggleHabit(id) {
+  await fetch(`/api/habits/${id}/toggle`, { method: "POST" });
+  loadHabits();
+}
+
+async function deleteHabit(id) {
+  await fetch(`/api/habits/${id}`, { method: "DELETE" });
+  loadHabits();
+}
