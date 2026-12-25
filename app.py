@@ -250,9 +250,10 @@ async def analyze_face(
         "Yêu cầu:\n"
         "1. Chấm điểm tổng (overall_score, 0-10), điểm tiềm năng tối đa thực tế (potential_score, >= overall_score) kèm potential_explanation, và điểm chi tiết 6 nhóm.\n"
         "2. Nếu MediaPipe đo được ESR, độ đối xứng %, tỷ lệ 3 phần mặt, Canthal Tilt hoặc fWHR, hãy trích dẫn chính xác số đo đó vào phần nhận xét.\n"
-        "3. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
-        "4. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
-        "5. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
+        "3. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
+        "4. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
+        "5. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
+        "6. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
     )
     parts.append(user_context)
 

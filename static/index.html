@@ -81,8 +81,22 @@
             </select>
           </div>
           <div>
-            <label for="goalInput">Mục tiêu ưu tiên</label>
-            <input id="goalInput" type="text" value="Cải thiện đường hàm, da và độ cân đối" />
+            <label for="goalInput">Mục tiêu ưu tiên (chọn nhanh bên dưới hoặc tự nhập)</label>
+            <input id="goalInput" type="text" value="Sắc nét đường viền hàm / Giảm mỡ mặt, Cải thiện chất lượng da & giảm bloat" placeholder="Nhập mục tiêu hoặc bấm chọn các gợi ý bên dưới..." />
+          </div>
+        </div>
+
+        <div class="goal-chips-wrap">
+          <div class="goal-chips-label">Gợi ý nhanh (bấm chọn nhiều mục):</div>
+          <div id="goalChips" class="goal-chips">
+            <button type="button" class="goal-chip" data-goal="Sắc nét đường viền hàm / Giảm mỡ mặt">Sắc nét đường viền hàm / Giảm mỡ mặt</button>
+            <button type="button" class="goal-chip" data-goal="Cải thiện tư thế cổ & góc nghiêng">Cải thiện tư thế cổ & góc nghiêng</button>
+            <button type="button" class="goal-chip" data-goal="Cân đối mắt / Vùng quanh mắt">Cân đối mắt / Vùng quanh mắt</button>
+            <button type="button" class="goal-chip" data-goal="Cải thiện chất lượng da & giảm bloat">Cải thiện chất lượng da & giảm bloat</button>
+            <button type="button" class="goal-chip" data-goal="Cân đối tỉ lệ & độ đối xứng khuôn mặt">Cân đối tỉ lệ & độ đối xứng</button>
+            <button type="button" class="goal-chip" data-goal="Gọn mũi & dưỡng môi căng mọng">Gọn mũi & dưỡng môi</button>
+            <button type="button" class="goal-chip" data-goal="Tăng độ hài hòa tổng thể">Tăng độ hài hòa tổng thể</button>
+            <button type="button" class="goal-chip" data-goal="Phục hồi giấc ngủ & tối ưu thói quen hằng ngày">Phục hồi / Tối ưu thói quen hằng ngày</button>
           </div>
         </div>
 
@@ -121,6 +135,12 @@
         <div class="card">
           <h2 style="margin:0 0 14px;font-size:1.12rem">Điểm chi tiết 6 hạng mục</h2>
           <div id="categoryGrid" class="grid-2"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 6px;font-size:1.12rem">Đề xuất Mục tiêu Ưu tiên dành riêng cho bạn</h2>
+          <p class="subtitle" style="margin-bottom:14px">Tự động chọn lọc 3–5 mục tiêu tác động mạnh nhất dựa trên các chỉ số yếu nhất từ 478 điểm mốc & phân tích Gemini Vision.</p>
+          <div id="recommendedGoalsList" class="rec-goals-list"></div>
         </div>
 
         <div class="card">

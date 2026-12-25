@@ -25,6 +25,43 @@ let cameraFacingMode = "user";
 let cameraMirror = true;
 let lightTimer = null;
 
+// ==================== GOAL CHIPS MULTI-SELECT ====================
+function syncGoalChipsFromInput() {
+  const input = document.getElementById("goalInput");
+  if (!input) return;
+  const selected = input.value
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  document.querySelectorAll("#goalChips .goal-chip").forEach((chip) => {
+    const val = (chip.dataset.goal || "").trim().toLowerCase();
+    chip.classList.toggle("active", selected.includes(val));
+  });
+}
+
+document.querySelectorAll("#goalChips .goal-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const input = document.getElementById("goalInput");
+    const goalText = (chip.dataset.goal || "").trim();
+    if (!input || !goalText) return;
+    const parts = input.value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const idx = parts.findIndex((p) => p.toLowerCase() === goalText.toLowerCase());
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+    } else {
+      parts.push(goalText);
+    }
+    input.value = parts.join(", ");
+    syncGoalChipsFromInput();
+  });
+});
+
+document.getElementById("goalInput")?.addEventListener("input", syncGoalChipsFromInput);
+syncGoalChipsFromInput();
+
 // ==================== TABS ====================
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -404,6 +441,8 @@ function renderResults(data) {
     catGrid.appendChild(div);
   }
 
+  renderRecommendedGoals(data);
+
   const casesList = document.getElementById("casesList");
   casesList.innerHTML = "";
   (data.detected_cases || []).forEach((c) => {
@@ -447,6 +486,106 @@ function renderResults(data) {
     .join("");
 
   document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+}
+
+function buildFallbackRecommendedGoals(data) {
+  const goals = [];
+  const lm = data.landmarks_metrics;
+
+  if (lm && lm.available) {
+    if (lm.esr != null && lm.esr < 0.45) {
+      goals.push({
+        title: "Tối ưu hiệu ứng thị giác cho tỉ lệ mắt (ESR thấp)",
+        priority: "high",
+        reason: `MediaPipe đo ESR = ${lm.esr} (chuẩn 0.45–0.47).`,
+        concrete_action: "Tạo kiểu tóc dài rẽ ngôi giữa giúp trán gọn hơn và làm dày/rộng dáng lông mày.",
+        source_doc: "tỉ lệ mặt quan trọng",
+      });
+    }
+    if (lm.symmetry_pct != null && lm.symmetry_pct < 90) {
+      goals.push({
+        title: "Cải thiện độ đối xứng khuôn mặt & trục cổ",
+        priority: "high",
+        reason: `Độ đối xứng đo được ${lm.symmetry_pct}% (< 90%).`,
+        concrete_action: "Tập Chin Tucks 12–15 lần x 2–3 hiệp/ngày và ưu tiên nằm ngửa khi ngủ, không tì tay vào hàm.",
+        source_doc: "Lệch mặt",
+      });
+    }
+  }
+
+  const sortedCats = Object.entries(data.category_scores || {})
+    .sort((a, b) => Number(a[1]?.score || 10) - Number(b[1]?.score || 10));
+
+  for (const [key, val] of sortedCats) {
+    if (goals.length >= 5) break;
+    const score = Number(val?.score || 0);
+    const matchedCase = (data.detected_cases || []).find((c) =>
+      (c.advice_steps || []).length > 0 &&
+      ((key === "jaw_lower_third" && (c.case_id || "").startsWith("jaw_")) ||
+        (key === "eyes" && (c.case_id || "").startsWith("eye_")) ||
+        (key === "skin_bloat" && (c.case_id || "").startsWith("skin_")) ||
+        (key === "nose_lips" && ((c.case_id || "").startsWith("nose_") || (c.case_id || "").startsWith("lips_"))) ||
+        (key === "posture_harmony" && (c.case_id || "").startsWith("posture_")) ||
+        (key === "proportions_symmetry" && ((c.case_id || "").startsWith("face_") || (c.case_id || "").startsWith("ratio_"))))
+    );
+    goals.push({
+      title: `Ưu tiên cải thiện: ${CATEGORY_LABELS[key] || key}`,
+      priority: score < 6.5 ? "high" : "medium",
+      reason: `Hạng mục đạt ${score.toFixed(1)}/10 — ${val?.summary || "nằm trong nhóm điểm cần ưu tiên."}`,
+      concrete_action:
+        matchedCase?.advice_steps?.[0] ||
+        (data.priority_action_plan?.quick_wins_7_days?.[0] || "Áp dụng đều routine 7 ngày đầu trong lộ trình bên dưới."),
+      source_doc: matchedCase?.source_docs?.[0] || "Cơ sở tri thức MOG AI",
+    });
+  }
+
+  return goals.slice(0, 5);
+}
+
+function renderRecommendedGoals(data) {
+  const container = document.getElementById("recommendedGoalsList");
+  if (!container) return;
+  const raw = Array.isArray(data.recommended_goals) && data.recommended_goals.length
+    ? data.recommended_goals.slice(0, 5)
+    : buildFallbackRecommendedGoals(data);
+
+  if (!raw.length) {
+    container.innerHTML = `<p style="color:var(--muted);margin:0">Chưa có đề xuất mục tiêu.</p>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  raw.forEach((g) => {
+    const prio = (g.priority || "medium").toLowerCase() === "high" ? "high" : "medium";
+    const card = document.createElement("div");
+    card.className = `rec-goal-card prio-${prio}`;
+    const actionText = g.concrete_action || "";
+    card.innerHTML = `
+      <div class="rec-goal-head">
+        <span class="rec-goal-title">${g.title || "Mục tiêu ưu tiên"}</span>
+        <span class="badge ${prio === "high" ? "sev-high" : "sev-medium"}">${prio === "high" ? "Ưu tiên cao" : "Nên làm"}</span>
+      </div>
+      <p class="rec-goal-reason">${g.reason || ""}</p>
+      <div class="rec-goal-action"><strong>Hành động cụ thể:</strong> ${actionText}</div>
+      <div class="rec-goal-footer">
+        <span class="sources" style="margin:0">${g.source_doc ? `Nguồn: ${g.source_doc}` : ""}</span>
+        <button type="button" class="btn-sec no-print" style="padding:6px 10px;font-size:0.78rem">+ Vào Checklist</button>
+      </div>
+    `;
+    const addBtn = card.querySelector("button");
+    addBtn.addEventListener("click", async () => {
+      const habitTitle = actionText || g.title;
+      if (!habitTitle) return;
+      addBtn.disabled = true;
+      await fetch("/api/habits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: habitTitle, phase: "7d" }),
+      });
+      addBtn.textContent = "Đã thêm ✓";
+    });
+    container.appendChild(card);
+  });
 }
 
 // ==================== SYNC HABITS & EXPORTS ====================
