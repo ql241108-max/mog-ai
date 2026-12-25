@@ -941,14 +941,45 @@ async def admin_list_all_scans(session: dict = Depends(require_admin)):
         rows = conn.execute(
             """
             SELECT s.id, s.created_at, s.age, s.gender, s.overall_score, s.potential_score,
-                   s.owner_code, s.front_image_url, s.side_image_url,
-                   COALESCE(i.label, CASE WHEN s.owner_code = 'ADMIN' THEN 'Admin' ELSE s.owner_code END) AS owner_label
+                   s.owner_code,
+                   COALESCE(i.label, CASE WHEN s.owner_code = 'ADMIN' THEN 'Admin' ELSE s.owner_code END) AS owner_label,
+                   i.is_active AS link_is_active,
+                   i.bound_token_hash AS link_bound_hash,
+                   i.used_scans AS link_used_scans,
+                   i.max_scans AS link_max_scans
             FROM scans s
             LEFT JOIN invite_codes i ON i.code = s.owner_code
             ORDER BY s.created_at DESC
             """
         ).fetchall()
-    return [dict(r) for r in rows]
+    items = []
+    for r in rows:
+        if r["owner_code"] == "ADMIN":
+            link_status = "admin"
+        elif r["link_is_active"] is None:
+            link_status = "deleted"
+        elif r["link_is_active"] != 1:
+            link_status = "revoked"
+        elif (r["link_bound_hash"] or "").strip():
+            link_status = "bound"
+        else:
+            link_status = "unused"
+        items.append(
+            {
+                "id": r["id"],
+                "created_at": r["created_at"],
+                "age": r["age"],
+                "gender": r["gender"],
+                "overall_score": r["overall_score"],
+                "potential_score": r["potential_score"],
+                "owner_code": r["owner_code"],
+                "owner_label": r["owner_label"],
+                "link_status": link_status,
+                "link_used_scans": r["link_used_scans"],
+                "link_max_scans": r["link_max_scans"],
+            }
+        )
+    return items
 
 
 @app.delete("/api/admin/scans/{scan_id}")
@@ -1201,17 +1232,26 @@ async def analyze_face(
         scan_id = uuid.uuid4().hex[:12]
         created_at = datetime.now().isoformat(timespec="seconds")
 
-        front_ext = EXT_BY_MIME.get(front_image.content_type, ".jpg")
-        front_filename = f"{scan_id}_front{front_ext}"
-        (UPLOADS_DIR / front_filename).write_bytes(front_bytes)
-        front_url = f"/uploads/{front_filename}"
-
+        # Privacy rule: NEVER save guest photos to disk or DB; drop from RAM immediately after Gemini returns
+        front_url = None
         side_url = None
-        if has_side and side_bytes:
-            side_ext = EXT_BY_MIME.get(side_image.content_type, ".jpg")
-            side_filename = f"{scan_id}_side{side_ext}"
-            (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
-            side_url = f"/uploads/{side_filename}"
+        if session["role"] == "admin":
+            front_ext = EXT_BY_MIME.get(front_image.content_type, ".jpg")
+            front_filename = f"{scan_id}_front{front_ext}"
+            (UPLOADS_DIR / front_filename).write_bytes(front_bytes)
+            front_url = f"/uploads/{front_filename}"
+
+            if has_side and side_bytes:
+                side_ext = EXT_BY_MIME.get(side_image.content_type, ".jpg")
+                side_filename = f"{scan_id}_side{side_ext}"
+                (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
+                side_url = f"/uploads/{side_filename}"
+
+        # Release raw image buffers from RAM immediately
+        front_bytes = None
+        side_bytes = None
+        parts = None
+        gc.collect()
 
         photo_gradable = bool(result.get("photo_gradable", True))
         if not photo_gradable:
@@ -1488,20 +1528,14 @@ async def serve_protected_upload(filename: str, session: dict = Depends(require_
     expected_url = f"/uploads/{safe_name}"
     owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
-        if session["role"] == "admin":
-            row = conn.execute(
-                "SELECT 1 FROM scans WHERE front_image_url = ? OR side_image_url = ? LIMIT 1",
-                (expected_url, expected_url),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                """
-                SELECT 1 FROM scans
-                WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
-                LIMIT 1
-                """,
-                (owner_code, expected_url, expected_url),
-            ).fetchone()
+        row = conn.execute(
+            """
+            SELECT 1 FROM scans
+            WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
+            LIMIT 1
+            """,
+            (owner_code, expected_url, expected_url),
+        ).fetchone()
     if not row:
         raise HTTPException(status_code=403, detail="Bạn không có quyền xem ảnh này.")
     file_path = UPLOADS_DIR / safe_name

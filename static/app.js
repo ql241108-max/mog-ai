@@ -1027,7 +1027,7 @@ async function loadHistory() {
       (it) => `
       <div class="history-row">
         <div style="display:flex;align-items:center;gap:12px">
-          <img class="history-thumb" src="${it.front_image_url || ""}" alt="thumb" />
+          ${it.front_image_url ? `<img class="history-thumb" src="${it.front_image_url}" alt="thumb" />` : ""}
           <div>
             <strong>${Number(it.overall_score).toFixed(1)} / 10</strong>
             <span style="color:#86efac;font-size:0.86rem;margin-left:8px">Tiềm năng: ${Number(it.potential_score).toFixed(1)}</span>
@@ -1124,11 +1124,11 @@ document.getElementById("runCompareBtn").addEventListener("click", async () => {
     <div class="compare-box">
       <div class="compare-col">
         <div style="font-weight:700;margin-bottom:6px">Trước (${a.created_at.slice(0, 10)}) — ${Number(a.overall_score).toFixed(1)}/10</div>
-        <img src="${a.front_image_url || ""}" alt="Trước" />
+        ${a.front_image_url ? `<img src="${a.front_image_url}" alt="Trước" />` : `<div style="padding:18px;border-radius:10px;background:#0a0e16;border:1px solid var(--border);color:var(--muted);font-size:0.84rem;text-align:center">Ảnh không được lưu trên máy chủ để bảo mật</div>`}
       </div>
       <div class="compare-col">
         <div style="font-weight:700;margin-bottom:6px">Sau (${b.created_at.slice(0, 10)}) — ${Number(b.overall_score).toFixed(1)}/10 <span class="${diffCls}">(${diffStr})</span></div>
-        <img src="${b.front_image_url || ""}" alt="Sau" />
+        ${b.front_image_url ? `<img src="${b.front_image_url}" alt="Sau" />` : `<div style="padding:18px;border-radius:10px;background:#0a0e16;border:1px solid var(--border);color:var(--muted);font-size:0.84rem;text-align:center">Ảnh không được lưu trên máy chủ để bảo mật</div>`}
       </div>
     </div>
     <div style="margin-top:14px">${catRows}</div>
@@ -1482,18 +1482,31 @@ async function loadAdminScans() {
       return;
     }
     listEl.innerHTML = "";
+    const statusMap = {
+      admin: { text: "Admin", cls: "status-unused" },
+      unused: { text: "Chưa mở", cls: "status-unused" },
+      bound: { text: "Đã khóa 1 máy", cls: "status-bound" },
+      revoked: { text: "Đã khóa", cls: "status-revoked" },
+      deleted: { text: "Link đã xóa", cls: "status-revoked" },
+    };
     items.forEach((it) => {
+      const st = statusMap[it.link_status] || statusMap.unused;
+      const quotaText =
+        it.link_max_scans != null
+          ? ` • Lượt: ${it.link_used_scans ?? 0}/${it.link_max_scans}`
+          : "";
       const row = document.createElement("div");
       row.className = "history-row";
       row.innerHTML = `
-        <div style="display:flex;align-items:center;gap:12px">
-          <img class="history-thumb" src="${it.front_image_url || ""}" alt="thumb" />
+        <div>
           <div>
             <strong>${Number(it.overall_score || 0).toFixed(1)} / 10</strong>
+            <span style="color:#86efac;font-size:0.84rem;margin-left:6px">Tiềm năng: ${Number(it.potential_score || 0).toFixed(1)}</span>
             <span class="pill" style="margin-left:6px">${it.owner_label || it.owner_code}</span>
-            <div style="font-size:0.8rem;color:var(--muted);margin-top:3px">
-              ${(it.created_at || "").replace("T", " ")} • Tuổi ${it.age ?? "-"} • ID: ${it.id}
-            </div>
+            <span class="badge ${st.cls}">${st.text}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">
+            ${(it.created_at || "").replace("T", " ")} • Tuổi ${it.age ?? "-"}${quotaText} • ID: ${it.id}
           </div>
         </div>
         <div style="display:flex;gap:8px">
