@@ -135,6 +135,44 @@ def load_system_instruction() -> str:
     )
 
 
+def load_case_videos_map() -> dict[str, list[dict[str, str]]]:
+    if not RULES_PATH.exists():
+        return {}
+    try:
+        data = json.loads(RULES_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    mapping: dict[str, list[dict[str, str]]] = {}
+    for item in data.get("cases", []):
+        cid = item.get("case_id")
+        if not cid:
+            continue
+        videos = item.get("videos")
+        if isinstance(videos, list):
+            mapping[cid] = [
+                {"title": str(v.get("title", "")), "url": str(v.get("url", ""))}
+                for v in videos
+                if isinstance(v, dict) and v.get("url")
+            ]
+        else:
+            mapping[cid] = []
+    return mapping
+
+
+def attach_videos_to_cases(result: dict, overwrite: bool = True) -> dict:
+    cases = result.get("detected_cases")
+    if not isinstance(cases, list):
+        return result
+    videos_map = load_case_videos_map()
+    for case in cases:
+        if not isinstance(case, dict):
+            continue
+        cid = case.get("case_id", "")
+        if overwrite or not case.get("videos"):
+            case["videos"] = videos_map.get(cid, [])
+    return result
+
+
 def get_gemini_client() -> genai.Client:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key or api_key == "your_gemini_api_key_here":
@@ -332,6 +370,8 @@ async def analyze_face(
                 detail=f"Các model Gemini đều đang quá tải tạm thời. Vui lòng thử lại sau vài giây. Chi tiết: {last_error}",
             )
 
+        attach_videos_to_cases(result, overwrite=True)
+
         scan_id = uuid.uuid4().hex[:12]
         created_at = datetime.now().isoformat(timespec="seconds")
 
@@ -426,7 +466,9 @@ async def get_history_item(scan_id: str):
         row = conn.execute("SELECT result_json FROM scans WHERE id = ?", (scan_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi lịch sử.")
-    return json.loads(row[0])
+    data = json.loads(row[0])
+    attach_videos_to_cases(data, overwrite=False)
+    return data
 
 
 @app.delete("/api/history/{scan_id}")

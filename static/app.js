@@ -529,6 +529,31 @@ function renderResults(data) {
 
   renderRecommendedGoals(data);
 
+function extractYoutubeId(url) {
+  if (!url || typeof url !== "string") return null;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      return id || null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      if (parsed.pathname === "/watch") {
+        return parsed.searchParams.get("v") || null;
+      }
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "embed" || parts[0] === "shorts") && parts[1]) {
+        return parts[1];
+      }
+    }
+  } catch {
+    const match = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
   const casesList = document.getElementById("casesList");
   casesList.innerHTML = "";
   (data.detected_cases || []).forEach((c) => {
@@ -552,6 +577,78 @@ function renderResults(data) {
       ${warnHtml}
       ${srcHtml}
     `;
+
+    const videos = Array.isArray(c.videos) ? c.videos.filter((v) => v && v.url) : [];
+    if (videos.length) {
+      const videoSection = document.createElement("div");
+      videoSection.className = "case-videos no-print";
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "case-videos-title";
+      titleEl.textContent = "Video hướng dẫn bài tập";
+      videoSection.appendChild(titleEl);
+
+      const btnList = document.createElement("div");
+      btnList.className = "video-btn-list";
+
+      const playerSlot = document.createElement("div");
+      playerSlot.className = "video-player-slot";
+
+      let activeUrl = null;
+
+      videos.forEach((v) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-sec video-btn";
+        btn.textContent = `▶ ${v.title || "Xem video hướng dẫn"}`;
+
+        btn.addEventListener("click", () => {
+          const isSame = activeUrl === v.url;
+          btnList.querySelectorAll(".video-btn").forEach((b) => b.classList.remove("active"));
+          if (isSame) {
+            activeUrl = null;
+            playerSlot.innerHTML = "";
+            return;
+          }
+          activeUrl = v.url;
+          btn.classList.add("active");
+          const vid = extractYoutubeId(v.url);
+          if (vid) {
+            playerSlot.innerHTML = `
+              <div class="video-player-wrap">
+                <div class="video-iframe-box">
+                  <iframe
+                    src="https://www.youtube.com/embed/${vid}?rel=0"
+                    title="${(v.title || "Video hướng dẫn").replace(/"/g, "&quot;")}"
+                    frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen
+                    loading="lazy"
+                  ></iframe>
+                </div>
+                <div class="video-meta-bar">
+                  <span class="video-now-playing">${v.title || ""}</span>
+                  <a class="video-ext-link" href="${v.url}" target="_blank" rel="noopener noreferrer">Mở trên YouTube ↗</a>
+                </div>
+              </div>
+            `;
+          } else {
+            playerSlot.innerHTML = `
+              <div class="video-player-wrap">
+                <a class="video-ext-link" href="${v.url}" target="_blank" rel="noopener noreferrer">Mở trên YouTube ↗</a>
+              </div>
+            `;
+          }
+        });
+
+        btnList.appendChild(btn);
+      });
+
+      videoSection.appendChild(btnList);
+      videoSection.appendChild(playerSlot);
+      card.appendChild(videoSection);
+    }
+
     casesList.appendChild(card);
   });
 

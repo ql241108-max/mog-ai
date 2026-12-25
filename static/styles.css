@@ -375,6 +375,78 @@ input[type="number"], input[type="text"], select {
 }
 .sources { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
 
+/* Case YouTube Tutorial Videos */
+.case-videos {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.case-videos-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--accent-2);
+  margin-bottom: 8px;
+}
+.video-btn-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.video-btn {
+  font-size: 0.82rem;
+  padding: 7px 11px;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.video-btn.active {
+  background: rgba(34, 211, 238, 0.16);
+  border-color: var(--accent-2);
+  color: #67e8f9;
+}
+.video-player-wrap {
+  margin-top: 10px;
+  background: #0b0f17;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+}
+.video-iframe-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.video-iframe-box iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.video-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 0.82rem;
+}
+.video-now-playing {
+  color: var(--muted);
+}
+.video-ext-link {
+  color: var(--accent-2);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.video-ext-link:hover {
+  text-decoration: underline;
+}
+
 .plan-col {
   background: var(--card-2);
   border: 1px solid var(--border);
@@ -592,6 +664,13 @@ input[type="number"], input[type="text"], select {
   }
   .rec-goals-list {
     grid-template-columns: 1fr;
+  }
+  .video-btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .video-player-wrap {
+    padding: 8px;
   }
   .score-hero {
     gap: 14px;
