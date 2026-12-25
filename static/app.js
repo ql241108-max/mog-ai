@@ -22,6 +22,7 @@ let showOverlay = true;
 let cameraStream = null;
 let cameraTarget = "front";
 let cameraFacingMode = "user";
+let cameraMirror = true;
 let lightTimer = null;
 
 // ==================== TABS ====================
@@ -169,13 +170,27 @@ function drawLandmarkOverlay() {
 window.addEventListener("resize", drawLandmarkOverlay);
 
 // ==================== LIVE CAMERA + 90° GUIDE + BACKLIGHT CHECK ====================
-function updateSwitchCameraLabel() {
-  const btn = document.getElementById("switchCameraBtn");
-  if (!btn) return;
-  btn.textContent =
-    cameraFacingMode === "user"
-      ? "Đổi Camera (Trước → Sau)"
-      : "Đổi Camera (Sau → Trước)";
+function updateCameraControlsUI() {
+  const switchBtn = document.getElementById("switchCameraBtn");
+  if (switchBtn) {
+    switchBtn.textContent =
+      cameraFacingMode === "user"
+        ? "Đổi Camera (Trước → Sau)"
+        : "Đổi Camera (Sau → Trước)";
+  }
+  const flipBtn = document.getElementById("flipCameraBtn");
+  if (flipBtn) {
+    flipBtn.textContent = cameraMirror ? "Lật cam (Gương)" : "Lật cam (Thường)";
+  }
+  const video = document.getElementById("cameraVideo");
+  if (video) {
+    video.style.transform = cameraMirror ? "scaleX(-1)" : "none";
+  }
+}
+
+function toggleCameraMirror() {
+  cameraMirror = !cameraMirror;
+  updateCameraControlsUI();
 }
 
 async function startCameraStream() {
@@ -191,7 +206,7 @@ async function startCameraStream() {
   const statusEl = document.getElementById("lightStatus");
   statusEl.style.color = "var(--text)";
   statusEl.textContent = "Đang khởi động camera...";
-  updateSwitchCameraLabel();
+  updateCameraControlsUI();
 
   try {
     try {
@@ -211,6 +226,7 @@ async function startCameraStream() {
     }
     const video = document.getElementById("cameraVideo");
     video.srcObject = cameraStream;
+    updateCameraControlsUI();
     startLightMonitor(video);
   } catch (err) {
     statusEl.style.color = "#fca5a5";
@@ -221,6 +237,7 @@ async function startCameraStream() {
 async function openCamera(target) {
   cameraTarget = target;
   cameraFacingMode = "user";
+  cameraMirror = true;
   document.getElementById("cameraTitle").textContent =
     target === "front" ? "Chụp ảnh thẳng (căn trong khung oval)" : "Chụp ảnh góc nghiêng 90°";
   document.getElementById("guideFront").style.display = target === "front" ? "block" : "none";
@@ -234,6 +251,7 @@ async function openCamera(target) {
 
 async function switchCamera() {
   cameraFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+  cameraMirror = cameraFacingMode === "user";
   await startCameraStream();
 }
 
@@ -298,7 +316,15 @@ function capturePhoto() {
   const c = document.createElement("canvas");
   c.width = video.videoWidth;
   c.height = video.videoHeight;
-  c.getContext("2d").drawImage(video, 0, 0);
+  const ctx = c.getContext("2d");
+  // Front camera default: preview is mirrored (like a mirror), captured photo stays true orientation.
+  // If user toggles "Lật cam", flip captured image to match their chosen orientation.
+  const shouldFlipCapture = cameraFacingMode === "user" ? !cameraMirror : cameraMirror;
+  if (shouldFlipCapture) {
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0);
   c.toBlob((blob) => {
     const file = new File([blob], `camera_${cameraTarget}_${Date.now()}.jpg`, { type: "image/jpeg" });
     if (cameraTarget === "front") setFrontFile(file);
