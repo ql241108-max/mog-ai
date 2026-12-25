@@ -1,21 +1,28 @@
 import asyncio
+import base64
+from collections import defaultdict
 import gc
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
+import string
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from face_metrics import MEDIAPIPE_AVAILABLE, analyze_front_landmarks
 
@@ -37,6 +44,12 @@ SYSTEM_PROMPT_PATH = KB_DIR / "system_prompt.md"
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 EXT_BY_MIME = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10MB
+
+SESSION_COOKIE_NAME = "mog_session"
+SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60  # 30 days
+RATE_LIMIT_WINDOW_SECONDS = 300  # 5 minutes
+RATE_LIMIT_MAX_ATTEMPTS = 12
+_FAILED_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 
 FALLBACK_MODELS = [
     "gemini-3.5-flash",
@@ -108,10 +121,216 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS invite_codes (
+                code TEXT PRIMARY KEY,
+                label TEXT NOT NULL DEFAULT '',
+                max_scans INTEGER NOT NULL DEFAULT 5,
+                used_scans INTEGER NOT NULL DEFAULT 0,
+                bound_token_hash TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                activated_at TEXT
+            )
+            """
+        )
+        # Safe migrations for existing scans & habits tables
+        scan_cols = {r[1] for r in conn.execute("PRAGMA table_info(scans)").fetchall()}
+        if "owner_code" not in scan_cols:
+            conn.execute("ALTER TABLE scans ADD COLUMN owner_code TEXT NOT NULL DEFAULT 'ADMIN'")
+        habit_cols = {r[1] for r in conn.execute("PRAGMA table_info(habits)").fetchall()}
+        if "owner_code" not in habit_cols:
+            conn.execute("ALTER TABLE habits ADD COLUMN owner_code TEXT NOT NULL DEFAULT 'ADMIN'")
         conn.commit()
 
 
 init_db()
+
+
+def _get_admin_access_key() -> str:
+    return os.getenv("ADMIN_ACCESS_KEY", "").strip()
+
+
+def _get_session_secret() -> bytes:
+    secret = os.getenv("SESSION_SECRET", "").strip()
+    if secret:
+        return secret.encode("utf-8")
+    admin_key = _get_admin_access_key() or "mog-ai-default-dev-secret"
+    return hashlib.sha256(f"mog-session::{admin_key}".encode("utf-8")).digest()
+
+
+def _sha256_hex(val: str) -> str:
+    return hashlib.sha256(val.encode("utf-8")).hexdigest()
+
+
+def _get_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(request: Request) -> None:
+    ip = _get_client_ip(request)
+    now = time.time()
+    recent = [ts for ts in _FAILED_ATTEMPTS[ip] if now - ts < RATE_LIMIT_WINDOW_SECONDS]
+    _FAILED_ATTEMPTS[ip] = recent
+    if len(recent) >= RATE_LIMIT_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=429,
+            detail="Quá nhiều lần thử sai. Vui lòng chờ 5 phút rồi thử lại.",
+        )
+
+
+def _record_failed_attempt(request: Request) -> None:
+    ip = _get_client_ip(request)
+    _FAILED_ATTEMPTS[ip].append(time.time())
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", "").lower()
+    return proto == "https" or request.url.scheme == "https"
+
+
+def _sign_session(payload: dict) -> str:
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii")
+    sig = hmac.new(_get_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _decode_session(cookie_val: str) -> Optional[dict]:
+    if not cookie_val or "." not in cookie_val:
+        return None
+    b64, sig = cookie_val.rsplit(".", 1)
+    expected = hmac.new(_get_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(b64.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    if float(payload.get("exp", 0)) < time.time():
+        return None
+    return payload
+
+
+def _set_session_cookie(response: Response, request: Request, payload: dict) -> None:
+    token = _sign_session(payload)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+        path="/",
+    )
+
+
+def get_current_session(request: Request) -> Optional[dict]:
+    cookie_val = request.cookies.get(SESSION_COOKIE_NAME, "")
+    payload = _decode_session(cookie_val)
+    if not payload:
+        return None
+
+    role = payload.get("role")
+    code = payload.get("code")
+    if role == "admin" and code == "ADMIN":
+        return {
+            "role": "admin",
+            "code": "ADMIN",
+            "label": "Admin",
+            "max_scans": None,
+            "used_scans": 0,
+            "remaining_scans": None,
+        }
+
+    if role == "guest" and code:
+        tok = str(payload.get("tok", ""))
+        if not tok:
+            return None
+        tok_hash = _sha256_hex(tok)
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
+                (code,),
+            ).fetchone()
+        if not row or row["is_active"] != 1 or not row["bound_token_hash"]:
+            return None
+        if not hmac.compare_digest(str(row["bound_token_hash"]), tok_hash):
+            return None
+        max_scans = int(row["max_scans"])
+        used_scans = int(row["used_scans"])
+        return {
+            "role": "guest",
+            "code": row["code"],
+            "label": row["label"] or row["code"],
+            "max_scans": max_scans,
+            "used_scans": used_scans,
+            "remaining_scans": max(0, max_scans - used_scans),
+        }
+
+    return None
+
+
+def require_session(request: Request) -> dict:
+    sess = get_current_session(request)
+    if not sess:
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập hoặc mở đường dẫn hợp lệ để tiếp tục.")
+    return sess
+
+
+def require_admin(request: Request) -> dict:
+    sess = require_session(request)
+    if sess.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền thực hiện thao tác này.")
+    return sess
+
+
+def _generate_invite_code(length: int = 10) -> str:
+    alphabet = string.ascii_lowercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def _render_link_error_html(message: str) -> HTMLResponse:
+    html = f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOG AI — Liên kết không khả dụng</title>
+  <style>
+    body {{
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0b0f17; color: #e6edf7; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      padding: 20px;
+    }}
+    .box {{
+      max-width: 440px; width: 100%; background: #131a26; border: 1px solid #263248;
+      border-radius: 16px; padding: 28px 24px; text-align: center;
+    }}
+    h1 {{ margin: 0 0 10px; font-size: 1.35rem; color: #fca5a5; }}
+    p {{ margin: 0 0 20px; color: #93a4be; line-height: 1.55; font-size: 0.95rem; }}
+    a {{
+      display: inline-block; padding: 11px 18px; border-radius: 10px; text-decoration: none;
+      background: linear-gradient(90deg, #3b82f6, #22d3ee); color: #06101f; font-weight: 700;
+    }}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Liên kết không khả dụng</h1>
+    <p>{message}</p>
+    <a href="/">Về trang đăng nhập MOG AI</a>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(content=html, status_code=403)
 
 
 def get_model_name() -> str:
@@ -205,12 +424,281 @@ class NewHabitRequest(BaseModel):
     phase: str = "7d"
 
 
+class LoginRequest(BaseModel):
+    access_key: str
+
+
+class CreateInviteCodeRequest(BaseModel):
+    label: str = ""
+    max_scans: int = Field(default=5, ge=1, le=500)
+
+
 @app.get("/")
 async def serve_index():
     return FileResponse(
         STATIC_DIR / "index.html",
         headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
     )
+
+
+@app.get("/k/{code}")
+async def activate_guest_link(code: str, request: Request):
+    clean_code = code.strip()
+    _check_rate_limit(request)
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
+            (clean_code,),
+        ).fetchone()
+
+        if not row or row["is_active"] != 1:
+            _record_failed_attempt(request)
+            return _render_link_error_html(
+                "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+            )
+
+        existing_hash = (row["bound_token_hash"] or "").strip()
+
+        # Case 1: Link not yet activated -> bind to this device & set HttpOnly Cookie
+        if not existing_hash:
+            raw_tok = secrets.token_urlsafe(32)
+            tok_hash = _sha256_hex(raw_tok)
+            now_str = datetime.now().isoformat(timespec="seconds")
+            cur = conn.execute(
+                """
+                UPDATE invite_codes
+                SET bound_token_hash = ?, activated_at = ?
+                WHERE code = ? AND is_active = 1 AND (bound_token_hash IS NULL OR bound_token_hash = '')
+                """,
+                (tok_hash, now_str, clean_code),
+            )
+            conn.commit()
+            if cur.rowcount == 1:
+                resp = RedirectResponse(url="/", status_code=302)
+                _set_session_cookie(
+                    resp,
+                    request,
+                    {
+                        "role": "guest",
+                        "code": clean_code,
+                        "tok": raw_tok,
+                        "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+                    },
+                )
+                return resp
+            # Lost a race condition to another device
+            return _render_link_error_html(
+                "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+            )
+
+        # Case 2: Already bound -> allow ONLY if current device cookie matches bound_token_hash
+        cookie_payload = _decode_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
+        if (
+            cookie_payload
+            and cookie_payload.get("role") == "guest"
+            and cookie_payload.get("code") == clean_code
+            and hmac.compare_digest(existing_hash, _sha256_hex(str(cookie_payload.get("tok", ""))))
+        ):
+            return RedirectResponse(url="/", status_code=302)
+
+        _record_failed_attempt(request)
+        return _render_link_error_html(
+            "Đường dẫn này đã được sử dụng trên thiết bị khác hoặc đã hết hiệu lực."
+        )
+
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request, response: Response):
+    sess = get_current_session(request)
+    if not sess:
+        if request.cookies.get(SESSION_COOKIE_NAME):
+            response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+        return {"authenticated": False}
+    return {"authenticated": True, **sess}
+
+
+@app.post("/api/auth/login")
+async def auth_login(payload: LoginRequest, request: Request, response: Response):
+    _check_rate_limit(request)
+    key = payload.access_key.strip()
+    if not key:
+        _record_failed_attempt(request)
+        raise HTTPException(status_code=400, detail="Vui lòng nhập mã truy cập.")
+
+    admin_key = _get_admin_access_key()
+    if admin_key and hmac.compare_digest(key, admin_key):
+        _set_session_cookie(
+            response,
+            request,
+            {
+                "role": "admin",
+                "code": "ADMIN",
+                "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+            },
+        )
+        return {
+            "authenticated": True,
+            "role": "admin",
+            "code": "ADMIN",
+            "label": "Admin",
+            "max_scans": None,
+            "used_scans": 0,
+            "remaining_scans": None,
+        }
+
+    # Also allow entering a guest code manually (or full /k/<code> URL)
+    guest_code = key
+    if "/k/" in guest_code:
+        guest_code = guest_code.split("/k/", 1)[1].split("?", 1)[0].strip("/")
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
+            (guest_code,),
+        ).fetchone()
+
+        if not row or row["is_active"] != 1:
+            _record_failed_attempt(request)
+            if not admin_key:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Máy chủ chưa cấu hình ADMIN_ACCESS_KEY và mã khách không hợp lệ.",
+                )
+            raise HTTPException(status_code=401, detail="Mã truy cập không đúng hoặc đã hết hiệu lực.")
+
+        existing_hash = (row["bound_token_hash"] or "").strip()
+        if not existing_hash:
+            raw_tok = secrets.token_urlsafe(32)
+            tok_hash = _sha256_hex(raw_tok)
+            now_str = datetime.now().isoformat(timespec="seconds")
+            conn.execute(
+                "UPDATE invite_codes SET bound_token_hash = ?, activated_at = ? WHERE code = ?",
+                (tok_hash, now_str, guest_code),
+            )
+            conn.commit()
+            _set_session_cookie(
+                response,
+                request,
+                {
+                    "role": "guest",
+                    "code": guest_code,
+                    "tok": raw_tok,
+                    "exp": time.time() + SESSION_MAX_AGE_SECONDS,
+                },
+            )
+        else:
+            cookie_payload = _decode_session(request.cookies.get(SESSION_COOKIE_NAME, ""))
+            if not (
+                cookie_payload
+                and cookie_payload.get("role") == "guest"
+                and cookie_payload.get("code") == guest_code
+                and hmac.compare_digest(existing_hash, _sha256_hex(str(cookie_payload.get("tok", ""))))
+            ):
+                _record_failed_attempt(request)
+                raise HTTPException(
+                    status_code=403,
+                    detail="Mã khách này đã được kích hoạt trên thiết bị khác.",
+                )
+
+        max_scans = int(row["max_scans"])
+        used_scans = int(row["used_scans"])
+        return {
+            "authenticated": True,
+            "role": "guest",
+            "code": row["code"],
+            "label": row["label"] or row["code"],
+            "max_scans": max_scans,
+            "used_scans": used_scans,
+            "remaining_scans": max(0, max_scans - used_scans),
+        }
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+    return {"ok": True}
+
+
+@app.get("/api/admin/codes")
+async def admin_list_codes(session: dict = Depends(require_admin)):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            """
+            SELECT code, label, max_scans, used_scans, bound_token_hash, is_active, created_at, activated_at
+            FROM invite_codes
+            ORDER BY created_at DESC
+            """
+        ).fetchall()
+    items = []
+    for r in rows:
+        is_active = bool(r["is_active"])
+        is_bound = bool((r["bound_token_hash"] or "").strip())
+        status = "revoked" if not is_active else ("bound" if is_bound else "unused")
+        items.append(
+            {
+                "code": r["code"],
+                "invite_path": f"/k/{r['code']}",
+                "label": r["label"],
+                "max_scans": int(r["max_scans"]),
+                "used_scans": int(r["used_scans"]),
+                "remaining_scans": max(0, int(r["max_scans"]) - int(r["used_scans"])),
+                "is_active": is_active,
+                "status": status,
+                "created_at": r["created_at"],
+                "activated_at": r["activated_at"],
+            }
+        )
+    return items
+
+
+@app.post("/api/admin/codes")
+async def admin_create_code(
+    payload: CreateInviteCodeRequest,
+    session: dict = Depends(require_admin),
+):
+    label = payload.label.strip() or "Khách mới"
+    max_scans = int(payload.max_scans)
+    now_str = datetime.now().isoformat(timespec="seconds")
+
+    with sqlite3.connect(DB_PATH) as conn:
+        code = _generate_invite_code(10)
+        while conn.execute("SELECT 1 FROM invite_codes WHERE code = ?", (code,)).fetchone():
+            code = _generate_invite_code(10)
+        conn.execute(
+            """
+            INSERT INTO invite_codes (code, label, max_scans, used_scans, bound_token_hash, is_active, created_at, activated_at)
+            VALUES (?, ?, ?, 0, NULL, 1, ?, NULL)
+            """,
+            (code, label, max_scans, now_str),
+        )
+        conn.commit()
+
+    return {
+        "code": code,
+        "invite_path": f"/k/{code}",
+        "label": label,
+        "max_scans": max_scans,
+        "used_scans": 0,
+        "remaining_scans": max_scans,
+        "is_active": True,
+        "status": "unused",
+        "created_at": now_str,
+        "activated_at": None,
+    }
+
+
+@app.post("/api/admin/codes/{code}/revoke")
+async def admin_revoke_code(code: str, session: dict = Depends(require_admin)):
+    with sqlite3.connect(DB_PATH) as conn:
+        cur = conn.execute("UPDATE invite_codes SET is_active = 0 WHERE code = ?", (code,))
+        conn.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
+    return {"revoked": code, "is_active": False}
 
 
 @app.get("/manifest.json")
@@ -301,6 +789,7 @@ async def health_check():
 @app.post("/api/measure")
 async def measure_landmarks_only(
     front_image: UploadFile = File(..., description="Ảnh chụp thẳng để đo 478 điểm mốc MediaPipe"),
+    session: dict = Depends(require_session),
 ):
     front_bytes = None
     try:
@@ -329,7 +818,16 @@ async def analyze_face(
     age: int = Form(19, ge=10, le=90),
     gender: str = Form("nam"),
     goal: str = Form("Cải thiện tổng thể khuôn mặt và lộ trình phát triển bền vững"),
+    session: dict = Depends(require_session),
 ):
+    if session["role"] == "guest":
+        if session["used_scans"] >= session["max_scans"]:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của đường dẫn này.",
+            )
+
+    owner_code = session["code"]
     front_bytes = None
     side_bytes = None
     parts = None
@@ -470,8 +968,8 @@ async def analyze_face(
                 """
                 INSERT INTO scans (
                     id, created_at, age, gender, goal, overall_score, potential_score,
-                    used_model, front_image_url, side_image_url, landmarks_json, result_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    used_model, front_image_url, side_image_url, landmarks_json, result_json, owner_code
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     scan_id,
@@ -486,8 +984,24 @@ async def analyze_face(
                     side_url,
                     json.dumps(landmarks_data, ensure_ascii=False),
                     json.dumps(result, ensure_ascii=False),
+                    owner_code,
                 ),
             )
+            if session["role"] == "guest":
+                conn.execute(
+                    "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
+                    (owner_code,),
+                )
+                q_row = conn.execute(
+                    "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
+                    (owner_code,),
+                ).fetchone()
+                if q_row:
+                    result["quota"] = {
+                        "used_scans": int(q_row[0]),
+                        "max_scans": int(q_row[1]),
+                        "remaining_scans": max(0, int(q_row[1]) - int(q_row[0])),
+                    }
             conn.commit()
 
         return result
@@ -504,12 +1018,13 @@ async def analyze_face(
 
 
 @app.get("/api/videos")
-async def list_videos():
+async def list_videos(session: dict = Depends(require_session)):
     return load_all_videos()
 
 
 @app.get("/api/history")
-async def list_history():
+async def list_history(session: dict = Depends(require_session)):
+    owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
@@ -517,16 +1032,22 @@ async def list_history():
             SELECT id, created_at, age, gender, goal, overall_score, potential_score,
                    used_model, front_image_url, side_image_url
             FROM scans
+            WHERE owner_code = ?
             ORDER BY created_at DESC
-            """
+            """,
+            (owner_code,),
         ).fetchall()
     return [dict(r) for r in rows]
 
 
 @app.get("/api/history/{scan_id}")
-async def get_history_item(scan_id: str):
+async def get_history_item(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute("SELECT result_json FROM scans WHERE id = ?", (scan_id,)).fetchone()
+        row = conn.execute(
+            "SELECT result_json FROM scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
+        ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi lịch sử.")
     data = json.loads(row[0])
@@ -535,14 +1056,16 @@ async def get_history_item(scan_id: str):
 
 
 @app.delete("/api/history/{scan_id}")
-async def delete_history_item(scan_id: str):
+async def delete_history_item(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
-            "SELECT front_image_url, side_image_url FROM scans WHERE id = ?", (scan_id,)
+            "SELECT front_image_url, side_image_url FROM scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi để xóa.")
-        conn.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
+        conn.execute("DELETE FROM scans WHERE id = ? AND owner_code = ?", (scan_id, owner_code))
         conn.commit()
 
     for url in row:
@@ -554,11 +1077,15 @@ async def delete_history_item(scan_id: str):
 
 
 @app.get("/api/habits")
-async def list_habits():
+async def list_habits(session: dict = Depends(require_session)):
+    owner_code = session["code"]
     today_str = date.today().isoformat()
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT id, scan_id, title, phase, created_at FROM habits ORDER BY id ASC").fetchall()
+        rows = conn.execute(
+            "SELECT id, scan_id, title, phase, created_at FROM habits WHERE owner_code = ? ORDER BY id ASC",
+            (owner_code,),
+        ).fetchall()
         items = []
         for r in rows:
             hid = r["id"]
@@ -580,31 +1107,36 @@ async def list_habits():
 
 
 @app.post("/api/habits")
-async def add_habit(payload: NewHabitRequest):
+async def add_habit(payload: NewHabitRequest, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     title = payload.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Tên thói quen không được để trống.")
     now_str = datetime.now().isoformat(timespec="seconds")
     with sqlite3.connect(DB_PATH) as conn:
         cur = conn.execute(
-            "INSERT INTO habits (scan_id, title, phase, created_at) VALUES (?, ?, ?, ?)",
-            (None, title, payload.phase, now_str),
+            "INSERT INTO habits (scan_id, title, phase, created_at, owner_code) VALUES (?, ?, ?, ?, ?)",
+            (None, title, payload.phase, now_str, owner_code),
         )
         conn.commit()
         return {"id": cur.lastrowid, "title": title, "phase": payload.phase}
 
 
 @app.post("/api/habits/from-scan/{scan_id}")
-async def import_habits_from_scan(scan_id: str):
+async def import_habits_from_scan(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute("SELECT result_json FROM scans WHERE id = ?", (scan_id,)).fetchone()
+        row = conn.execute(
+            "SELECT result_json FROM scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy lần chấm này.")
         data = json.loads(row[0])
         plan = data.get("priority_action_plan", {})
         existing = {
             r[0].strip().lower()
-            for r in conn.execute("SELECT title FROM habits").fetchall()
+            for r in conn.execute("SELECT title FROM habits WHERE owner_code = ?", (owner_code,)).fetchall()
         }
         now_str = datetime.now().isoformat(timespec="seconds")
         added = 0
@@ -617,8 +1149,8 @@ async def import_habits_from_scan(scan_id: str):
                 clean = str(item).strip()
                 if clean and clean.lower() not in existing:
                     conn.execute(
-                        "INSERT INTO habits (scan_id, title, phase, created_at) VALUES (?, ?, ?, ?)",
-                        (scan_id, clean, phase_label, now_str),
+                        "INSERT INTO habits (scan_id, title, phase, created_at, owner_code) VALUES (?, ?, ?, ?, ?)",
+                        (scan_id, clean, phase_label, now_str, owner_code),
                     )
                     existing.add(clean.lower())
                     added += 1
@@ -627,9 +1159,16 @@ async def import_habits_from_scan(scan_id: str):
 
 
 @app.post("/api/habits/{habit_id}/toggle")
-async def toggle_habit(habit_id: int):
+async def toggle_habit(habit_id: int, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     today_str = date.today().isoformat()
     with sqlite3.connect(DB_PATH) as conn:
+        owned = conn.execute(
+            "SELECT 1 FROM habits WHERE id = ? AND owner_code = ?",
+            (habit_id, owner_code),
+        ).fetchone()
+        if not owned:
+            raise HTTPException(status_code=404, detail="Không tìm thấy thói quen này.")
         row = conn.execute(
             "SELECT completed FROM habit_logs WHERE habit_id = ? AND log_date = ?",
             (habit_id, today_str),
@@ -658,15 +1197,43 @@ async def toggle_habit(habit_id: int):
 
 
 @app.delete("/api/habits/{habit_id}")
-async def delete_habit(habit_id: int):
+async def delete_habit(habit_id: int, session: dict = Depends(require_session)):
+    owner_code = session["code"]
     with sqlite3.connect(DB_PATH) as conn:
+        owned = conn.execute(
+            "SELECT 1 FROM habits WHERE id = ? AND owner_code = ?",
+            (habit_id, owner_code),
+        ).fetchone()
+        if not owned:
+            raise HTTPException(status_code=404, detail="Không tìm thấy thói quen này.")
         conn.execute("DELETE FROM habit_logs WHERE habit_id = ?", (habit_id,))
-        conn.execute("DELETE FROM habits WHERE id = ?", (habit_id,))
+        conn.execute("DELETE FROM habits WHERE id = ? AND owner_code = ?", (habit_id, owner_code))
         conn.commit()
     return {"deleted": habit_id}
 
 
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+@app.get("/uploads/{filename}")
+async def serve_protected_upload(filename: str, session: dict = Depends(require_session)):
+    safe_name = Path(filename).name
+    expected_url = f"/uploads/{safe_name}"
+    owner_code = session["code"]
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            """
+            SELECT 1 FROM scans
+            WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
+            LIMIT 1
+            """,
+            (owner_code, expected_url, expected_url),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem ảnh này.")
+    file_path = UPLOADS_DIR / safe_name
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy tệp ảnh.")
+    return FileResponse(file_path)
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 if __name__ == "__main__":

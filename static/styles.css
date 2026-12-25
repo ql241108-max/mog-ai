@@ -31,12 +31,82 @@ body {
 }
 header {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
   margin-bottom: 20px;
 }
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.session-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.auth-gate {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 26px 22px;
+}
+.admin-form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.admin-created-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.admin-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.admin-url-code {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #0b0f17;
+  border: 1px solid var(--border);
+  color: #67e8f9;
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+.status-unused { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+.status-bound { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+.status-revoked { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
 h1 {
   margin: 0 0 4px;
   font-size: 1.7rem;
@@ -794,6 +864,18 @@ input[type="number"], input[type="text"], select {
   }
   .video-lib-actions .btn-sec {
     flex: 1 1 auto;
+  }
+  .admin-form > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .admin-link-row > div:last-child {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+  .admin-link-row > div:last-child .btn-sec {
+    flex: 1;
   }
   .score-hero {
     gap: 14px;

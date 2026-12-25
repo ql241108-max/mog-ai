@@ -9,3 +9,7 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash
+      - key: ADMIN_ACCESS_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

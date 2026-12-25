@@ -1,9 +1,9 @@
-const CACHE_NAME = "mog-ai-shell-v8";
+const CACHE_NAME = "mog-ai-shell-v9";
 const SHELL_ASSETS = [
   "/",
   "/manifest.json",
-  "/static/styles.css?v=8",
-  "/static/app.js?v=8",
+  "/static/styles.css?v=9",
+  "/static/app.js?v=9",
   "/static/icon-192.png",
   "/static/icon-512.png",
 ];
@@ -35,8 +35,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API calls or user uploaded photos
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/uploads/")) {
+  // Never cache API calls, user uploaded photos, or guest invite activation routes
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/uploads/") ||
+    url.pathname.startsWith("/k/")
+  ) {
     return;
   }
 

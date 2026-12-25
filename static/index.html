@@ -12,20 +12,42 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
-  <div class="container">
+  <!-- AUTH LOGIN SCREEN -->
+  <div id="authGate" class="auth-gate" style="display:none">
+    <div class="auth-card">
+      <h1>MOG AI</h1>
+      <p class="subtitle" style="margin-bottom:18px">Nhập mã quản trị (Admin) hoặc dán mã / đường dẫn khách để truy cập hệ thống.</p>
+      <form id="loginForm">
+        <label for="accessKeyInput">Mã truy cập</label>
+        <input id="accessKeyInput" type="password" placeholder="Nhập ADMIN_ACCESS_KEY hoặc mã khách..." autocomplete="current-password" required />
+        <button id="loginBtn" type="submit" class="btn-primary">Đăng nhập</button>
+        <div id="loginError" class="error"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="mainApp" class="container" style="display:none">
     <header>
-      <div>
-        <h1>MOG AI — Phân tích & Phát triển Khuôn mặt</h1>
-        <p class="subtitle">Đo 478 điểm mốc hình học + Gemini Vision bám sát bộ 25 tài liệu của bạn.</p>
+      <div class="header-top">
+        <div>
+          <h1>MOG AI — Phân tích & Phát triển Khuôn mặt</h1>
+          <p class="subtitle">Đo 478 điểm mốc hình học + Gemini Vision bám sát bộ 25 tài liệu của bạn.</p>
+        </div>
+        <div id="sessionBar" class="session-bar no-print">
+          <span id="sessionBadge" class="pill"></span>
+          <span id="quotaBadge" class="pill ok" style="display:none"></span>
+          <button type="button" id="logoutBtn" class="btn-sec" style="padding:6px 11px;font-size:0.8rem">Đăng xuất</button>
+        </div>
       </div>
       <nav class="tabs no-print">
         <button class="tab-btn active" data-tab="analyze">Phân tích mới</button>
         <button class="tab-btn" data-tab="history">Lịch sử & So sánh</button>
         <button class="tab-btn" data-tab="habits">Checklist hằng ngày</button>
         <button class="tab-btn" data-tab="videos">Thư viện Video</button>
+        <button class="tab-btn" id="adminTabBtn" data-tab="admin" style="display:none">Quản lý link khách</button>
       </nav>
     </header>
 
@@ -238,6 +260,36 @@
         <div id="videoLibraryGrid" class="video-lib-grid"></div>
       </div>
     </section>
+
+    <!-- TAB 5: ADMIN GUEST LINKS -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:1.15rem">Tạo đường dẫn riêng cho khách</h2>
+        <p class="subtitle" style="margin-bottom:14px">Mỗi link <code>/k/...</code> chỉ kích hoạt trên <strong>1 thiết bị duy nhất</strong> (tự động đăng nhập khi mở lần đầu) và giới hạn đúng số lượt chấm.</p>
+        <form id="createInviteForm" class="admin-form">
+          <div style="flex:1;min-width:200px">
+            <label for="inviteLabelInput">Tên / ghi chú khách</label>
+            <input id="inviteLabelInput" type="text" placeholder="Vd: Anh Nam, Bạn Minh..." required />
+          </div>
+          <div style="width:140px">
+            <label for="inviteMaxScansInput">Số lượt chấm</label>
+            <input id="inviteMaxScansInput" type="number" min="1" max="500" value="5" required />
+          </div>
+          <div style="align-self:flex-end">
+            <button type="submit" id="createInviteBtn" class="btn-primary" style="margin-top:0;padding:10px 18px">Tạo link khách</button>
+          </div>
+        </form>
+        <div id="adminCreatedBox" class="admin-created-box" style="display:none"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <h2 style="margin:0;font-size:1.15rem">Danh sách đường dẫn khách đã tạo</h2>
+          <button type="button" class="btn-sec" onclick="loadAdminCodes()">Làm mới</button>
+        </div>
+        <div id="adminCodesList"></div>
+      </div>
+    </section>
   </div>
 
   <!-- LIVE CAMERA MODAL -->
@@ -269,7 +321,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=9"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

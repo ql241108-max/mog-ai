@@ -27,6 +27,95 @@ let lightTimer = null;
 
 let videoLibraryCache = [];
 let activeVideoGroup = "Tất cả";
+let currentSession = null;
+
+// ==================== AUTH & SESSION MANAGEMENT ====================
+function updateSessionHeader(sess) {
+  currentSession = sess;
+  const badge = document.getElementById("sessionBadge");
+  const quotaBadge = document.getElementById("quotaBadge");
+  const adminTabBtn = document.getElementById("adminTabBtn");
+
+  if (!sess || !sess.authenticated) return;
+
+  if (sess.role === "admin") {
+    badge.textContent = "Quyền: Admin";
+    badge.className = "pill";
+    quotaBadge.style.display = "none";
+    if (adminTabBtn) adminTabBtn.style.display = "inline-flex";
+  } else {
+    badge.textContent = `Khách: ${sess.label || sess.code}`;
+    badge.className = "pill";
+    const rem = Number(sess.remaining_scans ?? 0);
+    const maxS = Number(sess.max_scans ?? 0);
+    quotaBadge.textContent = `Còn ${rem}/${maxS} lượt chấm`;
+    quotaBadge.className = rem > 0 ? "pill ok" : "pill warn";
+    quotaBadge.style.display = "inline-block";
+    if (adminTabBtn) adminTabBtn.style.display = "none";
+  }
+}
+
+function showAuthenticatedApp(sess) {
+  document.getElementById("authGate").style.display = "none";
+  document.getElementById("mainApp").style.display = "block";
+  updateSessionHeader(sess);
+}
+
+function showAuthGate() {
+  currentSession = null;
+  document.getElementById("mainApp").style.display = "none";
+  document.getElementById("authGate").style.display = "flex";
+}
+
+async function checkAuthSession() {
+  try {
+    const res = await fetch("/api/auth/me");
+    const data = await parseApiResponse(res, "Không kiểm tra được phiên đăng nhập");
+    if (data && data.authenticated) {
+      showAuthenticatedApp(data);
+    } else {
+      showAuthGate();
+    }
+  } catch {
+    showAuthGate();
+  }
+}
+
+document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("accessKeyInput");
+  const btn = document.getElementById("loginBtn");
+  const errBox = document.getElementById("loginError");
+  errBox.style.display = "none";
+  btn.disabled = true;
+  btn.textContent = "Đang xác thực...";
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ access_key: input.value.trim() }),
+    });
+    const data = await parseApiResponse(res, "Đăng nhập thất bại");
+    input.value = "";
+    showAuthenticatedApp(data);
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Đăng nhập";
+  }
+});
+
+document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+  videoLibraryCache = [];
+  latestResult = null;
+  document.getElementById("results").style.display = "none";
+  showAuthGate();
+});
+
+checkAuthSession();
 
 function extractYoutubeId(url) {
   if (!url || typeof url !== "string") return null;
@@ -101,6 +190,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
     if (target === "videos") loadVideoLibrary();
+    if (target === "admin") loadAdminCodes();
   });
 });
 
@@ -497,6 +587,12 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
   try {
     const res = await fetch("/api/analyze", { method: "POST", body: formData });
     const data = await parseApiResponse(res, "Không thể phân tích ảnh");
+    if (data.quota && currentSession && currentSession.role === "guest") {
+      currentSession.used_scans = data.quota.used_scans;
+      currentSession.max_scans = data.quota.max_scans;
+      currentSession.remaining_scans = data.quota.remaining_scans;
+      updateSessionHeader(currentSession);
+    }
     renderResults(data);
   } catch (err) {
     errBox.textContent = err.message;
@@ -1234,3 +1330,128 @@ document.querySelectorAll("#videoFilterChips .goal-chip").forEach((chip) => {
 });
 
 document.getElementById("videoSearchInput")?.addEventListener("input", renderVideoLibrary);
+
+// ==================== ADMIN GUEST LINKS TAB ====================
+async function copyInviteUrl(fullUrl, btnEl) {
+  try {
+    await navigator.clipboard.writeText(fullUrl);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = fullUrl;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  if (btnEl) {
+    const old = btnEl.textContent;
+    btnEl.textContent = "Đã copy ✓";
+    setTimeout(() => {
+      btnEl.textContent = old;
+    }, 1800);
+  }
+}
+
+async function loadAdminCodes() {
+  const listEl = document.getElementById("adminCodesList");
+  if (!listEl) return;
+  listEl.innerHTML = `<p style="color:var(--muted);margin:0">Đang tải danh sách...</p>`;
+  try {
+    const res = await fetch("/api/admin/codes");
+    const items = await parseApiResponse(res, "Không tải được danh sách link khách");
+    if (!items.length) {
+      listEl.innerHTML = `<p style="color:var(--muted);margin:0">Chưa có đường dẫn khách nào được tạo.</p>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    items.forEach((it) => {
+      const fullUrl = `${window.location.origin}${it.invite_path || `/k/${it.code}`}`;
+      const statusMap = {
+        unused: { text: "Chưa mở", cls: "status-unused" },
+        bound: { text: "Đã khóa 1 máy", cls: "status-bound" },
+        revoked: { text: "Đã khóa", cls: "status-revoked" },
+      };
+      const st = statusMap[it.status] || statusMap.unused;
+
+      const row = document.createElement("div");
+      row.className = "admin-link-row";
+      row.innerHTML = `
+        <div style="flex:1;min-width:220px">
+          <div>
+            <strong>${it.label || it.code}</strong>
+            <span class="badge ${st.cls}">${st.text}</span>
+            <span class="pill" style="margin-left:6px">Lượt chấm: ${it.used_scans} / ${it.max_scans}</span>
+          </div>
+          <code class="admin-url-code">${fullUrl}</code>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:4px">
+            Tạo lúc: ${(it.created_at || "").replace("T", " ")}${it.activated_at ? ` • Mở lần đầu: ${it.activated_at.replace("T", " ")}` : ""}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="btn-sec copy-btn">Copy link</button>
+          <button type="button" class="btn-sec btn-danger revoke-btn" ${it.is_active ? "" : "disabled"}>${it.is_active ? "Khóa link" : "Đã khóa"}</button>
+        </div>
+      `;
+      row.querySelector(".copy-btn").addEventListener("click", (ev) => copyInviteUrl(fullUrl, ev.currentTarget));
+      const revokeBtn = row.querySelector(".revoke-btn");
+      if (it.is_active) {
+        revokeBtn.addEventListener("click", async () => {
+          if (!confirm(`Khóa vĩnh viễn đường dẫn của "${it.label || it.code}"?`)) return;
+          revokeBtn.disabled = true;
+          try {
+            const r = await fetch(`/api/admin/codes/${it.code}/revoke`, { method: "POST" });
+            await parseApiResponse(r, "Không thể khóa link");
+            loadAdminCodes();
+          } catch (err) {
+            revokeBtn.disabled = false;
+            alert(err.message);
+          }
+        });
+      }
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    listEl.innerHTML = `<p style="color:#fca5a5;margin:0">${err.message}</p>`;
+  }
+}
+
+document.getElementById("createInviteForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const labelInput = document.getElementById("inviteLabelInput");
+  const maxInput = document.getElementById("inviteMaxScansInput");
+  const btn = document.getElementById("createInviteBtn");
+  const createdBox = document.getElementById("adminCreatedBox");
+
+  btn.disabled = true;
+  btn.textContent = "Đang tạo...";
+  try {
+    const res = await fetch("/api/admin/codes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        label: labelInput.value.trim(),
+        max_scans: Number(maxInput.value) || 5,
+      }),
+    });
+    const created = await parseApiResponse(res, "Không tạo được link khách");
+    const fullUrl = `${window.location.origin}${created.invite_path}`;
+    createdBox.style.display = "flex";
+    createdBox.innerHTML = `
+      <div>
+        <div style="font-weight:700;color:#86efac;margin-bottom:4px">Đã tạo link cho "${created.label}" (${created.max_scans} lượt chấm):</div>
+        <code class="admin-url-code">${fullUrl}</code>
+      </div>
+      <button type="button" class="btn-sec" id="copyNewlyCreatedBtn">Copy link</button>
+    `;
+    document.getElementById("copyNewlyCreatedBtn").addEventListener("click", (ev) =>
+      copyInviteUrl(fullUrl, ev.currentTarget)
+    );
+    labelInput.value = "";
+    loadAdminCodes();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Tạo link khách";
+  }
+});
