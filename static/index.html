@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=14" />
+  <link rel="stylesheet" href="/static/styles.css?v=15" />
 </head>
 <body>
   <!-- AUTH LOGIN SCREEN -->
@@ -185,6 +185,27 @@
         <div class="card">
           <h2 style="margin:0 0 14px;font-size:1.12rem">Lộ trình phát triển đề xuất</h2>
           <div id="actionPlan" class="grid-3"></div>
+        </div>
+
+        <div class="card no-print" id="scanChatCard" style="display:none">
+          <div class="chat-header">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:1.12rem">Hỏi thêm AI về kết quả này</h2>
+              <p class="subtitle">AI tự hiểu chỉ số 478 điểm, tuổi và các vấn đề của lần chấm này — trả lời bám sát 25 tài liệu gốc.</p>
+            </div>
+            <span id="scanChatQuotaBadge" class="pill"></span>
+          </div>
+          <div class="chat-suggest-row" id="scanChatSuggestions">
+            <button type="button" class="chat-suggest-btn" data-q="Với kết quả này, mình nên ưu tiên làm 2 việc nào trước trong 7 ngày tới?">Ưu tiên làm gì trước?</button>
+            <button type="button" class="chat-suggest-btn" data-q="Gợi ý routine skincare sáng/tối an toàn phù hợp với độ tuổi và da của mình.">Routine skincare cho mình?</button>
+            <button type="button" class="chat-suggest-btn" data-q="Giải thích rõ hơn chỉ số yếu nhất trên khuôn mặt mình và cách cải thiện.">Giải thích chỉ số yếu nhất</button>
+            <button type="button" class="chat-suggest-btn" data-q="Cách giảm sưng/bloat mặt nhanh và an toàn nhất cho mình là gì?">Giảm bloat mặt nhanh?</button>
+          </div>
+          <div id="scanChatMessages" class="chat-thread"></div>
+          <form id="scanChatForm" class="chat-form">
+            <input id="scanChatInput" type="text" maxlength="1200" placeholder="Nhập câu hỏi của bạn về kết quả chấm này..." autocomplete="off" required />
+            <button type="submit" id="scanChatSendBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">Gửi</button>
+          </form>
         </div>
       </div>
     </section>
@@ -371,7 +392,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

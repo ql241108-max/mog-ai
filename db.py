@@ -214,6 +214,18 @@ def init_database(sqlite_path: Path) -> str:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS scan_chats (
+                    id SERIAL PRIMARY KEY,
+                    scan_id TEXT NOT NULL,
+                    owner_code TEXT NOT NULL DEFAULT 'ADMIN',
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
             return "postgresql"
 
@@ -272,6 +284,18 @@ def init_database(sqlite_path: Path) -> str:
                 is_active INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL,
                 activated_at TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS scan_chats (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_id TEXT NOT NULL,
+                owner_code TEXT NOT NULL DEFAULT 'ADMIN',
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
             )
             """
         )

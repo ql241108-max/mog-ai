@@ -791,6 +791,7 @@ function renderResults(data) {
     )
     .join("");
 
+  if (typeof loadScanChat === "function") loadScanChat(data.scan_id);
   document.getElementById("results").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -2071,3 +2072,137 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
 
   updateUI(0);
 })();
+
+// ==================== FOLLOW-UP AI CHAT UNDER SCAN RESULTS ====================
+let _activeChatScanId = null;
+
+function _updateChatQuotaUI(limit, remaining) {
+  const badge = document.getElementById("scanChatQuotaBadge");
+  const input = document.getElementById("scanChatInput");
+  const btn = document.getElementById("scanChatSendBtn");
+  if (!badge) return;
+
+  if (limit === null || limit === undefined) {
+    badge.textContent = "Admin • Không giới hạn";
+    badge.className = "pill ok";
+    if (input) input.disabled = false;
+    if (btn) btn.disabled = false;
+    return;
+  }
+  const rem = Math.max(0, Number(remaining || 0));
+  badge.textContent = `Còn ${rem} / ${limit} câu hỏi`;
+  badge.className = rem > 0 ? "pill ok" : "pill";
+  if (input) {
+    input.disabled = rem <= 0;
+    input.placeholder = rem > 0
+      ? "Nhập câu hỏi của bạn về kết quả chấm này..."
+      : "Bạn đã dùng hết lượt hỏi AI cho lần phân tích này.";
+  }
+  if (btn) btn.disabled = rem <= 0;
+}
+
+function _renderChatMessages(messages) {
+  const thread = document.getElementById("scanChatMessages");
+  if (!thread) return;
+  if (!messages || !messages.length) {
+    thread.innerHTML = `<p class="chat-empty">Hãy chọn một câu hỏi gợi ý bên trên hoặc tự đặt câu hỏi về kết quả chấm của bạn.</p>`;
+    return;
+  }
+  thread.innerHTML = "";
+  messages.forEach((m) => {
+    const div = document.createElement("div");
+    div.className = `chat-msg ${m.role === "user" ? "user" : "assistant"}`;
+    div.textContent = m.content || "";
+    thread.appendChild(div);
+  });
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function loadScanChat(scanId) {
+  const card = document.getElementById("scanChatCard");
+  if (!card) return;
+  if (!scanId) {
+    card.style.display = "none";
+    _activeChatScanId = null;
+    return;
+  }
+  _activeChatScanId = scanId;
+  card.style.display = "block";
+  const thread = document.getElementById("scanChatMessages");
+  if (thread) thread.innerHTML = `<p class="chat-empty">Đang tải lịch sử hỏi đáp...</p>`;
+  try {
+    const res = await fetch(`/api/scans/${scanId}/chat`);
+    const data = await parseApiResponse(res, "Không tải được khung hỏi đáp AI");
+    if (_activeChatScanId !== scanId) return;
+    _updateChatQuotaUI(data.limit, data.remaining);
+    _renderChatMessages(data.messages || []);
+  } catch (err) {
+    if (thread) thread.innerHTML = `<p class="chat-empty" style="color:#fca5a5">${_escHtml(err.message)}</p>`;
+  }
+}
+
+async function sendScanChatMessage(text) {
+  const scanId = _activeChatScanId;
+  const msg = (text || "").trim();
+  if (!scanId || !msg) return;
+
+  const thread = document.getElementById("scanChatMessages");
+  const input = document.getElementById("scanChatInput");
+  const btn = document.getElementById("scanChatSendBtn");
+  if (!thread || !input || !btn) return;
+
+  const emptyEl = thread.querySelector(".chat-empty");
+  if (emptyEl) emptyEl.remove();
+
+  const userDiv = document.createElement("div");
+  userDiv.className = "chat-msg user";
+  userDiv.textContent = msg;
+  thread.appendChild(userDiv);
+
+  const typingDiv = document.createElement("div");
+  typingDiv.className = "chat-msg assistant typing";
+  typingDiv.textContent = "MOG AI đang phân tích câu hỏi...";
+  thread.appendChild(typingDiv);
+  thread.scrollTop = thread.scrollHeight;
+
+  input.value = "";
+  input.disabled = true;
+  btn.disabled = true;
+  btn.textContent = "Đang gửi...";
+
+  try {
+    const res = await fetch(`/api/scans/${scanId}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg }),
+    });
+    const data = await parseApiResponse(res, "Không thể gửi câu hỏi cho AI");
+    typingDiv.className = "chat-msg assistant";
+    typingDiv.textContent = data.reply || "";
+    _updateChatQuotaUI(data.limit, data.remaining);
+    thread.scrollTop = thread.scrollHeight;
+  } catch (err) {
+    typingDiv.className = "chat-msg assistant";
+    typingDiv.style.color = "#fca5a5";
+    typingDiv.textContent = err.message;
+    input.disabled = false;
+    btn.disabled = false;
+  } finally {
+    btn.textContent = "Gửi";
+    if (!input.disabled) input.focus();
+  }
+}
+
+document.getElementById("scanChatForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = document.getElementById("scanChatInput");
+  if (input && input.value.trim()) sendScanChatMessage(input.value);
+});
+
+document.querySelectorAll("#scanChatSuggestions .chat-suggest-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    const q = b.dataset.q || b.textContent;
+    const input = document.getElementById("scanChatInput");
+    if (input && !input.disabled) sendScanChatMessage(q);
+  });
+});
