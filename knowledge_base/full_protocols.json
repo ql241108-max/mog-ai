@@ -1,0 +1,214 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "description": "Kho phác đồ chi tiết đầy đủ trích từ 25 tài liệu gốc cho tab riêng Phác đồ Toàn diện.",
+    "safety_rules": [
+      "Ưu tiên thực phẩm tự nhiên và thói quen nền trước supplement ('Food first, pill later').",
+      "Chỉ thử 1 loại supplement đơn lẻ trong 2-4 tuần để theo dõi phản ứng trước khi thêm món mới.",
+      "Không trộn nhiều chất làm loãng máu cùng lúc (Dầu cá liều cao + Nattokinase + Ginkgo Biloba).",
+      "Không dùng Tretinoin, Ashwagandha, xông hơi nhiệt độ quá cao hoặc can thiệp xâm lấn khi dưới 18 tuổi nếu không có chỉ định bác sĩ.",
+      "Không dùng sữa chưa tiệt trùng, thịt sống, thuốc/thảo dược lợi tiểu để ép nhỏ mặt, hydrocortisone bôi mũi hay đập gót chân."
+    ]
+  },
+  "questionnaire_options": [
+    { "id": "sleep_poor", "label": "Ngủ muộn / dưới 7 tiếng / sáng dậy mệt hoặc sưng mặt" },
+    { "id": "bloat_gut", "label": "Hay đầy bụng, khó tiêu, mặt sưng phù (bloat)" },
+    { "id": "skin_oily_acne", "label": "Da dầu, lỗ chân lông mũi to, mụn viêm hoặc muốn tăng collagen" },
+    { "id": "mouth_breathing_tongue", "label": "Hay thở miệng, khó áp lưỡi lên vòm miệng (nghi dính thắng lưỡi)" },
+    { "id": "posture_sitting", "label": "Ngồi nhiều, cổ nhô trước, võng lưng / nghi lệch hông (APT)" },
+    { "id": "low_circulation", "label": "Quầng thâm xanh tím, da nhợt nhạt, ít vận động" },
+    { "id": "low_sun_fish", "label": "Ít ra nắng / ít ăn cá hải sản / ít sữa canxi" },
+    { "id": "gym_training", "label": "Đang tập gym / thể hình muốn tối ưu dinh dưỡng & phục hồi" },
+    { "id": "puberty_stage", "label": "Đang trong độ tuổi dậy thì (13-19 tuổi) muốn tối ưu tăng trưởng tự nhiên" },
+    { "id": "fragrance_grooming", "label": "Muốn hướng dẫn mùi hương & chọn nước hoa theo mùa" }
+  ],
+  "modules": {
+    "skincare_collagen": {
+      "title": "Skincare Sáng/Tối, Mũi, Môi & Tổng hợp Collagen",
+      "source_docs": [
+        "Tối ưu hóa quá trình sản xuất collagen cho da",
+        "nhỏ mũi",
+        "môi"
+      ],
+      "morning_routine": [
+        "Sữa rửa mặt dịu nhẹ.",
+        "Niacinamide 4-5% (hoặc 5-10% nếu da khỏe) — kiềm dầu, hỗ trợ lỗ chân lông vùng mũi và hàng rào da.",
+        "HOẶC Vitamin C (L-ascorbic acid 10-20%, pH < 3.5; thẩm thấu cao ở 20% pH ~3.2) kết hợp Vitamin E + Ferulic acid để kích thích collagen.",
+        "Dưỡng ẩm mỏng nhẹ bảo vệ hàng rào da.",
+        "Kem chống nắng SPF 50+ PA++++ (màng lọc khoáng Zinc oxide/Titanium dioxide hoặc hữu cơ thế hệ mới Uvinul A Plus, Uvinul T150, Tinosorb S, Tinosorb M) — ưu tiên số 1 bảo vệ collagen."
+      ],
+      "evening_routine": [
+        "Rửa mặt sạch.",
+        "Luân phiên (KHÔNG dùng chồng cùng 1 tối): BHA (Salicylic Acid 0.5-2%, 2-3 tối/tuần cho mũi dầu/mụn đầu đen) HOẶC Retinoid/Tretinoin (từ 0.025%, lượng 1 hạt đậu, 2-3 tối/tuần rồi tăng dần; hiệu quả rõ sau 8-12 tuần; bắt buộc hỏi bác sĩ nếu dưới 18 tuổi).",
+        "Nếu mũi hay đỏ, nóng rát, sần viêm (nghi rosacea nhẹ): dùng Azelaic Acid 10-15-20%.",
+        "Hoạt chất Peptide bổ trợ collagen (tùy chọn): Matrixyl 3000 (~8% nguyên liệu), Matrixyl Synthe'6 (~2% nguyên liệu), Madecassoside (từ 0.1%).",
+        "Khóa ẩm bằng kem dưỡng phục hồi."
+      ],
+      "weekly_and_lips": [
+        "Mặt nạ đất sét (Clay mask) vùng mũi: 1-2 lần/tuần (giúp hút dầu gọn mũi thị giác 6-24 giờ; không để khô nứt và dưỡng ẩm ngay sau đó).",
+        "Môi mỏng/khô: chải môi nhẹ bằng bàn chải mềm → thoa serum Axit Hyaluronic (HA) → khóa ẩm bằng Vaseline.",
+        "Chụp ảnh gọn mũi tự nhiên: dùng tiêu cự 2x-3x và đưa máy xa mặt thay vì ống kính góc rộng sát mặt."
+      ],
+      "warnings": [
+        "Tuyệt đối không bôi hydrocortisone để thu nhỏ mũi.",
+        "Không dùng chồng Tretinoin + Vitamin C 20% pH thấp + Glycolic acid 20% cùng lúc vì phá hàng rào da.",
+        "Dưới 18 tuổi hoặc đang mang thai không tự ý dùng Tretinoin/Retinoid."
+      ]
+    },
+    "posture_face_body_training": {
+      "title": "Lịch tập Cổ, Hàm, Tư thế 360°, Lệch hông (APT) & Cơ chày trước",
+      "source_docs": [
+        "bài tập tốt nhất",
+        "Nghiêng hông+luyện cơ chày trước",
+        "thở",
+        "cải thiện tư thế(cho chad)",
+        "Lệch mặt",
+        "mắt",
+        "mini update:phát hiện bệnh chặt lưỡi,lưỡi bị co(dính thắng lưỡi)"
+      ],
+      "daily_posture_and_breathing": [
+        "Trục đứng/ngồi trung tính: cằm thu rất nhẹ, sau gáy dài, vai thả lỏng (KHÔNG gồng kéo vai ra sau/ưỡn ngực), xương chậu trung tính, bàn chân bám 3 điểm (gót – gốc ngón cái – gốc ngón út).",
+        "Thở mũi 360°: hít mũi chậm để bụng dưới, 2 bên sườn và lưng dưới nở đều; thở ra chậm dài hơn hít vào. Khi đi bộ: hít 2-3 bước, thở ra 3-4 bước.",
+        "Mewing (dưới 25 tuổi): đầu lưỡi chạm nhẹ vòm miệng sau răng cửa trên, hàm thả lỏng, môi khép nhẹ, thở mũi 24/7. Nếu khó đưa lưỡi lên vòm miệng, kiểm tra dấu hiệu dính thắng lưỡi (Tongue-Tie) và tập Myofunctional Therapy."
+      ],
+      "neck_jaw_exercises": [
+        { "name": "Chin Tucks (Rút cằm)", "dosage": "Giữ 5 giây × 12-15 lần × 2-3 hiệp/ngày", "target": "Cổ nhô trước, nọng cằm, lệch trục cổ" },
+        { "name": "Neck Curl-Up (Gập cổ nằm ngửa)", "dosage": "10-15 lần × 2-3 hiệp/ngày", "target": "Tăng sức mạnh cơ cổ trước" },
+        { "name": "Platysma Exercise", "dosage": "Mím môi sát răng trên, kéo cơ da cổ về trước giữ 3-5 giây × 10-15 lần", "target": "Săn vùng cổ và dưới cằm" },
+        { "name": "Wall Slide (Trượt tường)", "dosage": "10-15 lần × 2 hiệp", "target": "Chống gù vai, căn trục lưng–cổ" },
+        { "name": "Doorway Stretch (Mở ngực vai)", "dosage": "Giữ 20-30 giây × 2-3 lần", "target": "Giảm căng cơ ngực trước" },
+        { "name": "Neck Side-Bend Stretch", "dosage": "Giữ 10-15 giây mỗi bên", "target": "Thả lỏng cơ cổ 2 bên giảm lệch mặt" },
+        { "name": "Brock String / Pencil Push-Up & 20-20-20", "dosage": "Dây 1.5m 3 hạt; quy tắc 20 phút nhìn xa 6m trong 20s; đảo mắt 4 hướng 5-10 lần", "target": "Mắt lười, mỏi mắt, hội tụ mắt" }
+      ],
+      "pelvic_tilt_3_phases": {
+        "phase_1_release": [
+          "Xả cơ gập hông & tứ đầu đùi bằng Foam Roller (giữ 30s tại điểm căng gần nếp gấp hông).",
+          "Xả cơ lưng dưới bằng bóng massage đôi (Peanut ball) đặt hai bên cột sống thắt lưng, không đè lên xương sống."
+        ],
+        "phase_2_restore": [
+          "Kneeling Hip Flexor Stretch (Giãn cơ gập hông tư thế quỳ): siết chặt mông chân quỳ + cuộn xương cụt rồi đẩy hông tới trước, giữ 45-60 giây/bên.",
+          "Cat-Cow (Mèo - Bò): lặp 10 lần tập trung kiểm soát xoay xương chậu."
+        ],
+        "phase_3_strengthen": [
+          "Glute Bridge (Cầu mông): ấn chặt thắt lưng xuống sàn, nâng hông siết mông giữ 2 giây trên đỉnh — 3 hiệp × 12-15 lần.",
+          "Dead Bug (Con bọ chết): giữ lưng dính chặt sàn — 3 hiệp × 10 cặp mỗi bên.",
+          "RKC Plank: siết tối đa mông, bụng, cuộn xương cụt — giữ 15-20 giây × 3-4 lần."
+        ]
+      },
+      "tibialis_anterior_training": {
+        "schedule": "2-3 buổi/tuần, tập sau chạy bộ hoặc sau buổi tập chân chính; luôn xoay kỹ cổ chân trước tập và giãn cơ (Seated Shin Stretch) sau tập.",
+        "exercises": [
+          { "level": "Cơ bản", "name": "Toe Raises (Nhấc mũi chân tựa tường)", "dosage": "3 hiệp × 15-20 lần (giữ 1s đỉnh)" },
+          { "level": "Trung bình", "name": "Heel Walk (Đi bằng gót chân)", "dosage": "3 hiệp × 10-15m (hoặc 30-45 giây)" },
+          { "level": "Nâng cao", "name": "Banded Dorsiflexion (Gập cổ chân dây kháng lực)", "dosage": "3 hiệp × 12-15 lần/bên (giữ 1-2s)" },
+          { "level": "Nâng cao", "name": "Kettlebell Tibialis Raise (Nhấc tạ bằng mũi chân)", "dosage": "3 hiệp × 10-12 lần" }
+        ]
+      },
+      "warnings": [
+        "Cẩn thận chấn thương với Neck Bridge (mới tập phải lót gối mềm, chỉ giữ 5-10s × 5 lần).",
+        "Nếu đau nhói bất thường ở ống đồng khi tập cơ chày trước, dừng ngay và chườm đá."
+      ]
+    },
+    "nutrition_sleep_debloat": {
+      "title": "Ăn uống, Tiêu hóa, Ngủ phục hồi & Giảm Bloat",
+      "source_docs": [
+        "Guide sinh hoạt và ăn uống để da đẹp hơn và giảm bloat",
+        "bloat mặt và cơ thể",
+        "CÁCH KHÔI PHỤC SỨC KHỎE ĐƯỜNG RUỘT",
+        "Guide ngủ đúng để phục hồi cơ thể tốt hơn",
+        "dinh dưỡng",
+        "bài tập tốt nhất"
+      ],
+      "daily_sample_routine": {
+        "morning": "Uống nước sau khi thức dậy → đón nắng tự nhiên 5-15 phút → ăn sáng có protein rõ ràng → đi bộ nhẹ/giãn người. (Tùy chọn phục hồi ruột: nước hầm xương + chút muối biển 3 sáng/tuần khi bụng đói.)",
+        "lunch": "Bữa cân bằng: Protein chính (trứng, cá béo, ức gà, thịt nạc) + rau củ dễ tiêu (bí xanh, cà rốt, dưa leo, rau bina, bí đỏ) + carb vừa đủ (khoai lang/cơm) + chất béo tốt (dầu olive, quả bơ). Ăn chậm, nhai kỹ, đi bộ nhẹ 5-15 phút sau ăn.",
+        "afternoon": "Snack gọn nếu đói (sữa chua Hy Lạp nếu hợp, kiwi, dâu, việt quất, đu đủ, trứng luộc). Ngưng caffeine sau đầu giờ chiều.",
+        "evening": "Ăn tối cách giờ ngủ 2-3 tiếng; hạn chế đồ mặn, đồ siêu chế biến, đường cao, nước có gas và rượu bia. Đi bộ nhẹ 5-10 phút sau ăn → tắm ấm → tắt màn hình 1 tiếng trước ngủ → thở chậm 5 phút."
+      },
+      "sleep_protocol": [
+        "Khung giờ tối ưu: ngủ 22:00–23:30, dậy 06:00–08:00 (người lớn 7-9 tiếng; tuổi teen 13-17 tuổi cần 8-10 tiếng).",
+        "Phòng ngủ tối, yên tĩnh, mát khoảng 15–19°C (~18°C tốt cho giấc ngủ sâu SWS).",
+        "Tư thế ngủ tránh lệch mặt: ưu tiên nằm ngửa (gối vừa phải). Nếu nằm nghiêng: dùng gối ôm, 2 tay và 2 chân cân bằng, kẹp gối giữa 2 đầu gối và tuyệt đối không để tay/gối đẩy hàm. Tránh nằm sấp."
+      ],
+      "gut_and_debloat_rules": [
+        "Duy trì đều 70-80% bền vững hiệu quả hơn ăn kiêng cực đoan vài ngày.",
+        "Ghi nhật ký ăn uống 1-2 tuần nếu hay đầy bụng để lọc nhóm nhạy cảm (lactose, FODMAP, đậu, bông cải, hành tỏi); chỉ thử thay đổi 1 nhóm mỗi lần.",
+        "Thử thực phẩm lên men (sữa chua, kefir, kimchi, dưa cải) từ lượng nhỏ nếu hợp bụng.",
+        "Massage dẫn lưu bạch huyết mặt 2-5 phút: lực rất nhẹ, vuốt từ giữa mặt ra tai rồi vuốt xuống hai bên cổ về xương đòn.",
+        "Mục tiêu thể hình: tính BMR, đảm bảo protein 1.6-1.8 g/kg nếu tập luyện, đường & chất béo bão hòa dưới 10% calo; mỡ cơ thể nam tối ưu để lộ đường hàm khoảng 10-12%."
+      ],
+      "warnings": [
+        "Cấm ăn thịt sống hoặc uống sữa chưa tiệt trùng.",
+        "Không dùng thuốc/thảo dược lợi tiểu (như bồ công anh) để giảm sưng mặt; không bóp mạnh cơ cắn.",
+        "Nếu đầy bụng kéo dài nhiều tuần, đau bụng rõ hoặc phù nề bất thường → đi khám bác sĩ."
+      ]
+    },
+    "supplements_circulation_puberty": {
+      "title": "Supplement theo 5 mức ưu tiên, Tuần hoàn máu 3 Tier & Tuổi dậy thì",
+      "source_docs": [
+        "Hướng dẫn chọn supplement",
+        "Review các loại Supplements hỗ trợ",
+        "Blood Circulation Maxxing: Cẩm Nang Toàn Tập",
+        "Cách tối đa hoá GH(hormone tăng trưởng)trong giai đoạn dậy thì",
+        "Kinh nghiệm tối ưu lối sống tuổi dậy thì",
+        "SOFTMAXXING"
+      ],
+      "supplement_5_priority_levels": [
+        { "level": 1, "condition": "Ít ra nắng / ở trong nhà nhiều", "suggestion": "Vitamin D3 (tham khảo 2000-5000 IU/ngày theo nhu cầu)" },
+        { "level": 2, "condition": "Khẩu phần rất ít sữa, sữa chua, phô mai, đậu phụ, cá nhỏ", "suggestion": "Canxi kèm Vitamin K2 + xem lại Vitamin D" },
+        { "level": 3, "condition": "Rất ít ăn cá béo hoặc hải sản", "suggestion": "Omega-3 (2-4g EPA+DHA/ngày)" },
+        { "level": 4, "condition": "Ăn ít rau, hạt, đậu / hay căng cơ / ngủ kém", "suggestion": "Sửa bữa ăn trước → cân nhắc Magnesium glycinate/citrate (300-400mg/ngày)" },
+        { "level": 5, "condition": "Hay mệt, xanh xao, hụt hơi, nghi thiếu chất thật", "suggestion": "Sắt (Iron) & Kẽm (Zinc) — BẮT BUỘC kiểm tra/hỏi bác sĩ trước, không tự uống thử Iron" }
+      ],
+      "blood_circulation_protocol": {
+        "habits": [
+          "Cardio 30 phút/ngày (5-7 ngày/tuần) hoặc 10.000 bước/ngày + HIIT 2-3 lần/tuần.",
+          "Calf raises 3 hiệp × 15-20 lần/ngày; gác chân lên tường 10-15 phút/ngày; đứng dậy đi lại 1-2 phút sau mỗi 30-60 phút ngồi.",
+          "Tắm nóng/lạnh luân phiên: 3-5 phút nóng → 30-60 giây lạnh, lặp 3-5 vòng, kết thúc bằng lạnh.",
+          "Thực phẩm giàu nitrat (củ dền, rau bó xôi, cải xoăn, cần tây), cá béo 2-3 lần/tuần, tỏi đập dập để ngoài 10 phút trước nấu, 2-3 tách trà xanh buổi chiều."
+        ],
+        "tiers": [
+          "Tier 1 (Nền tảng): L-Citrulline (3-6g/ngày), Omega-3 (2-4g EPA+DHA), Magnesium glycinate/citrate (300-400mg), Vitamin D (2000-5000 IU).",
+          "Tier 2 (Hỗ trợ): Nước ép/chiết xuất củ dền (Beetroot), CoQ10/Ubiquinol (100-300mg, đặc biệt >30 tuổi), Vitamin C (500-1000mg).",
+          "Tier 3 (Tùy chọn tối đa 1-2): Ginkgo Biloba, Nattokinase, hoặc Curcumin/Resveratrol."
+        ]
+      },
+      "gym_and_puberty_notes": {
+        "gym_top_review": "Creatine (tăng sức mạnh & cơ nạc), Nitrat từ rau, Caffeine pre-workout, Nghệ, Tỏi, Ashwagandha (chỉ 18+).",
+        "puberty_safe_focus": "Ngủ sâu 8-10 tiếng phòng mát ~18°C, không ăn sát giờ ngủ 3-4 tiếng, vận động + HIIT/chạy nước rút (30s tối đa / 30s nghỉ × 4-6 hiệp), phơi nắng 15-30 phút/ngày, đủ protein 1.6-1.8 g/kg, hạn chế đồ nhựa nóng & không hút thuốc, tuyệt đối tránh steroid/Accutane tự ý."
+      },
+      "warnings": [
+        "Quy tắc vàng: chỉ thử 1 món trong 2-4 tuần, đọc kỹ 4 tiêu chí nhãn để tránh trùng chất/quá liều.",
+        "CẤM trộn nhiều chất làm loãng máu (Dầu cá + Nattokinase + Ginkgo). Không uống L-Citrulline chung L-Arginine.",
+        "Không dùng nước súc miệng khi uống nước ép củ dền (diệt vi khuẩn miệng chuyển hóa Nitrat thành NO).",
+        "Không tự dùng stack liều cao (Alpha-GPC, GABA, L-DOPA) hoặc xông hơi 80-100°C cho người dưới 18 tuổi / có bệnh tim mạch huyết áp."
+      ]
+    },
+    "grooming_fragrance": {
+      "title": "Grooming & Cẩm nang Mùi hương Nam giới 4 mùa",
+      "source_docs": [
+        "HƯỚNG DẪN TOÀN DIỆN VỀ MÙI HƯƠNG NAM GIỚI"
+      ],
+      "body_hygiene_base": [
+        "Tắm sau khi vận động/ra mồ hôi; vệ sinh kỹ nách, bẹn, bàn chân, răng miệng & lưỡi.",
+        "Lau khô kỹ trước khi mặc đồ, thay đồ lót & tất mỗi ngày, không mặc lại áo thấm mồ hôi, giữ giày sạch khô.",
+        "Dùng chất khử mùi (deodorant) hoặc chống tiết mồ hôi (antiperspirant)."
+      ],
+      "seasons_guide": [
+        { "season": "Xuân", "notes": "Hoa, cam chanh, hương xanh, cỏ cây, gỗ sáng, vetiver", "examples": "Creed Aventus, Terre d'Hermès" },
+        { "season": "Hè", "notes": "Cam chanh, hương biển, hương xanh, trà, hoa nhẹ, xạ hương sạch", "examples": "Acqua di Giò, Dior Sauvage" },
+        { "season": "Thu", "notes": "Gỗ, gia vị nhẹ, hổ phách, thuốc lá, vanilla vừa, da thuộc nhẹ", "examples": "Dolce & Gabbana The One for Men, Jean Paul Gaultier Le Male" },
+        { "season": "Đông", "notes": "Hổ phách, trầm hương, vanilla, quế, nhựa thơm, gỗ tối màu, gia vị", "examples": "Parfums de Marly Layton, Paco Rabanne 1 Million" }
+      ],
+      "application_rules": [
+        "Lượng xịt tham khảo: mùi nhẹ 3-5 xịt; mùi trung bình 2-4 xịt; mùi rất đậm 1-3 xịt (giảm khi ở lớp học, văn phòng, ô tô, thang máy).",
+        "Xịt lên da sạch đủ ẩm tại 2 bên cổ, sau gáy, ngực, cổ tay hoặc khuỷu tay trong (không xịt hết tất cả cùng lúc).",
+        "Quy trình mua thông minh: giấy thử → thử lên da theo dõi ít nhất vài giờ → mua mẫu chiết → mua chai lớn nếu thích hương cuối."
+      ],
+      "warnings": [
+        "Không dùng than hoạt tính để 'thải độc' nước hoa; không bôi các chế phẩm hormone/pheromone (DHEA, Pregnenolone) không được phê duyệt lên da.",
+        "Nếu mùi cơ thể thay đổi đột ngột bất thường dù đã vệ sinh kỹ → đi khám y tế."
+      ]
+    }
+  }
+}

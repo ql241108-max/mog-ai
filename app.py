@@ -40,6 +40,7 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 RULES_PATH = KB_DIR / "rules_and_cases.json"
 SYSTEM_PROMPT_PATH = KB_DIR / "system_prompt.md"
+PROTOCOLS_PATH = KB_DIR / "full_protocols.json"
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 EXT_BY_MIME = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
@@ -368,6 +369,12 @@ class ActivateGuestLinkRequest(BaseModel):
 class CreateInviteCodeRequest(BaseModel):
     label: str = ""
     max_scans: int = Field(default=5, ge=1, le=500)
+
+
+class UpdateInviteQuotaRequest(BaseModel):
+    delta: Optional[int] = Field(default=None, ge=-500, le=500)
+    max_scans: Optional[int] = Field(default=None, ge=0, le=5000)
+    reset_used: bool = False
 
 
 def _render_activate_link_html(code: str, label: str, remaining_scans: int, max_scans: int) -> HTMLResponse:
@@ -802,6 +809,43 @@ async def admin_create_code(
         "status": "unused",
         "created_at": now_str,
         "activated_at": None,
+    }
+
+
+@app.patch("/api/admin/codes/{code}/quota")
+async def admin_update_code_quota(
+    code: str,
+    payload: UpdateInviteQuotaRequest,
+    session: dict = Depends(require_admin),
+):
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
+            "SELECT code, label, max_scans, used_scans, is_active FROM invite_codes WHERE code = ?",
+            (code,),
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
+
+        new_used = 0 if payload.reset_used else int(row["used_scans"])
+        if payload.max_scans is not None:
+            new_max = int(payload.max_scans)
+        elif payload.delta is not None:
+            new_max = int(row["max_scans"]) + int(payload.delta)
+        else:
+            new_max = int(row["max_scans"])
+
+        new_max = max(new_used, min(5000, new_max))
+        conn.execute(
+            "UPDATE invite_codes SET max_scans = ?, used_scans = ? WHERE code = ?",
+            (new_max, new_used, code),
+        )
+        conn.commit()
+
+    return {
+        "code": code,
+        "max_scans": new_max,
+        "used_scans": new_used,
+        "remaining_scans": max(0, new_max - new_used),
     }
 
 
@@ -1258,6 +1302,13 @@ async def analyze_face(
 @app.get("/api/videos")
 async def list_videos(session: dict = Depends(require_session)):
     return load_all_videos()
+
+
+@app.get("/api/protocols")
+async def get_full_protocols(session: dict = Depends(require_session)):
+    if not PROTOCOLS_PATH.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy kho phác đồ (full_protocols.json).")
+    return json.loads(PROTOCOLS_PATH.read_text(encoding="utf-8"))
 
 
 @app.get("/api/history")

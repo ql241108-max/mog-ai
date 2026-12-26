@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=11" />
+  <link rel="stylesheet" href="/static/styles.css?v=12" />
 </head>
 <body>
   <!-- AUTH LOGIN SCREEN -->
@@ -47,6 +47,7 @@
         <button class="tab-btn" data-tab="history">Lịch sử & So sánh</button>
         <button class="tab-btn" data-tab="habits">Checklist hằng ngày</button>
         <button class="tab-btn" data-tab="videos">Thư viện Video</button>
+        <button class="tab-btn" data-tab="protocols">Phác đồ Toàn diện</button>
         <button class="tab-btn" id="adminTabBtn" data-tab="admin" style="display:none">Quản lý link khách</button>
       </nav>
     </header>
@@ -261,6 +262,36 @@
       </div>
     </section>
 
+    <!-- TAB 4.5: FULL PROTOCOLS (25 DOCS) -->
+    <section id="tab-protocols" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <h2 style="margin:0 0 4px;font-size:1.18rem">Phác đồ Toàn diện (từ 25 tài liệu gốc)</h2>
+            <p class="subtitle">Skincare chi tiết, bài tập cổ/hàm/hông APT & cơ chày trước, lịch ăn ngủ giảm bloat, 5 mức supplement, tuần hoàn máu & mùi hương 4 mùa — tra cứu miễn phí (0 tốn lượt chấm).</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <label for="protocolAgeGroup" style="margin:0;font-size:0.82rem;color:var(--muted)">Độ tuổi:</label>
+            <select id="protocolAgeGroup" style="width:auto;min-width:130px">
+              <option value="18_24">18 – 24 tuổi</option>
+              <option value="under18">Dưới 18 tuổi</option>
+              <option value="25_plus">25+ tuổi</option>
+            </select>
+          </div>
+        </div>
+        <div id="protocolAgeNotice" class="protocol-age-notice" style="display:none"></div>
+        <div style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <span style="font-size:0.86rem;font-weight:600;color:var(--text)">Chọn tình trạng của bạn để lọc phác đồ ưu tiên:</span>
+            <button type="button" class="btn-sec btn-xs" id="protocolResetFilterBtn">Xem tất cả 5 nhóm</button>
+          </div>
+          <div id="protocolSurveyChips" class="protocol-survey-grid"></div>
+        </div>
+        <div id="protocolSafetyBox" class="protocol-safety-box"></div>
+      </div>
+      <div id="protocolsContent"></div>
+    </section>
+
     <!-- TAB 5: ADMIN GUEST LINKS -->
     <section id="tab-admin" class="tab-panel">
       <div class="card">
@@ -329,7 +360,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=11"></script>
+  <script src="/static/app.js?v=12"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

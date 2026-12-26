@@ -209,6 +209,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
     if (target === "videos") loadVideoLibrary();
+    if (target === "protocols") loadProtocols();
     if (target === "admin") {
       loadAdminCodes();
       loadAdminScans();
@@ -1395,16 +1396,26 @@ async function loadAdminCodes() {
       };
       const st = statusMap[it.status] || statusMap.unused;
 
+      const remaining = Math.max(0, Number(it.max_scans) - Number(it.used_scans));
       const row = document.createElement("div");
       row.className = "admin-link-row";
       row.innerHTML = `
-        <div style="flex:1;min-width:220px">
+        <div style="flex:1;min-width:240px">
           <div>
             <strong>${it.label || it.code}</strong>
             <span class="badge ${st.cls}">${st.text}</span>
-            <span class="pill" style="margin-left:6px">Lượt chấm: ${it.used_scans} / ${it.max_scans}</span>
+            <span class="pill" style="margin-left:6px">Đã dùng: ${it.used_scans} / ${it.max_scans} (Còn ${remaining})</span>
           </div>
           <code class="admin-url-code">${fullUrl}</code>
+          <div class="admin-quota-bar">
+            <span class="admin-quota-label">Chỉnh lượt:</span>
+            <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="-1" title="Giảm 1 lượt">-1</button>
+            <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="1" title="Thêm 1 lượt">+1</button>
+            <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="5" title="Thêm 5 lượt">+5</button>
+            <input type="number" class="admin-quota-input" min="${it.used_scans}" max="5000" value="${it.max_scans}" aria-label="Tổng lượt tối đa" />
+            <button type="button" class="btn-sec btn-xs quota-set-btn">Lưu</button>
+            ${it.used_scans > 0 ? `<button type="button" class="btn-sec btn-xs quota-reset-btn" title="Đặt số lượt đã dùng về 0">Reset đã dùng</button>` : ""}
+          </div>
           <div style="font-size:0.78rem;color:var(--muted);margin-top:4px">
             Tạo lúc: ${(it.created_at || "").replace("T", " ")}${it.activated_at ? ` • Mở lần đầu: ${it.activated_at.replace("T", " ")}` : ""}
           </div>
@@ -1417,6 +1428,55 @@ async function loadAdminCodes() {
         </div>
       `;
       row.querySelector(".copy-btn").addEventListener("click", (ev) => copyInviteUrl(fullUrl, ev.currentTarget));
+
+      const updateQuota = async (body, triggerBtn) => {
+        if (triggerBtn) triggerBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/codes/${it.code}/quota`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          await parseApiResponse(r, "Không thể cập nhật lượt chấm");
+          loadAdminCodes();
+        } catch (err) {
+          if (triggerBtn) triggerBtn.disabled = false;
+          alert(err.message);
+        }
+      };
+
+      row.querySelectorAll(".quota-delta-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const delta = Number(btn.dataset.delta || 0);
+          updateQuota({ delta }, btn);
+        });
+      });
+
+      const quotaInput = row.querySelector(".admin-quota-input");
+      const quotaSetBtn = row.querySelector(".quota-set-btn");
+      const submitExactQuota = () => {
+        const val = parseInt(quotaInput.value, 10);
+        if (Number.isNaN(val) || val < 0) {
+          alert("Vui lòng nhập số lượt hợp lệ.");
+          return;
+        }
+        updateQuota({ max_scans: val }, quotaSetBtn);
+      };
+      quotaSetBtn.addEventListener("click", submitExactQuota);
+      quotaInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          submitExactQuota();
+        }
+      });
+
+      const quotaResetBtn = row.querySelector(".quota-reset-btn");
+      if (quotaResetBtn) {
+        quotaResetBtn.addEventListener("click", () => {
+          if (!confirm(`Đặt lại số lượt đã dùng của "${it.label || it.code}" về 0/${it.max_scans}? Link cũ và máy đã kích hoạt vẫn giữ nguyên.`)) return;
+          updateQuota({ reset_used: true }, quotaResetBtn);
+        });
+      }
 
       const unlockBtn = row.querySelector(".unlock-btn");
       unlockBtn.addEventListener("click", async () => {
@@ -1572,4 +1632,239 @@ document.getElementById("createInviteForm")?.addEventListener("submit", async (e
     btn.disabled = false;
     btn.textContent = "Tạo link khách";
   }
+});
+
+// ==================== FULL PROTOCOLS TAB (25 DOCS) ====================
+let _protocolsCache = null;
+const _PROTOCOL_STORAGE_KEY = "mog_protocol_survey_v1";
+let _selectedProtocolOpts = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(_PROTOCOL_STORAGE_KEY) || "[]");
+  if (Array.isArray(saved)) _selectedProtocolOpts = new Set(saved);
+} catch {}
+
+const _OPTION_TO_MODULES = {
+  sleep_poor: ["nutrition_sleep_debloat"],
+  bloat_gut: ["nutrition_sleep_debloat"],
+  skin_oily_acne: ["skincare_collagen"],
+  mouth_breathing_tongue: ["posture_face_body_training"],
+  posture_sitting: ["posture_face_body_training"],
+  low_circulation: ["supplements_circulation_puberty"],
+  low_sun_fish: ["supplements_circulation_puberty"],
+  gym_training: ["supplements_circulation_puberty", "nutrition_sleep_debloat"],
+  puberty_stage: ["supplements_circulation_puberty", "nutrition_sleep_debloat"],
+  fragrance_grooming: ["grooming_fragrance"],
+};
+
+function _escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function _renderList(items) {
+  if (!Array.isArray(items) || !items.length) return "";
+  return `<ul class="protocol-list">${items.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>`;
+}
+
+function _renderWarnings(warnings) {
+  if (!Array.isArray(warnings) || !warnings.length) return "";
+  return `<div class="protocol-warn-box"><strong>Lưu ý an toàn:</strong><ul>${warnings.map((w) => `<li>${_escHtml(w)}</li>`).join("")}</ul></div>`;
+}
+
+function _renderSources(docs) {
+  if (!Array.isArray(docs) || !docs.length) return "";
+  return `<div class="protocol-sources">Nguồn gốc: ${docs.map((d) => `<span class="pill">${_escHtml(d)}</span>`).join(" ")}</div>`;
+}
+
+async function loadProtocols() {
+  const contentEl = document.getElementById("protocolsContent");
+  if (!contentEl) return;
+  if (!_protocolsCache) {
+    contentEl.innerHTML = `<div class="card"><p style="color:var(--muted);margin:0">Đang tải kho phác đồ 25 tài liệu...</p></div>`;
+    try {
+      const res = await fetch("/api/protocols");
+      _protocolsCache = await parseApiResponse(res, "Không tải được kho phác đồ");
+    } catch (err) {
+      contentEl.innerHTML = `<div class="card"><p style="color:#fca5a5;margin:0">${_escHtml(err.message)}</p></div>`;
+      return;
+    }
+  }
+  renderProtocols();
+}
+
+function renderProtocols() {
+  if (!_protocolsCache) return;
+  const chipsEl = document.getElementById("protocolSurveyChips");
+  const safetyEl = document.getElementById("protocolSafetyBox");
+  const contentEl = document.getElementById("protocolsContent");
+  const ageSel = document.getElementById("protocolAgeGroup");
+  const ageNotice = document.getElementById("protocolAgeNotice");
+  if (!chipsEl || !contentEl) return;
+
+  const ageGroup = ageSel ? ageSel.value : "18_24";
+  if (ageNotice) {
+    if (ageGroup === "under18") {
+      ageNotice.style.display = "block";
+      ageNotice.innerHTML = "<strong>Chế độ Dưới 18 tuổi:</strong> Ưu tiên giấc ngủ 8–10h, dinh dưỡng tự nhiên, thể thao & chống nắng SPF 50+. <strong>Không tự ý dùng Tretinoin, Ashwagandha, xông hơi nhiệt độ cao hoặc stack supplement liều cao</strong> nếu không có chỉ định bác sĩ.";
+    } else if (ageGroup === "25_plus") {
+      ageNotice.style.display = "block";
+      ageNotice.innerHTML = "<strong>Chế độ 25+ tuổi:</strong> Với Mewing, hiệu quả thay đổi xương giảm nhiều sau 25 tuổi nhưng vẫn rất tốt cho tư thế cổ/đường thở; ưu tiên bảo vệ collagen (SPF 50+, Vitamin C/Retinoid), giảm mỡ về 10–12% và tuần hoàn máu (cân nhắc CoQ10 nếu >30 tuổi).";
+    } else {
+      ageNotice.style.display = "none";
+    }
+  }
+
+  chipsEl.innerHTML = "";
+  (_protocolsCache.questionnaire_options || []).forEach((opt) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `protocol-chip${_selectedProtocolOpts.has(opt.id) ? " active" : ""}`;
+    btn.textContent = opt.label;
+    btn.addEventListener("click", () => {
+      if (_selectedProtocolOpts.has(opt.id)) _selectedProtocolOpts.delete(opt.id);
+      else _selectedProtocolOpts.add(opt.id);
+      try {
+        localStorage.setItem(_PROTOCOL_STORAGE_KEY, JSON.stringify([..._selectedProtocolOpts]));
+      } catch {}
+      renderProtocols();
+    });
+    chipsEl.appendChild(btn);
+  });
+
+  const rules = _protocolsCache.metadata?.safety_rules || [];
+  if (safetyEl && rules.length) {
+    safetyEl.innerHTML = `<strong>Nguyên tắc vàng từ bộ tài liệu:</strong><ul>${rules.map((r) => `<li>${_escHtml(r)}</li>`).join("")}</ul>`;
+  }
+
+  const matchedModules = new Set();
+  _selectedProtocolOpts.forEach((optId) => {
+    (_OPTION_TO_MODULES[optId] || []).forEach((m) => matchedModules.add(m));
+  });
+  const filterActive = matchedModules.size > 0;
+  const mods = _protocolsCache.modules || {};
+  const order = [
+    "skincare_collagen",
+    "posture_face_body_training",
+    "nutrition_sleep_debloat",
+    "supplements_circulation_puberty",
+    "grooming_fragrance",
+  ];
+
+  const visibleKeys = filterActive ? order.filter((k) => matchedModules.has(k)) : order;
+  const htmlParts = [];
+
+  visibleKeys.forEach((key) => {
+    const m = mods[key];
+    if (!m) return;
+    const matchBadge = filterActive ? `<span class="protocol-match-badge">Khớp khảo sát</span>` : "";
+    let bodyHtml = "";
+
+    if (key === "skincare_collagen") {
+      bodyHtml = `
+        <div class="protocol-subgrid">
+          <div class="protocol-box"><h4>Routine Sáng</h4>${_renderList(m.morning_routine)}</div>
+          <div class="protocol-box"><h4>Routine Tối (luân phiên)</h4>${_renderList(m.evening_routine)}</div>
+        </div>
+        <div class="protocol-box" style="margin-top:10px"><h4>Hàng tuần, Môi & Mẹo chụp ảnh gọn mũi</h4>${_renderList(m.weekly_and_lips)}</div>
+      `;
+    } else if (key === "posture_face_body_training") {
+      const neckRows = (m.neck_jaw_exercises || [])
+        .map((ex) => `<tr><td><strong>${_escHtml(ex.name)}</strong></td><td>${_escHtml(ex.dosage)}</td><td>${_escHtml(ex.target)}</td></tr>`)
+        .join("");
+      const apt = m.pelvic_tilt_3_phases || {};
+      const tib = m.tibialis_anterior_training || {};
+      const tibRows = (tib.exercises || [])
+        .map((ex) => `<tr><td><span class="pill">${_escHtml(ex.level)}</span></td><td><strong>${_escHtml(ex.name)}</strong></td><td>${_escHtml(ex.dosage)}</td></tr>`)
+        .join("");
+      bodyHtml = `
+        <div class="protocol-box"><h4>Tư thế trung tính & Thở mũi 360°</h4>${_renderList(m.daily_posture_and_breathing)}</div>
+        <div class="protocol-box" style="margin-top:10px">
+          <h4>7 bài tập Cổ – Hàm – Mắt</h4>
+          <div class="protocol-table-wrap"><table class="protocol-table"><thead><tr><th>Bài tập</th><th>Liều lượng</th><th>Mục tiêu</th></tr></thead><tbody>${neckRows}</tbody></table></div>
+        </div>
+        <div class="protocol-subgrid" style="margin-top:10px">
+          <div class="protocol-box"><h4>Lệch hông (APT) — Giai đoạn 1: Xả cơ</h4>${_renderList(apt.phase_1_release)}</div>
+          <div class="protocol-box"><h4>Giai đoạn 2: Giãn & Khôi phục</h4>${_renderList(apt.phase_2_restore)}</div>
+        </div>
+        <div class="protocol-box" style="margin-top:10px"><h4>Giai đoạn 3: Tăng sức mạnh lõi & mông</h4>${_renderList(apt.phase_3_strengthen)}</div>
+        <div class="protocol-box" style="margin-top:10px">
+          <h4>Luyện cơ chày trước (Tibialis Anterior)</h4>
+          <p style="font-size:0.84rem;color:var(--muted);margin:0 0 8px">${_escHtml(tib.schedule || "")}</p>
+          <div class="protocol-table-wrap"><table class="protocol-table"><thead><tr><th>Cấp độ</th><th>Bài tập</th><th>Liều lượng</th></tr></thead><tbody>${tibRows}</tbody></table></div>
+        </div>
+      `;
+    } else if (key === "nutrition_sleep_debloat") {
+      const dr = m.daily_sample_routine || {};
+      bodyHtml = `
+        <div class="protocol-subgrid">
+          <div class="protocol-box"><h4>Buổi Sáng</h4><p class="protocol-p">${_escHtml(dr.morning)}</p></div>
+          <div class="protocol-box"><h4>Buổi Trưa</h4><p class="protocol-p">${_escHtml(dr.lunch)}</p></div>
+          <div class="protocol-box"><h4>Buổi Chiều</h4><p class="protocol-p">${_escHtml(dr.afternoon)}</p></div>
+          <div class="protocol-box"><h4>Buổi Tối</h4><p class="protocol-p">${_escHtml(dr.evening)}</p></div>
+        </div>
+        <div class="protocol-subgrid" style="margin-top:10px">
+          <div class="protocol-box"><h4>Ngủ phục hồi & Tư thế tránh lệch mặt</h4>${_renderList(m.sleep_protocol)}</div>
+          <div class="protocol-box"><h4>Đường ruột, Giảm Bloat & Mỡ cơ thể</h4>${_renderList(m.gut_and_debloat_rules)}</div>
+        </div>
+      `;
+    } else if (key === "supplements_circulation_puberty") {
+      const suppRows = (m.supplement_5_priority_levels || [])
+        .map((s) => `<tr><td><strong>Mức ${s.level}</strong></td><td>${_escHtml(s.condition)}</td><td>${_escHtml(s.suggestion)}</td></tr>`)
+        .join("");
+      const circ = m.blood_circulation_protocol || {};
+      const gp = m.gym_and_puberty_notes || {};
+      bodyHtml = `
+        <div class="protocol-box">
+          <h4>5 mức ưu tiên chọn Supplement (ưu tiên ăn uống trước)</h4>
+          <div class="protocol-table-wrap"><table class="protocol-table"><thead><tr><th>Ưu tiên</th><th>Tình trạng</th><th>Gợi ý tham khảo</th></tr></thead><tbody>${suppRows}</tbody></table></div>
+        </div>
+        <div class="protocol-subgrid" style="margin-top:10px">
+          <div class="protocol-box"><h4>Thói quen tăng tuần hoàn máu</h4>${_renderList(circ.habits)}</div>
+          <div class="protocol-box"><h4>Phân tầng hỗ trợ tuần hoàn (3 Tier)</h4>${_renderList(circ.tiers)}</div>
+        </div>
+        <div class="protocol-subgrid" style="margin-top:10px">
+          <div class="protocol-box"><h4>Ghi chú Tập Gym</h4><p class="protocol-p">${_escHtml(gp.gym_top_review)}</p></div>
+          <div class="protocol-box"><h4>Tối ưu tuổi dậy thì an toàn</h4><p class="protocol-p">${_escHtml(gp.puberty_safe_focus)}</p></div>
+        </div>
+      `;
+    } else if (key === "grooming_fragrance") {
+      const seasonRows = (m.seasons_guide || [])
+        .map((s) => `<tr><td><strong>${_escHtml(s.season)}</strong></td><td>${_escHtml(s.notes)}</td><td>${_escHtml(s.examples)}</td></tr>`)
+        .join("");
+      bodyHtml = `
+        <div class="protocol-subgrid">
+          <div class="protocol-box"><h4>Nền tảng vệ sinh cơ thể</h4>${_renderList(m.body_hygiene_base)}</div>
+          <div class="protocol-box"><h4>Quy tắc xịt & mua thông minh</h4>${_renderList(m.application_rules)}</div>
+        </div>
+        <div class="protocol-box" style="margin-top:10px">
+          <h4>Chọn nước hoa nam theo 4 mùa</h4>
+          <div class="protocol-table-wrap"><table class="protocol-table"><thead><tr><th>Mùa</th><th>Nhóm hương phù hợp</th><th>Ví dụ tham khảo</th></tr></thead><tbody>${seasonRows}</tbody></table></div>
+        </div>
+      `;
+    }
+
+    htmlParts.push(`
+      <div class="card protocol-module-card">
+        <div class="protocol-module-head">
+          <h3>${_escHtml(m.title)}</h3>
+          ${matchBadge}
+        </div>
+        ${bodyHtml}
+        ${_renderWarnings(m.warnings)}
+        ${_renderSources(m.source_docs)}
+      </div>
+    `);
+  });
+
+  contentEl.innerHTML = htmlParts.join("");
+}
+
+document.getElementById("protocolAgeGroup")?.addEventListener("change", renderProtocols);
+document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () => {
+  _selectedProtocolOpts.clear();
+  try { localStorage.removeItem(_PROTOCOL_STORAGE_KEY); } catch {}
+  renderProtocols();
 });
