@@ -135,6 +135,26 @@ header {
   color: var(--text);
   font-size: 0.82rem;
 }
+.bgm-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bgm-btn {
+  padding: 6px 11px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.bgm-btn.playing {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+}
+.bgm-volume {
+  width: 64px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
 .status-unused { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
 .status-bound { background: rgba(34, 197, 94, 0.18); color: #86efac; }
 .status-revoked { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }

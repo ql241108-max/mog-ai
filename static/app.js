@@ -1868,3 +1868,183 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
   try { localStorage.removeItem(_PROTOCOL_STORAGE_KEY); } catch {}
   renderProtocols();
 });
+
+// ==================== BACKGROUND MUSIC (MP3 + AMBIENT SYNTH FALLBACK) ====================
+(function initBackgroundMusic() {
+  const toggleBtn = document.getElementById("bgmToggleBtn");
+  const volSlider = document.getElementById("bgmVolume");
+  const audioEl = document.getElementById("bgmAudio");
+  if (!toggleBtn || !audioEl) return;
+
+  const KEY_ON = "mog_bgm_enabled";
+  const KEY_VOL = "mog_bgm_volume";
+
+  let isOn = false;
+  let useSynth = false;
+  let synthCtx = null;
+  let synthGain = null;
+  let synthTimer = null;
+  let synthNodes = [];
+  let chordIdx = 0;
+  let wantResumeOnGesture = false;
+
+  const CHORDS = [
+    [130.81, 196.0, 246.94, 293.66], // Cmaj9
+    [110.0, 164.81, 196.0, 246.94],  // Am9
+    [87.31, 130.81, 164.81, 196.0],  // Fmaj9
+    [98.0, 146.83, 196.0, 246.94],   // G6
+  ];
+
+  const getVol = () => {
+    const raw = volSlider ? Number(volSlider.value) : 30;
+    return Math.max(0, Math.min(1, (Number.isNaN(raw) ? 30 : raw) / 100));
+  };
+
+  try {
+    const savedVol = localStorage.getItem(KEY_VOL);
+    if (savedVol !== null && volSlider) volSlider.value = savedVol;
+    wantResumeOnGesture = localStorage.getItem(KEY_ON) === "on";
+  } catch {}
+
+  audioEl.volume = getVol();
+
+  function updateUI() {
+    toggleBtn.textContent = isOn ? "🔊 Nhạc: Bật" : "🔇 Nhạc nền";
+    toggleBtn.classList.toggle("playing", isOn);
+  }
+
+  function stopSynth() {
+    if (synthTimer) {
+      clearInterval(synthTimer);
+      synthTimer = null;
+    }
+    synthNodes.forEach((n) => {
+      try { n.stop(); } catch {}
+      try { n.disconnect(); } catch {}
+    });
+    synthNodes = [];
+    if (synthCtx && synthCtx.state === "running") {
+      synthCtx.suspend().catch(() => {});
+    }
+  }
+
+  function playSynthChord() {
+    if (!synthCtx || !synthGain || !isOn) return;
+    const now = synthCtx.currentTime;
+    const freqs = CHORDS[chordIdx % CHORDS.length];
+    chordIdx += 1;
+
+    const filter = synthCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(620, now);
+    filter.connect(synthGain);
+
+    freqs.forEach((freq) => {
+      const osc = synthCtx.createOscillator();
+      const env = synthCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.08, now + 1.2);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+      osc.connect(env);
+      env.connect(filter);
+      osc.start(now);
+      osc.stop(now + 4.5);
+      synthNodes.push(osc);
+    });
+    if (synthNodes.length > 24) synthNodes = synthNodes.slice(-12);
+  }
+
+  function startSynth() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!synthCtx) {
+      synthCtx = new AudioCtx();
+      synthGain = synthCtx.createGain();
+      synthGain.connect(synthCtx.destination);
+    }
+    if (synthCtx.state === "suspended") synthCtx.resume().catch(() => {});
+    synthGain.gain.setValueAtTime(getVol() * 0.6, synthCtx.currentTime);
+    stopSynth();
+    if (synthCtx.state === "suspended") synthCtx.resume().catch(() => {});
+    playSynthChord();
+    synthTimer = setInterval(playSynthChord, 4200);
+  }
+
+  async function startMusic() {
+    isOn = true;
+    wantResumeOnGesture = false;
+    updateUI();
+    try { localStorage.setItem(KEY_ON, "on"); } catch {}
+
+    if (useSynth) {
+      startSynth();
+      return;
+    }
+    try {
+      audioEl.volume = getVol();
+      await audioEl.play();
+    } catch {
+      // Nếu chưa có file static/bgm.mp3 hoặc bị lỗi tải -> dùng nhạc nền ambient tích hợp sẵn
+      useSynth = true;
+      startSynth();
+    }
+  }
+
+  function stopMusic(savePref = true) {
+    isOn = false;
+    wantResumeOnGesture = false;
+    audioEl.pause();
+    stopSynth();
+    updateUI();
+    if (savePref) {
+      try { localStorage.setItem(KEY_ON, "off"); } catch {}
+    }
+  }
+
+  audioEl.addEventListener("error", () => {
+    useSynth = true;
+    if (isOn) startSynth();
+  });
+
+  toggleBtn.addEventListener("click", () => {
+    if (isOn) stopMusic(true);
+    else startMusic();
+  });
+
+  if (volSlider) {
+    volSlider.addEventListener("input", () => {
+      const v = getVol();
+      audioEl.volume = v;
+      if (synthGain && synthCtx) {
+        synthGain.gain.setValueAtTime(v * 0.6, synthCtx.currentTime);
+      }
+      try { localStorage.setItem(KEY_VOL, String(volSlider.value)); } catch {}
+    });
+  }
+
+  // Tự động tạm dừng khi ẩn tab / thu nhỏ app và phát lại khi quay lại
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (isOn) {
+        audioEl.pause();
+        stopSynth();
+      }
+    } else if (isOn) {
+      if (useSynth) startSynth();
+      else audioEl.play().catch(() => {});
+    }
+  });
+
+  // Nếu lần trước khách để bật nhạc, tự phát lại ngay khi chạm lần đầu vào trang
+  const resumeOnce = () => {
+    if (wantResumeOnGesture && !isOn) startMusic();
+    window.removeEventListener("pointerdown", resumeOnce);
+  };
+  if (wantResumeOnGesture) {
+    window.addEventListener("pointerdown", resumeOnce, { once: true });
+  }
+
+  updateUI();
+})();

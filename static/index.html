@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
 </head>
 <body>
   <!-- AUTH LOGIN SCREEN -->
@@ -39,6 +39,10 @@
         <div id="sessionBar" class="session-bar no-print">
           <span id="sessionBadge" class="pill"></span>
           <span id="quotaBadge" class="pill ok" style="display:none"></span>
+          <div class="bgm-control">
+            <button type="button" id="bgmToggleBtn" class="btn-sec bgm-btn" title="Bật/tắt nhạc nền">🔇 Nhạc nền</button>
+            <input type="range" id="bgmVolume" class="bgm-volume" min="0" max="100" value="30" aria-label="Âm lượng nhạc nền" title="Âm lượng nhạc nền" />
+          </div>
           <button type="button" id="logoutBtn" class="btn-sec" style="padding:6px 11px;font-size:0.8rem">Đăng xuất</button>
         </div>
       </div>
@@ -360,7 +364,8 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=12"></script>
+  <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
+  <script src="/static/app.js?v=13"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
