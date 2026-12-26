@@ -7,7 +7,6 @@ import hmac
 import json
 import os
 import secrets
-import sqlite3
 import string
 import time
 import uuid
@@ -24,6 +23,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
+from db import DBConn, get_db, init_database
 from face_metrics import MEDIAPIPE_AVAILABLE, analyze_front_landmarks
 
 load_dotenv()
@@ -78,74 +78,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
-def init_db() -> None:
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS scans (
-                id TEXT PRIMARY KEY,
-                created_at TEXT NOT NULL,
-                age INTEGER,
-                gender TEXT,
-                goal TEXT,
-                overall_score REAL,
-                potential_score REAL,
-                used_model TEXT,
-                front_image_url TEXT,
-                side_image_url TEXT,
-                landmarks_json TEXT,
-                result_json TEXT NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS habits (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                scan_id TEXT,
-                title TEXT NOT NULL,
-                phase TEXT DEFAULT '7d',
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS habit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                habit_id INTEGER NOT NULL,
-                log_date TEXT NOT NULL,
-                completed INTEGER NOT NULL DEFAULT 1,
-                UNIQUE(habit_id, log_date),
-                FOREIGN KEY(habit_id) REFERENCES habits(id) ON DELETE CASCADE
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS invite_codes (
-                code TEXT PRIMARY KEY,
-                label TEXT NOT NULL DEFAULT '',
-                max_scans INTEGER NOT NULL DEFAULT 5,
-                used_scans INTEGER NOT NULL DEFAULT 0,
-                bound_token_hash TEXT,
-                is_active INTEGER NOT NULL DEFAULT 1,
-                created_at TEXT NOT NULL,
-                activated_at TEXT
-            )
-            """
-        )
-        # Safe migrations for existing scans & habits tables
-        scan_cols = {r[1] for r in conn.execute("PRAGMA table_info(scans)").fetchall()}
-        if "owner_code" not in scan_cols:
-            conn.execute("ALTER TABLE scans ADD COLUMN owner_code TEXT NOT NULL DEFAULT 'ADMIN'")
-        habit_cols = {r[1] for r in conn.execute("PRAGMA table_info(habits)").fetchall()}
-        if "owner_code" not in habit_cols:
-            conn.execute("ALTER TABLE habits ADD COLUMN owner_code TEXT NOT NULL DEFAULT 'ADMIN'")
-        conn.commit()
-
-
-init_db()
+DB_BACKEND = init_database(DB_PATH)
 
 
 def _get_admin_access_key() -> str:
@@ -254,12 +187,11 @@ def get_current_session(request: Request) -> Optional[dict]:
         if not tok:
             return None
         tok_hash = _sha256_hex(tok)
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.row_factory = sqlite3.Row
-            row = conn.execute(
+        with get_db(DB_PATH) as conn:
+            row = conn.fetchone(
                 "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
                 (code,),
-            ).fetchone()
+            )
         if not row or row["is_active"] != 1 or not row["bound_token_hash"]:
             return None
         if not hmac.compare_digest(str(row["bound_token_hash"]), tok_hash):
@@ -402,11 +334,11 @@ def get_gemini_client() -> genai.Client:
     return genai.Client(api_key=api_key)
 
 
-def compute_habit_streak(conn: sqlite3.Connection, habit_id: int) -> int:
-    rows = conn.execute(
+def compute_habit_streak(conn: DBConn, habit_id: int) -> int:
+    rows = conn.fetchall(
         "SELECT log_date FROM habit_logs WHERE habit_id = ? AND completed = 1 ORDER BY log_date DESC",
         (habit_id,),
-    ).fetchall()
+    )
     dates = {r[0] for r in rows}
     if not dates:
         return 0
@@ -562,12 +494,11 @@ async def head_guest_link(code: str):
 async def view_guest_link(code: str, request: Request):
     # GET never consumes or locks the link (prevents Zalo/Messenger/FB preview bots from burning links)
     clean_code = code.strip()
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
             (clean_code,),
-        ).fetchone()
+        )
 
     if not row or row["is_active"] != 1:
         return _render_link_error_html(
@@ -606,12 +537,11 @@ async def activate_guest_link_post(
         device_id = secrets.token_urlsafe(32)
     dev_hash = _sha256_hex(device_id)
 
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
             (clean_code,),
-        ).fetchone()
+        )
 
         if not row or row["is_active"] != 1:
             _record_failed_attempt(request)
@@ -724,12 +654,11 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
     if "/k/" in guest_code:
         guest_code = guest_code.split("/k/", 1)[1].split("?", 1)[0].strip("/")
 
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
             (guest_code,),
-        ).fetchone()
+        )
 
         if not row or row["is_active"] != 1:
             _record_failed_attempt(request)
@@ -810,15 +739,14 @@ async def auth_logout(response: Response):
 
 @app.get("/api/admin/codes")
 async def admin_list_codes(session: dict = Depends(require_admin)):
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
             """
             SELECT code, label, max_scans, used_scans, bound_token_hash, is_active, created_at, activated_at
             FROM invite_codes
             ORDER BY created_at DESC
             """
-        ).fetchall()
+        )
     items = []
     for r in rows:
         is_active = bool(r["is_active"])
@@ -850,9 +778,9 @@ async def admin_create_code(
     max_scans = int(payload.max_scans)
     now_str = datetime.now().isoformat(timespec="seconds")
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db(DB_PATH) as conn:
         code = _generate_invite_code(10)
-        while conn.execute("SELECT 1 FROM invite_codes WHERE code = ?", (code,)).fetchone():
+        while conn.fetchone("SELECT 1 FROM invite_codes WHERE code = ?", (code,)):
             code = _generate_invite_code(10)
         conn.execute(
             """
@@ -879,7 +807,7 @@ async def admin_create_code(
 
 @app.post("/api/admin/codes/{code}/revoke")
 async def admin_revoke_code(code: str, session: dict = Depends(require_admin)):
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db(DB_PATH) as conn:
         cur = conn.execute("UPDATE invite_codes SET is_active = 0 WHERE code = ?", (code,))
         conn.commit()
     if cur.rowcount == 0:
@@ -889,7 +817,7 @@ async def admin_revoke_code(code: str, session: dict = Depends(require_admin)):
 
 @app.post("/api/admin/codes/{code}/unlock")
 async def admin_unlock_code(code: str, session: dict = Depends(require_admin)):
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db(DB_PATH) as conn:
         cur = conn.execute(
             "UPDATE invite_codes SET bound_token_hash = NULL, activated_at = NULL, is_active = 1 WHERE code = ?",
             (code,),
@@ -903,22 +831,22 @@ async def admin_unlock_code(code: str, session: dict = Depends(require_admin)):
 @app.delete("/api/admin/codes/{code}")
 async def admin_delete_code(code: str, session: dict = Depends(require_admin)):
     image_urls: list[str] = []
-    with sqlite3.connect(DB_PATH) as conn:
-        exists = conn.execute("SELECT 1 FROM invite_codes WHERE code = ?", (code,)).fetchone()
+    with get_db(DB_PATH) as conn:
+        exists = conn.fetchone("SELECT 1 FROM invite_codes WHERE code = ?", (code,))
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách để xóa.")
 
-        scan_rows = conn.execute(
+        scan_rows = conn.fetchall(
             "SELECT front_image_url, side_image_url FROM scans WHERE owner_code = ?",
             (code,),
-        ).fetchall()
+        )
         for r in scan_rows:
             for u in r:
                 if u:
                     image_urls.append(u)
 
         habit_ids = [
-            r[0] for r in conn.execute("SELECT id FROM habits WHERE owner_code = ?", (code,)).fetchall()
+            r[0] for r in conn.fetchall("SELECT id FROM habits WHERE owner_code = ?", (code,))
         ]
         for hid in habit_ids:
             conn.execute("DELETE FROM habit_logs WHERE habit_id = ?", (hid,))
@@ -936,9 +864,8 @@ async def admin_delete_code(code: str, session: dict = Depends(require_admin)):
 
 @app.get("/api/admin/scans")
 async def admin_list_all_scans(session: dict = Depends(require_admin)):
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
             """
             SELECT s.id, s.created_at, s.age, s.gender, s.overall_score, s.potential_score,
                    s.owner_code,
@@ -951,7 +878,7 @@ async def admin_list_all_scans(session: dict = Depends(require_admin)):
             LEFT JOIN invite_codes i ON i.code = s.owner_code
             ORDER BY s.created_at DESC
             """
-        ).fetchall()
+        )
     items = []
     for r in rows:
         if r["owner_code"] == "ADMIN":
@@ -984,11 +911,11 @@ async def admin_list_all_scans(session: dict = Depends(require_admin)):
 
 @app.delete("/api/admin/scans/{scan_id}")
 async def admin_delete_any_scan(scan_id: str, session: dict = Depends(require_admin)):
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT front_image_url, side_image_url FROM scans WHERE id = ?",
             (scan_id,),
-        ).fetchone()
+        )
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi phân tích để xóa.")
         conn.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
@@ -1081,6 +1008,7 @@ def load_all_videos() -> list[dict]:
 async def health_check():
     return {
         "status": "ok",
+        "database": DB_BACKEND,
         "model": get_model_name(),
         "mediapipe_available": MEDIAPIPE_AVAILABLE,
         "knowledge_base_loaded": RULES_PATH.exists() and SYSTEM_PROMPT_PATH.exists(),
@@ -1273,7 +1201,7 @@ async def analyze_face(
         result["side_image_url"] = side_url
         result["landmarks_metrics"] = landmarks_data
 
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db(DB_PATH) as conn:
             conn.execute(
                 """
                 INSERT INTO scans (
@@ -1302,10 +1230,10 @@ async def analyze_face(
                     "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
                     (owner_code,),
                 )
-                q_row = conn.execute(
+                q_row = conn.fetchone(
                     "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
                     (owner_code,),
-                ).fetchone()
+                )
                 if q_row:
                     result["quota"] = {
                         "used_scans": int(q_row[0]),
@@ -1335,9 +1263,8 @@ async def list_videos(session: dict = Depends(require_session)):
 @app.get("/api/history")
 async def list_history(session: dict = Depends(require_session)):
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
             """
             SELECT id, created_at, age, gender, goal, overall_score, potential_score,
                    used_model, front_image_url, side_image_url
@@ -1346,18 +1273,18 @@ async def list_history(session: dict = Depends(require_session)):
             ORDER BY created_at DESC
             """,
             (owner_code,),
-        ).fetchall()
+        )
     return [dict(r) for r in rows]
 
 
 @app.get("/api/history/{scan_id}")
 async def get_history_item(scan_id: str, session: dict = Depends(require_session)):
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT result_json FROM scans WHERE id = ? AND owner_code = ?",
             (scan_id, owner_code),
-        ).fetchone()
+        )
     if not row:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi lịch sử.")
     data = json.loads(row[0])
@@ -1368,11 +1295,11 @@ async def get_history_item(scan_id: str, session: dict = Depends(require_session
 @app.delete("/api/history/{scan_id}")
 async def delete_history_item(scan_id: str, session: dict = Depends(require_session)):
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT front_image_url, side_image_url FROM scans WHERE id = ? AND owner_code = ?",
             (scan_id, owner_code),
-        ).fetchone()
+        )
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi để xóa.")
         conn.execute("DELETE FROM scans WHERE id = ? AND owner_code = ?", (scan_id, owner_code))
@@ -1390,19 +1317,18 @@ async def delete_history_item(scan_id: str, session: dict = Depends(require_sess
 async def list_habits(session: dict = Depends(require_session)):
     owner_code = session["code"]
     today_str = date.today().isoformat()
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
             "SELECT id, scan_id, title, phase, created_at FROM habits WHERE owner_code = ? ORDER BY id ASC",
             (owner_code,),
-        ).fetchall()
+        )
         items = []
         for r in rows:
             hid = r["id"]
-            done_today = conn.execute(
+            done_today = conn.fetchone(
                 "SELECT completed FROM habit_logs WHERE habit_id = ? AND log_date = ?",
                 (hid, today_str),
-            ).fetchone()
+            )
             items.append(
                 {
                     "id": hid,
@@ -1423,30 +1349,30 @@ async def add_habit(payload: NewHabitRequest, session: dict = Depends(require_se
     if not title:
         raise HTTPException(status_code=400, detail="Tên thói quen không được để trống.")
     now_str = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.execute(
+    with get_db(DB_PATH) as conn:
+        new_id = conn.insert_returning_id(
             "INSERT INTO habits (scan_id, title, phase, created_at, owner_code) VALUES (?, ?, ?, ?, ?)",
             (None, title, payload.phase, now_str, owner_code),
         )
         conn.commit()
-        return {"id": cur.lastrowid, "title": title, "phase": payload.phase}
+        return {"id": new_id, "title": title, "phase": payload.phase}
 
 
 @app.post("/api/habits/from-scan/{scan_id}")
 async def import_habits_from_scan(scan_id: str, session: dict = Depends(require_session)):
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             "SELECT result_json FROM scans WHERE id = ? AND owner_code = ?",
             (scan_id, owner_code),
-        ).fetchone()
+        )
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy lần chấm này.")
         data = json.loads(row[0])
         plan = data.get("priority_action_plan", {})
         existing = {
             r[0].strip().lower()
-            for r in conn.execute("SELECT title FROM habits WHERE owner_code = ?", (owner_code,)).fetchall()
+            for r in conn.fetchall("SELECT title FROM habits WHERE owner_code = ?", (owner_code,))
         }
         now_str = datetime.now().isoformat(timespec="seconds")
         added = 0
@@ -1472,17 +1398,17 @@ async def import_habits_from_scan(scan_id: str, session: dict = Depends(require_
 async def toggle_habit(habit_id: int, session: dict = Depends(require_session)):
     owner_code = session["code"]
     today_str = date.today().isoformat()
-    with sqlite3.connect(DB_PATH) as conn:
-        owned = conn.execute(
+    with get_db(DB_PATH) as conn:
+        owned = conn.fetchone(
             "SELECT 1 FROM habits WHERE id = ? AND owner_code = ?",
             (habit_id, owner_code),
-        ).fetchone()
+        )
         if not owned:
             raise HTTPException(status_code=404, detail="Không tìm thấy thói quen này.")
-        row = conn.execute(
+        row = conn.fetchone(
             "SELECT completed FROM habit_logs WHERE habit_id = ? AND log_date = ?",
             (habit_id, today_str),
-        ).fetchone()
+        )
         if row and row[0] == 1:
             conn.execute(
                 "UPDATE habit_logs SET completed = 0 WHERE habit_id = ? AND log_date = ?",
@@ -1509,11 +1435,11 @@ async def toggle_habit(habit_id: int, session: dict = Depends(require_session)):
 @app.delete("/api/habits/{habit_id}")
 async def delete_habit(habit_id: int, session: dict = Depends(require_session)):
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        owned = conn.execute(
+    with get_db(DB_PATH) as conn:
+        owned = conn.fetchone(
             "SELECT 1 FROM habits WHERE id = ? AND owner_code = ?",
             (habit_id, owner_code),
-        ).fetchone()
+        )
         if not owned:
             raise HTTPException(status_code=404, detail="Không tìm thấy thói quen này.")
         conn.execute("DELETE FROM habit_logs WHERE habit_id = ?", (habit_id,))
@@ -1527,15 +1453,15 @@ async def serve_protected_upload(filename: str, session: dict = Depends(require_
     safe_name = Path(filename).name
     expected_url = f"/uploads/{safe_name}"
     owner_code = session["code"]
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
             """
             SELECT 1 FROM scans
             WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
             LIMIT 1
             """,
             (owner_code, expected_url, expected_url),
-        ).fetchone()
+        )
     if not row:
         raise HTTPException(status_code=403, detail="Bạn không có quyền xem ảnh này.")
     file_path = UPLOADS_DIR / safe_name
