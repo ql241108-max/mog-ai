@@ -259,6 +259,17 @@ def init_database(sqlite_path: Path) -> str:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mindset_ai_usage (
+                    id SERIAL PRIMARY KEY,
+                    owner_code TEXT NOT NULL,
+                    action_type TEXT NOT NULL,
+                    usage_date TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
             return "postgresql"
 
@@ -361,6 +372,17 @@ def init_database(sqlite_path: Path) -> str:
                 display_name TEXT NOT NULL,
                 is_admin INTEGER NOT NULL DEFAULT 0,
                 content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS mindset_ai_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner_code TEXT NOT NULL,
+                action_type TEXT NOT NULL,
+                usage_date TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
             """

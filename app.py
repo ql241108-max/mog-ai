@@ -2447,10 +2447,79 @@ async def _prepare_study_upload_part(upload: UploadFile):
     )
 
 
+MAX_GUEST_MINDSET_AI_PER_DAY = int(os.getenv("MAX_GUEST_MINDSET_AI_PER_DAY", "5"))
+MAX_GUEST_MINDSET_AI_TOTAL = int(os.getenv("MAX_GUEST_MINDSET_AI_TOTAL", "25"))
+
+
+def _get_mindset_ai_quota(owner_code: str, is_admin: bool) -> dict:
+    if is_admin:
+        return {
+            "unlimited": True,
+            "used_today": 0,
+            "limit_per_day": 0,
+            "remaining_today": 9999,
+            "used_total": 0,
+            "limit_total": 0,
+            "remaining_total": 9999,
+        }
+    today_str = date.today().isoformat()
+    with get_db(DB_PATH) as conn:
+        row_today = conn.fetchone(
+            "SELECT COUNT(*) FROM mindset_ai_usage WHERE owner_code = ? AND usage_date = ?",
+            (owner_code, today_str),
+        )
+        row_total = conn.fetchone(
+            "SELECT COUNT(*) FROM mindset_ai_usage WHERE owner_code = ?",
+            (owner_code,),
+        )
+    used_today = int(row_today[0]) if row_today else 0
+    used_total = int(row_total[0]) if row_total else 0
+    return {
+        "unlimited": False,
+        "used_today": used_today,
+        "limit_per_day": MAX_GUEST_MINDSET_AI_PER_DAY,
+        "remaining_today": max(0, MAX_GUEST_MINDSET_AI_PER_DAY - used_today),
+        "used_total": used_total,
+        "limit_total": MAX_GUEST_MINDSET_AI_TOTAL,
+        "remaining_total": max(0, MAX_GUEST_MINDSET_AI_TOTAL - used_total),
+    }
+
+
+def _enforce_mindset_ai_quota(owner_code: str, is_admin: bool) -> None:
+    if is_admin:
+        return
+    q = _get_mindset_ai_quota(owner_code, False)
+    if q["remaining_total"] <= 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bạn đã dùng hết hạn mức {q['limit_total']} lượt tải tệp AI học tập của mã mời này. Bạn vẫn có thể nhập thủ công hoặc nhập file CSV/JSON miễn phí!",
+        )
+    if q["remaining_today"] <= 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bạn đã dùng hết {q['limit_per_day']} lượt tải tệp AI hôm nay. Vui lòng quay lại vào ngày mai hoặc nhập thủ công / CSV miễn phí!",
+        )
+
+
+def _record_mindset_ai_usage(owner_code: str, action_type: str) -> None:
+    today_str = date.today().isoformat()
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    with get_db(DB_PATH) as conn:
+        conn.execute(
+            "INSERT INTO mindset_ai_usage (owner_code, action_type, usage_date, created_at) VALUES (?, ?, ?, ?)",
+            (owner_code, action_type, today_str, now_iso),
+        )
+        conn.commit()
+
+
+@app.get("/api/mindset/ai-quota")
+async def get_mindset_ai_quota(session: dict = Depends(require_session)):
+    return _get_mindset_ai_quota(session["code"], session.get("role") == "admin")
+
+
 async def _call_gemini_json(parts: list, system_instruction: str, temperature: float = 0.2) -> tuple[dict, str]:
     client = get_gemini_client()
-    primary_model = get_model_name()
-    candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+    candidate_models = list(CHAT_FALLBACK_MODELS)
     last_error = None
     for idx, model_name in enumerate(candidate_models):
         attempts = 2 if idx == 0 else 1
@@ -2497,10 +2566,12 @@ async def extract_errors_from_upload(
     session: dict = Depends(require_session),
 ):
     owner_code = session["code"]
-    if session.get("role") != "admin":
+    is_admin_user = session.get("role") == "admin"
+    if not is_admin_user:
         now_ts = time.time()
         if now_ts - _mindset_ai_last_call.get(owner_code, 0.0) < 3.0:
             raise HTTPException(status_code=429, detail="Vui lòng đợi vài giây trước khi tải tệp tiếp theo.")
+        _enforce_mindset_ai_quota(owner_code, False)
         _mindset_ai_last_call[owner_code] = now_ts
 
     try:
@@ -2537,10 +2608,13 @@ async def extract_errors_from_upload(
                         "fix": str(item.get("fix") or "Làm lại không nhìn lời giải & ôn mốc 1-3-7-14").strip()[:240],
                     }
                 )
+        if not is_admin_user:
+            _record_mindset_ai_usage(owner_code, "extract_errors")
         return {
             "summary": str(data.get("summary") or f"Đã trích xuất {len(cleaned)} mục lỗi sai từ tệp tải lên.").strip(),
             "errors": cleaned,
             "used_model": used_model,
+            "quota": _get_mindset_ai_quota(owner_code, is_admin_user),
         }
     finally:
         gc.collect()
@@ -2554,10 +2628,12 @@ async def generate_quiz_from_upload(
     session: dict = Depends(require_session),
 ):
     owner_code = session["code"]
-    if session.get("role") != "admin":
+    is_admin_user = session.get("role") == "admin"
+    if not is_admin_user:
         now_ts = time.time()
         if now_ts - _mindset_ai_last_call.get(owner_code, 0.0) < 3.0:
             raise HTTPException(status_code=429, detail="Vui lòng đợi vài giây trước khi tạo bài kiểm tra mới.")
+        _enforce_mindset_ai_quota(owner_code, False)
         _mindset_ai_last_call[owner_code] = now_ts
 
     q_count = max(3, min(10, int(num_questions or 5)))
@@ -2599,12 +2675,15 @@ async def generate_quiz_from_upload(
                         "explanation": str(q.get("explanation") or "Xem lại ý cốt lõi trong tài liệu.").strip()[:360],
                     }
                 )
+        if not is_admin_user:
+            _record_mindset_ai_usage(owner_code, "quiz_upload")
         return {
             "title": str(data.get("title") or "Bài kiểm tra kiến thức nhanh").strip(),
             "subject": str(data.get("subject") or subject_hint or "Kỹ năng / Khác").strip()[:60],
             "summary": str(data.get("summary") or "").strip(),
             "questions": cleaned_qs,
             "used_model": used_model,
+            "quota": _get_mindset_ai_quota(owner_code, is_admin_user),
         }
     finally:
         gc.collect()

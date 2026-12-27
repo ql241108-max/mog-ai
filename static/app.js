@@ -4425,7 +4425,8 @@ function maybeShowWelcomeModal() {
         _saveJsonLS(MIND_ERRORS_KEY, existing);
         renderMindErrors();
         errForm.reset();
-        if (errStatus) errStatus.textContent = `✅ Đã tự động thêm ${items.length} mục vào Sổ Lỗi Sai! (${data.summary || ""})`;
+        const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
+        if (errStatus) errStatus.textContent = `✅ Đã tự động thêm ${items.length} mục vào Sổ Lỗi Sai!${qTxt}`;
       }
     } catch (err) {
       if (errStatus) errStatus.textContent = `❌ ${err.message}`;
@@ -4626,7 +4627,8 @@ function maybeShowWelcomeModal() {
       _activeQuiz = data;
       _quizAnswers = {};
       renderActiveQuiz();
-      if (quizStatus) quizStatus.textContent = `✅ Đã tạo ${data.questions.length} câu kiểm tra kiến thức!`;
+      const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
+      if (quizStatus) quizStatus.textContent = `✅ Đã tạo ${data.questions.length} câu kiểm tra kiến thức!${qTxt}`;
     } catch (err) {
       if (quizStatus) quizStatus.textContent = `❌ ${err.message}`;
     } finally {
@@ -4634,4 +4636,19 @@ function maybeShowWelcomeModal() {
       quizBtn.textContent = "⚡ Tạo bài kiểm tra ngay";
     }
   });
+
+  async function refreshMindsetAiQuotaUI() {
+    try {
+      const res = await fetch("/api/mindset/ai-quota");
+      if (!res.ok) return;
+      const q = await res.json();
+      const label = q.unlimited
+        ? "Admin: Không giới hạn lượt tải tệp AI • Chỉ đọc tạm trong RAM."
+        : `Hạn mức tải tệp AI: còn ${q.remaining_today}/${q.limit_per_day} lượt hôm nay • ${q.remaining_total}/${q.limit_total} lượt tổng (tệp chỉ đọc tạm trong RAM).`;
+      if (quizStatus) quizStatus.textContent = label;
+      if (errStatus) errStatus.textContent = label;
+    } catch {}
+  }
+
+  document.querySelector('.tab-btn[data-tab="mindset"]')?.addEventListener("click", refreshMindsetAiQuotaUI);
 })();
