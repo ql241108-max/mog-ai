@@ -3345,13 +3345,38 @@ const SUBJECT_GUIDES_DOC19 = {
   "Tin học": { core: "Học tốt nhất bằng thực hành & tự đọc lỗi code.", steps: ["Đọc lý thuyết ngắn rồi tự gõ code lại ngay, không chỉ nhìn code mẫu rồi nghĩ là hiểu.", "Làm ngay bài nhỏ với if/vòng lặp (chẵn lẻ, năm nhuận, bảng cửu chương, tổng 1..n).", "Gặp lỗi không xóa đi làm lại ngay — đọc thông báo lỗi, tìm đúng dòng lỗi để hiểu vì sao sai."] },
 };
 
+const SUBJECT_GUIDES_UNI = {
+  "Toán cao cấp / Kỹ thuật": { core: "Nắm định nghĩa + định lý trước, rồi cày bài tập theo từng dạng đề cuối kỳ.", steps: ["Trước buổi giảng đọc lướt mục lục 10 phút; sau buổi học tự chứng minh lại 1–2 định lý cốt lõi bằng giấy trắng (Blurting).", "Tổng hợp 'tờ công thức 1 trang A4' gồm điều kiện áp dụng cho từng chương (Giải tích, Đại số tuyến tính, Xác suất, Vật lý đại cương).", "Giải ít nhất 3–5 đề thi các khóa trước, bấm giờ thật và ghi toàn bộ lỗi tính toán/biến đổi vào Sổ Lỗi Sai 1-3-7-14."] },
+  "Lập trình & CNTT": { core: "Học qua project thật — đọc docs + tự debug thay vì chỉ xem tutorial thụ động.", steps: ["Áp dụng tỷ lệ 30% xem tài liệu / 70% tự gõ code; sau mỗi khái niệm mới tự xây 1 mini-project nhỏ không copy-paste.", "Khi gặp bug: đọc kỹ stack trace, cô lập nguyên nhân bằng print/debugger, rồi ghi lại cách sửa thành 'bug log' cá nhân.", "Tập thói quen đọc tài liệu chính thức (official docs), dùng Git chia commit rõ ràng và giải thích lại kiến trúc code bằng Feynman."] },
+  "Kinh tế / Luật / Xã hội": { core: "Đọc giáo trình dày bằng SQ3R và học qua tình huống (Case Study).", steps: ["Không đọc từng chữ từ trang 1: đọc mục lục, tiêu đề, bảng biểu và câu hỏi cuối chương trước (Survey & Question) để xác định trọng tâm.", "Tóm tắt mỗi chương thành sơ đồ nguyên nhân–hệ quả hoặc bảng so sánh học thuyết/điều luật.", "Luyện trả lời câu hỏi mở theo khung: Luận điểm → Cơ sở lý thuyết/Điều luật → Dẫn chứng thực tế → Kết luận."] },
+  "Tiểu luận & Thuyết trình": { core: "Lập dàn ý chặt chẽ trước khi viết và thiết kế slide tối giản.", steps: ["Chia tiểu luận thành 4 bước: Chốt câu hỏi nghiên cứu → Gom nguồn uy tín & trích dẫn → Viết dàn ý chi tiết → Viết nháp rồi mới trau chuốt câu chữ.", "Slide chỉ để từ khóa & biểu đồ (tối đa 5–6 dòng/slide), tránh dán cả đoạn văn lên màn hình.", "Tập nói thành tiếng bấm giờ ít nhất 2 lần và tự chuẩn bị sẵn câu trả lời cho 3 câu hỏi phản biện khó nhất."] },
+  "Ngoại ngữ học thuật": { core: "Cân bằng Input (Nghe/Đọc) và Output (Nói/Viết) mỗi ngày 30–45 phút.", steps: ["Học từ vựng theo cụm (collocations) và ngữ cảnh bài đọc IELTS/TOEIC/JLPT, ôn bằng Spaced Repetition 1-3-7-14.", "Luyện Shadowing 10 phút/ngày để cải thiện phát âm và nhịp nói tự nhiên.", "Với Writing/Speaking: phân tích đề, lập dàn ý 2 phút trước khi làm và tự chấm lại theo tiêu chí chấm điểm chính thức."] },
+};
+
+const SUBJECT_GUIDES_SELF = {
+  "Tự học kỹ năng mới": { core: "Nguyên tắc 20 giờ đầu + 80/20: chọn đúng 1 sản phẩm đầu ra cụ thể.", steps: ["Chọn 1 kỹ năng duy nhất trong 30 ngày và tách thành 3–4 tiểu kỹ năng quan trọng nhất chiếm 80% kết quả.", "Cam kết 45–60 phút/ngày trong 20 ngày đầu, luôn gắn với 1 sản phẩm đầu ra (vd: 1 web app, 1 video, 1 bài phân tích).", "Cuối mỗi tuần tự đánh giá sản phẩm, tìm đúng 1 điểm yếu nhất để sửa ở tuần kế tiếp."] },
+  "Ôn thi chứng chỉ chuyên môn": { core: "Bám sát cấu trúc đề thi thật và tối ưu điểm yếu bằng Sổ Lỗi Sai.", steps: ["Làm 1 bài thi thử chẩn đoán ngay ngày đầu để biết chính xác mức hiện tại và phần nào mất điểm nhiều nhất.", "Chia lịch ôn bằng công cụ Exam Countdown (70% học & luyện dạng yếu, 30% thi thử bấm giờ).", "Mọi câu sai hoặc đoán bừa đều phải đưa vào Sổ Lỗi Sai 1-3-7-14 để không lặp lại trong phòng thi."] },
+  "Đọc sách & Tài liệu chuyên sâu": { core: "Đọc chủ động để áp dụng, không chạy theo số lượng trang.", steps: ["Trước khi đọc viết ra 2 câu hỏi bạn muốn cuốn sách/tài liệu này trả lời.", "Ghi chú ngắn theo 3 ý: Khái niệm cốt lõi • Ví dụ/Bằng chứng • 1 hành động cụ thể áp dụng trong 24 giờ tới.", "Sau khi đọc xong 1 chương, gấp sách viết tóm tắt 3 dòng bằng lời của riêng mình."] },
+};
+
+const SUBJECT_GUIDES_BY_AUDIENCE = {
+  uni: SUBJECT_GUIDES_UNI,
+  thpt: SUBJECT_GUIDES_DOC19,
+  self: SUBJECT_GUIDES_SELF,
+};
+
 const LIFE_SKILLS_PILLARS = [
-  { title: "1. Tư duy Phản biện & Giải quyết vấn đề", desc: "Tách sự thật khỏi cảm xúc; luôn hỏi 'Bằng chứng là gì?', 'Nguyên nhân gốc ở đâu?' và 'Có phương án nào tốt hơn không?' trước khi kết luận.", drill: "[Kỹ năng] Tập đặt 3 câu hỏi 'Tại sao?' để tìm nguyên nhân gốc của 1 vấn đề hôm nay" },
-  { title: "2. Giao tiếp & Lắng nghe chủ động", desc: "Nghe để hiểu thay vì nghe để đáp trả. Khi nói, đi thẳng vào ý chính (Kết luận → Lý do → Ví dụ), giữ ánh mắt và giọng nói điềm tĩnh.", drill: "[Kỹ năng] Thực hành lắng nghe chủ động không ngắt lời & nói thẳng ý chính trong 1 cuộc trò chuyện" },
-  { title: "3. Quản lý Cảm xúc & Áp lực", desc: "Dùng quy tắc 'Tạm dừng 10 giây + thở chậm 4-6' trước khi phản ứng khi tức giận hoặc lo âu. Tập trung vào thứ mình kiểm soát được.", drill: "[Kỹ năng] Áp dụng tạm dừng 10 giây + hít thở chậm trước khi phản ứng khi căng thẳng" },
-  { title: "4. Quản lý Thời gian & Chống trì hoãn", desc: "Chốt 1–3 việc quan trọng nhất ngay đầu ngày. Dùng quy tắc 5 phút: chỉ cần bắt tay vào làm đúng 5 phút để vượt qua sức ỳ ban đầu.", drill: "[Kỹ năng] Chọn 1 việc quan trọng nhất trong ngày và bắt đầu ngay bằng quy tắc 5 phút" },
-  { title: "5. Tài chính cá nhân cơ bản", desc: "Ghi lại mọi khoản chi trong 1 phút cuối ngày, tách rõ 'Cần' vs 'Muốn', và áp dụng nguyên tắc chờ 48 giờ trước mọi món đồ mua theo cảm hứng.", drill: "[Kỹ năng] Ghi chép chi tiêu hôm nay & chờ 48h trước khi mua món đồ không thiết yếu" },
-  { title: "6. Kỷ luật & Tư duy phát triển (Growth Mindset)", desc: "Đo tiến bộ bằng hành động lặp lại mỗi ngày thay vì chờ cảm hứng. Sai lầm là dữ liệu để nâng cấp hệ thống, không phải bằng chứng mình kém.", drill: "[Kỹ năng] Viết Nhật ký Phản tư 3 phút cuối ngày (1 việc tốt • 1 bài học • 1 ưu tiên mai)" },
+  { cat: "life", title: "1. Tư duy Phản biện & Giải quyết vấn đề", desc: "Tách sự thật khỏi cảm xúc; luôn hỏi 'Bằng chứng là gì?', 'Nguyên nhân gốc ở đâu?' và 'Có phương án nào tốt hơn không?' trước khi kết luận.", drill: "[Kỹ năng] Tập đặt 3 câu hỏi 'Tại sao?' để tìm nguyên nhân gốc của 1 vấn đề hôm nay" },
+  { cat: "life", title: "2. Giao tiếp & Lắng nghe chủ động", desc: "Nghe để hiểu thay vì nghe để đáp trả. Khi nói, đi thẳng vào ý chính (Kết luận → Lý do → Ví dụ), giữ ánh mắt và giọng nói điềm tĩnh.", drill: "[Kỹ năng] Thực hành lắng nghe chủ động không ngắt lời & nói thẳng ý chính trong 1 cuộc trò chuyện" },
+  { cat: "life", title: "3. Quản lý Cảm xúc & Áp lực", desc: "Dùng quy tắc 'Tạm dừng 10 giây + thở chậm 4-6' trước khi phản ứng khi tức giận hoặc lo âu. Tập trung vào thứ mình kiểm soát được.", drill: "[Kỹ năng] Áp dụng tạm dừng 10 giây + hít thở chậm trước khi phản ứng khi căng thẳng" },
+  { cat: "life", title: "4. Quản lý Thời gian & Chống trì hoãn", desc: "Chốt 1–3 việc quan trọng nhất ngay đầu ngày. Dùng quy tắc 5 phút: chỉ cần bắt tay vào làm đúng 5 phút để vượt qua sức ỳ ban đầu.", drill: "[Kỹ năng] Chọn 1 việc quan trọng nhất trong ngày và bắt đầu ngay bằng quy tắc 5 phút" },
+  { cat: "life", title: "5. Tài chính cá nhân cơ bản", desc: "Ghi lại mọi khoản chi trong 1 phút cuối ngày, tách rõ 'Cần' vs 'Muốn', và áp dụng nguyên tắc chờ 48 giờ trước mọi món đồ mua theo cảm hứng.", drill: "[Kỹ năng] Ghi chép chi tiêu hôm nay & chờ 48h trước khi mua món đồ không thiết yếu" },
+  { cat: "life", title: "6. Kỷ luật & Tư duy phát triển (Growth Mindset)", desc: "Đo tiến bộ bằng hành động lặp lại mỗi ngày thay vì chờ cảm hứng. Sai lầm là dữ liệu để nâng cấp hệ thống, không phải bằng chứng mình kém.", drill: "[Kỹ năng] Viết Nhật ký Phản tư 3 phút cuối ngày (1 việc tốt • 1 bài học • 1 ưu tiên mai)" },
+  { cat: "uni", title: "7. Làm việc nhóm & Chia task rõ ràng", desc: "Tránh cảnh 'gánh team': ngay buổi họp đầu hãy chốt rõ Ai làm phần nào, Định dạng đầu ra ra sao, và đặt Deadline nội bộ sớm hơn hạn nộp thật ít nhất 48 giờ.", drill: "[Đại học] Lập bảng phân công việc rõ người phụ trách + deadline nội bộ sớm 48h cho bài tập nhóm" },
+  { cat: "uni", title: "8. Thuyết trình & Bảo vệ đồ án tự tin", desc: "Mở đầu bằng 1 câu hỏi/số liệu gây chú ý (Hook), gom nội dung vào tối đa 3 ý lớn, slide ít chữ nhiều hình, và chuẩn bị sẵn 3 câu hỏi phản biện khó nhất.", drill: "[Đại học] Tập thuyết trình thành tiếng bấm giờ & chuẩn bị 3 câu hỏi phản biện cho bài sắp tới" },
+  { cat: "uni", title: "9. CV, Portfolio & Phỏng vấn theo mô hình STAR", desc: "Trình bày dự án/kinh nghiệm theo đúng khung STAR: Situation (Bối cảnh) → Task (Nhiệm vụ) → Action (Bạn đã làm gì) → Result (Kết quả đo đếm được bằng số).", drill: "[Sự nghiệp] Viết lại 1 dự án/kinh nghiệm vào CV theo cấu trúc STAR có con số kết quả cụ thể" },
+  { cat: "uni", title: "10. Tài chính sinh viên theo quy tắc 50 / 30 / 20", desc: "Chia nguồn thu hằng tháng: ~50% thiết yếu (ăn ở, đi lại), ~30% học tập & trải nghiệm (sách, khóa học, giao lưu), ~20% tiết kiệm dự phòng khẩn cấp.", drill: "[Tài chính] Rà soát ngân sách tháng này theo tỷ lệ 50% thiết yếu • 30% phát triển • 20% dự phòng" },
+  { cat: "uni", title: "11. Đọc nhanh giáo trình & tài liệu dài (SQ3R)", desc: "Xử lý slide 100 trang không buồn ngủ: Survey (đọc lướt mục lục) → Question (đặt câu hỏi) → Read (đọc tìm đáp án) → Recite (tự thuật lại) → Review (ôn tổng hợp).", drill: "[Đại học] Áp dụng đủ 5 bước SQ3R cho 1 chương giáo trình hoặc tài liệu dài hôm nay" },
 ];
 
 const STUDY_STAGES_70 = [
@@ -3367,13 +3392,25 @@ const STUDY_STAGES_POMO = [
   { name: "Nghỉ ngắn — 5 phút phục hồi", sec: 5 * 60, guide: "Uống nước, đi lại nhẹ, thả lỏng vai cổ. Sau 4 vòng hãy nghỉ dài 15–30 phút." },
 ];
 
+const MIND_AUDIENCE_KEY = "mog_mind_audience_v1";
+const MIND_EXAMS_KEY = "mog_mind_exams_v1";
+const MIND_DEADLINES_KEY = "mog_mind_deadlines_v1";
+
 let _mindTabInit = false;
 let _mindMode = "full70";
 let _mindStageIdx = 0;
 let _mindSecLeft = STUDY_STAGES_70[0].sec;
 let _mindTimerId = null;
 let _errFilter = "all";
-let _activeMindSubject = "Toán";
+let _mindAudience = (function () {
+  try {
+    const saved = localStorage.getItem(MIND_AUDIENCE_KEY);
+    if (saved && SUBJECT_GUIDES_BY_AUDIENCE[saved]) return saved;
+  } catch {}
+  return "uni";
+})();
+let _activeMindSubject = Object.keys(SUBJECT_GUIDES_BY_AUDIENCE[_mindAudience])[0];
+let _skillCatFilter = "all";
 
 function switchMindSubtab(subId) {
   document.querySelectorAll(".mindset-subtab-btn").forEach((b) => {
@@ -3699,12 +3736,19 @@ document.getElementById("syncDueErrorsBtn")?.addEventListener("click", (ev) => {
   _pushMindHabits(habits, ev.currentTarget, "+ Đưa mục cần ôn hôm nay vào Checklist", "7d");
 });
 
-// 10 Methods & 9 Subjects
+// Audience Strategies, Subjects & 10 Methods
 function renderMindMethodsAndSubjects() {
+  document.querySelectorAll(".mind-aud-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.aud === _mindAudience);
+  });
+
+  const dict = SUBJECT_GUIDES_BY_AUDIENCE[_mindAudience] || SUBJECT_GUIDES_UNI;
+  const keys = Object.keys(dict);
+  if (!dict[_activeMindSubject]) _activeMindSubject = keys[0];
+
   const subjChips = document.getElementById("mindSubjectChips");
   const subjDetail = document.getElementById("mindSubjectDetail");
   if (subjChips && subjDetail) {
-    const keys = Object.keys(SUBJECT_GUIDES_DOC19);
     subjChips.innerHTML = keys.map((k) => `
       <button type="button" class="goal-chip ${k === _activeMindSubject ? "active" : ""}" data-subj="${_escHtml(k)}">${_escHtml(k)}</button>
     `).join("");
@@ -3714,13 +3758,20 @@ function renderMindMethodsAndSubjects() {
         renderMindMethodsAndSubjects();
       });
     });
-    const info = SUBJECT_GUIDES_DOC19[_activeMindSubject];
+    const info = dict[_activeMindSubject];
     subjDetail.innerHTML = `
       <div class="body-wk-day">
-        <h4>Chiến lược học môn ${_escHtml(_activeMindSubject)} — ${_escHtml(info.core)}</h4>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <h4 style="margin:0">${_escHtml(_activeMindSubject)} — ${_escHtml(info.core)}</h4>
+          <button type="button" class="btn-sec btn-xs" id="syncSubjStrategyBtn">+ Đưa chiến lược vào Checklist</button>
+        </div>
         <ul class="body-wk-ex-list">${info.steps.map((s) => `<li>${_escHtml(s)}</li>`).join("")}</ul>
       </div>
     `;
+    document.getElementById("syncSubjStrategyBtn")?.addEventListener("click", (ev) => {
+      const habit = `[Học tập] ${_activeMindSubject}: ${info.core}`;
+      _pushMindHabits([habit], ev.currentTarget, "+ Đưa chiến lược vào Checklist", "7d");
+    });
   }
 
   const mGrid = document.getElementById("mindMethodsGrid");
@@ -3742,12 +3793,191 @@ function renderMindMethodsAndSubjects() {
   }
 }
 
-// Life Skills, 10-10-10 Decisions & 3-Min Reflection
+document.querySelectorAll(".mind-aud-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    const aud = b.dataset.aud;
+    if (!SUBJECT_GUIDES_BY_AUDIENCE[aud]) return;
+    _mindAudience = aud;
+    try { localStorage.setItem(MIND_AUDIENCE_KEY, aud); } catch {}
+    _activeMindSubject = Object.keys(SUBJECT_GUIDES_BY_AUDIENCE[aud])[0];
+    renderMindMethodsAndSubjects();
+  });
+});
+
+// Exam Countdown & Automatic Study Planner
+function _daysUntilISO(dateStr) {
+  if (!dateStr) return 0;
+  const today = new Date(_todayISO() + "T00:00:00");
+  const target = new Date(dateStr + "T00:00:00");
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+function renderMindExams() {
+  const box = document.getElementById("mindExamsList");
+  if (!box) return;
+  const list = _loadJsonLS(MIND_EXAMS_KEY, []);
+  if (!list.length) {
+    box.innerHTML = `<div style="color:var(--muted);font-size:0.86rem;text-align:center;padding:12px">Chưa có lịch ôn thi nào. Hãy nhập môn thi sắp tới để app tự chia lộ trình học từng giai đoạn.</div>`;
+    return;
+  }
+  const sorted = [...list].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  box.innerHTML = "";
+  sorted.forEach((ex) => {
+    const days = _daysUntilISO(ex.date);
+    const ch = Math.max(1, Number(ex.chapters) || 1);
+    let badgeCls = "pill ok";
+    let badgeTxt = `Còn ${days} ngày`;
+    if (days < 0) { badgeCls = "pill"; badgeTxt = "Đã qua ngày thi"; }
+    else if (days === 0) { badgeCls = "pill warn"; badgeTxt = "🔥 Thi hôm nay!"; }
+    else if (days <= 3) { badgeCls = "pill warn"; badgeTxt = `⚡ Còn ${days} ngày`; }
+
+    const studyDays = Math.max(1, Math.round(Math.max(1, days) * 0.7));
+    const reviewDays = Math.max(1, Math.max(1, days) - studyDays);
+    const pace = (ch / studyDays).toFixed(1).replace(/\.0$/, "");
+
+    const phases = [
+      `Giai đoạn 1 (${studyDays} ngày đầu): Học sâu & làm bài tập ${ch} chương/chủ đề (~${pace} chương/ngày), áp dụng Blurting + Sổ Lỗi Sai.`,
+      `Giai đoạn 2 (${Math.max(1, reviewDays - 1)} ngày tiếp): Luyện đề thi các khóa trước (Past Paper) bấm giờ thật & xử lý các dạng hay mất điểm.`,
+      `Ngày cuối trước thi: Tổng duyệt Sổ Lỗi Sai 1-3-7-14, đọc lại tờ công thức 1 trang A4 và ngủ đủ giấc trước giờ thi.`,
+    ];
+
+    const card = document.createElement("div");
+    card.className = "exam-plan-card";
+    card.innerHTML = `
+      <div class="exam-plan-head">
+        <div>
+          <strong style="font-size:0.98rem">${_escHtml(ex.name)}</strong>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">Ngày thi: ${_escHtml(ex.date)} • ${ch} chương/chủ đề${ex.note ? ` • ${_escHtml(ex.note)}` : ""}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="${badgeCls}">${badgeTxt}</span>
+          <button type="button" class="btn-sec btn-xs sync-exam-btn">+ Checklist</button>
+          <button type="button" class="btn-sec btn-xs del-exam-btn">Xóa</button>
+        </div>
+      </div>
+      <ul class="exam-phase-list">${phases.map((p) => `<li>${_escHtml(p)}</li>`).join("")}</ul>
+    `;
+    card.querySelector(".sync-exam-btn").addEventListener("click", (ev) => {
+      const habits = [
+        `[Ôn thi ${ex.name}] Học ~${pace} chương/ngày (${ch} chương) + ghi Sổ Lỗi Sai`,
+        `[Ôn thi ${ex.name}] Luyện đề thi cũ bấm giờ thật & ôn lại lỗi sai trước ngày ${ex.date}`,
+      ];
+      _pushMindHabits(habits, ev.currentTarget, "+ Checklist", "7d");
+    });
+    card.querySelector(".del-exam-btn").addEventListener("click", () => {
+      const next = _loadJsonLS(MIND_EXAMS_KEY, []).filter((x) => x.id !== ex.id);
+      _saveJsonLS(MIND_EXAMS_KEY, next);
+      renderMindExams();
+    });
+    box.appendChild(card);
+  });
+}
+
+document.getElementById("mindExamForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const arr = _loadJsonLS(MIND_EXAMS_KEY, []);
+  arr.unshift({
+    id: "ex_" + Date.now().toString(36),
+    name: document.getElementById("examName").value.trim(),
+    date: document.getElementById("examDate").value,
+    chapters: Number(document.getElementById("examChapters").value) || 1,
+    note: document.getElementById("examNote").value.trim(),
+  });
+  _saveJsonLS(MIND_EXAMS_KEY, arr.slice(0, 20));
+  e.target.reset();
+  renderMindExams();
+});
+
+// Eisenhower Deadline Matrix
+const EISEN_QUADS = [
+  { id: "q1", title: "🔥 Làm ngay", sub: "Khẩn cấp & Quan trọng" },
+  { id: "q2", title: "📅 Lên lịch", sub: "Quan trọng, chưa khẩn cấp" },
+  { id: "q3", title: "🤝 Nhờ / Chia việc", sub: "Khẩn cấp, ít quan trọng" },
+  { id: "q4", title: "🧹 Cắt giảm / Làm sau", sub: "Không khẩn, ít quan trọng" },
+];
+
+function renderMindDeadlines() {
+  const grid = document.getElementById("mindEisenhowerGrid");
+  if (!grid) return;
+  const all = _loadJsonLS(MIND_DEADLINES_KEY, []);
+  grid.innerHTML = "";
+  EISEN_QUADS.forEach((q) => {
+    const items = all.filter((x) => x.quad === q.id).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    const quadEl = document.createElement("div");
+    quadEl.className = `eisen-quad ${q.id}`;
+    quadEl.innerHTML = `
+      <div class="eisen-quad-head">
+        <span>${q.title}</span>
+        <span style="font-size:0.74rem;color:var(--muted);font-weight:500">${q.sub} (${items.length})</span>
+      </div>
+      <div class="eisen-list" style="display:flex;flex-direction:column;gap:7px"></div>
+    `;
+    const listEl = quadEl.querySelector(".eisen-list");
+    if (!items.length) {
+      listEl.innerHTML = `<div style="font-size:0.78rem;color:var(--muted);opacity:0.75;padding:4px 2px">Trống</div>`;
+    } else {
+      items.forEach((it) => {
+        const d = _daysUntilISO(it.date);
+        const dTxt = d < 0 ? "Quá hạn" : (d === 0 ? "Hôm nay!" : `Còn ${d} ngày`);
+        const row = document.createElement("div");
+        row.className = `eisen-item ${it.done ? "done" : ""}`;
+        row.innerHTML = `
+          <label class="eisen-item-main">
+            <input type="checkbox" ${it.done ? "checked" : ""} />
+            <div>
+              <div class="eisen-item-title">${_escHtml(it.title)}</div>
+              <div class="eisen-item-meta">Hạn: ${_escHtml(it.date)} • ${dTxt}</div>
+            </div>
+          </label>
+          <div class="eisen-item-actions">
+            <button type="button" class="btn-sec btn-xs dl-sync-btn" title="Đưa vào Checklist">+✓</button>
+            <button type="button" class="btn-sec btn-xs dl-del-btn" title="Xóa">✕</button>
+          </div>
+        `;
+        row.querySelector("input").addEventListener("change", (ev) => {
+          const next = _loadJsonLS(MIND_DEADLINES_KEY, []);
+          const found = next.find((x) => x.id === it.id);
+          if (found) found.done = ev.target.checked;
+          _saveJsonLS(MIND_DEADLINES_KEY, next);
+          renderMindDeadlines();
+        });
+        row.querySelector(".dl-sync-btn").addEventListener("click", (ev) => {
+          _pushMindHabits([`[Deadline ${it.date}] ${it.title}`], ev.currentTarget, "+✓", "7d");
+        });
+        row.querySelector(".dl-del-btn").addEventListener("click", () => {
+          const next = _loadJsonLS(MIND_DEADLINES_KEY, []).filter((x) => x.id !== it.id);
+          _saveJsonLS(MIND_DEADLINES_KEY, next);
+          renderMindDeadlines();
+        });
+        listEl.appendChild(row);
+      });
+    }
+    grid.appendChild(quadEl);
+  });
+}
+
+document.getElementById("mindDeadlineForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const arr = _loadJsonLS(MIND_DEADLINES_KEY, []);
+  arr.unshift({
+    id: "dl_" + Date.now().toString(36),
+    title: document.getElementById("dlTitle").value.trim(),
+    date: document.getElementById("dlDate").value,
+    quad: document.getElementById("dlQuad").value || "q1",
+    done: false,
+  });
+  _saveJsonLS(MIND_DEADLINES_KEY, arr.slice(0, 40));
+  e.target.reset();
+  renderMindDeadlines();
+});
+
+// Life Skills, University/Career Skills, 10-10-10 Decisions & 3-Min Reflection
 function renderLifeSkillsSection() {
   const grid = document.getElementById("lifeSkillsGrid");
   if (grid) {
     grid.innerHTML = "";
-    LIFE_SKILLS_PILLARS.forEach((sk) => {
+    const filtered = LIFE_SKILLS_PILLARS.filter((sk) => _skillCatFilter === "all" || sk.cat === _skillCatFilter);
+    filtered.forEach((sk) => {
       const card = document.createElement("div");
       card.className = "body-wk-day";
       card.innerHTML = `
@@ -3764,6 +3994,14 @@ function renderLifeSkillsSection() {
   renderMindDecisions();
   renderMindReflections();
 }
+
+document.querySelectorAll(".skill-cat-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    _skillCatFilter = b.dataset.scat || "all";
+    document.querySelectorAll(".skill-cat-btn").forEach((x) => x.classList.toggle("active", x === b));
+    renderLifeSkillsSection();
+  });
+});
 
 function renderMindDecisions() {
   const list = _loadJsonLS(MIND_DECISIONS_KEY, []);
@@ -3852,6 +4090,8 @@ function initMindsetTabOnOpen() {
   renderMindTimer();
   renderRecallNotes();
   renderMindErrors();
+  renderMindExams();
+  renderMindDeadlines();
   renderMindMethodsAndSubjects();
   renderLifeSkillsSection();
 }
@@ -4134,6 +4374,264 @@ function maybeShowWelcomeModal() {
     } finally {
       sendBtn.disabled = false;
       msgInput.focus();
+    }
+  });
+})();
+
+// ==================== MINDSET UPLOAD: AI ERROR EXTRACTION + KNOWLEDGE QUIZ ====================
+(function initMindsetUploadTools() {
+  // 1. AI Extract Errors from Uploaded Image / PDF / Notes
+  const errForm = document.getElementById("errUploadForm");
+  const errFile = document.getElementById("errUploadFile");
+  const errNote = document.getElementById("errUploadNote");
+  const errStatus = document.getElementById("errUploadStatus");
+  const errBtn = document.getElementById("errUploadBtn");
+
+  errForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!errFile || !errFile.files || !errFile.files[0]) {
+      alert("Vui lòng chọn một tệp ảnh, PDF hoặc ghi chú để tải lên.");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("file", errFile.files[0]);
+    fd.append("subject_hint", document.getElementById("errSubject")?.value || "");
+    fd.append("note", errNote ? errNote.value.trim() : "");
+
+    errBtn.disabled = true;
+    errBtn.textContent = "Đang đọc tệp...";
+    if (errStatus) errStatus.textContent = "AI đang phân tích nội dung và trích xuất lỗi sai...";
+    try {
+      const res = await fetch("/api/mindset/extract-errors", { method: "POST", body: fd });
+      const data = await parseApiResponse(res, "Không trích xuất được lỗi sai từ tệp");
+      const items = Array.isArray(data.errors) ? data.errors : [];
+      if (!items.length) {
+        if (errStatus) errStatus.textContent = "Không tìm thấy lỗi sai rõ ràng trong tệp này. Bạn có thể ghi chú cụ thể hơn hoặc nhập thủ công.";
+      } else {
+        const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
+        const today = _todayISO();
+        items.reverse().forEach((it, idx) => {
+          existing.unshift({
+            id: "err_" + Date.now().toString(36) + "_" + idx,
+            createdDate: today,
+            subject: it.subject || "Kỹ năng / Khác",
+            topic: it.topic || "Tổng hợp",
+            mistake: it.mistake || "",
+            reason: it.reason || "",
+            fix: it.fix || "",
+            doneSteps: [],
+          });
+        });
+        _saveJsonLS(MIND_ERRORS_KEY, existing);
+        renderMindErrors();
+        errForm.reset();
+        if (errStatus) errStatus.textContent = `✅ Đã tự động thêm ${items.length} mục vào Sổ Lỗi Sai! (${data.summary || ""})`;
+      }
+    } catch (err) {
+      if (errStatus) errStatus.textContent = `❌ ${err.message}`;
+    } finally {
+      errBtn.disabled = false;
+      errBtn.textContent = "✨ AI đọc & thêm vào Sổ Lỗi Sai";
+    }
+  });
+
+  // 2. Offline CSV / JSON Import & JSON Backup Export for Error Log
+  const localImportInput = document.getElementById("errLocalImportInput");
+  localImportInput?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const text = await f.text();
+      const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
+      const today = _todayISO();
+      let added = 0;
+
+      if (f.name.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(text);
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.errors) ? parsed.errors : []);
+        arr.forEach((it, idx) => {
+          if (!it || !it.mistake) return;
+          existing.unshift({
+            id: it.id || ("err_" + Date.now().toString(36) + "_" + idx),
+            createdDate: it.createdDate || today,
+            subject: String(it.subject || "Kỹ năng / Khác"),
+            topic: String(it.topic || "Tổng hợp"),
+            mistake: String(it.mistake),
+            reason: String(it.reason || ""),
+            fix: String(it.fix || ""),
+            doneSteps: Array.isArray(it.doneSteps) ? it.doneSteps : [],
+          });
+          added++;
+        });
+      } else {
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        lines.forEach((line, idx) => {
+          const cols = line.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+          if (idx === 0 && /môn|subject|lỗi|mistake/i.test(cols[0] + " " + (cols[2] || ""))) return;
+          if (cols.length >= 2) {
+            existing.unshift({
+              id: "err_" + Date.now().toString(36) + "_" + idx,
+              createdDate: today,
+              subject: cols[0] || "Kỹ năng / Khác",
+              topic: cols[1] || "Tổng hợp",
+              mistake: cols[2] || cols[1] || "",
+              reason: cols[3] || "Cần xem lại bản chất",
+              fix: cols[4] || "Ôn lại mốc 1-3-7-14",
+              doneSteps: [],
+            });
+            added++;
+          }
+        });
+      }
+      _saveJsonLS(MIND_ERRORS_KEY, existing);
+      renderMindErrors();
+      alert(`Đã nhập thành công ${added} mục vào Sổ Lỗi Sai!`);
+    } catch (err) {
+      alert("Không đọc được tệp CSV/JSON: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("errExportJsonBtn")?.addEventListener("click", () => {
+    const data = _loadJsonLS(MIND_ERRORS_KEY, []);
+    if (!data.length) {
+      alert("Sổ Lỗi Sai hiện đang trống.");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mog-so-loi-sai-${_todayISO()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // 3. AI Knowledge Check Quiz from Uploaded Notes / PDF / Image
+  const quizForm = document.getElementById("mindQuizUploadForm");
+  const quizFile = document.getElementById("quizUploadFile");
+  const quizSubj = document.getElementById("quizSubjectHint");
+  const quizNum = document.getElementById("quizNumSelect");
+  const quizStatus = document.getElementById("quizUploadStatus");
+  const quizBtn = document.getElementById("quizUploadBtn");
+  const quizBox = document.getElementById("mindQuizContainer");
+
+  let _activeQuiz = null;
+  let _quizAnswers = {};
+
+  function renderActiveQuiz() {
+    if (!quizBox || !_activeQuiz) return;
+    const qs = _activeQuiz.questions || [];
+    const answeredCount = Object.keys(_quizAnswers).length;
+    let correctCount = 0;
+    let wrongCount = 0;
+    qs.forEach((q, i) => {
+      if (_quizAnswers[i] !== undefined) {
+        if (_quizAnswers[i] === q.answer_index) correctCount++;
+        else wrongCount++;
+      }
+    });
+
+    const letters = ["A", "B", "C", "D"];
+    quizBox.innerHTML = `
+      <div class="quiz-summary-bar">
+        <div>
+          <strong style="font-size:0.96rem">${_escHtml(_activeQuiz.title || "Bài kiểm tra kiến thức")}</strong>
+          ${_activeQuiz.summary ? `<div style="font-size:0.81rem;color:var(--muted);margin-top:3px">${_escHtml(_activeQuiz.summary)}</div>` : ""}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="pill ${answeredCount === qs.length && wrongCount === 0 ? "ok" : ""}">Đúng ${correctCount}/${qs.length}</span>
+          ${wrongCount > 0 ? `<button type="button" id="saveQuizWrongBtn" class="btn-sec btn-xs">📒 Lưu ${wrongCount} câu sai vào Sổ Lỗi Sai</button>` : ""}
+        </div>
+      </div>
+      ${qs.map((q, idx) => {
+        const picked = _quizAnswers[idx];
+        const isAnswered = picked !== undefined;
+        return `
+          <div class="quiz-q-card">
+            <div class="quiz-q-title">Câu ${idx + 1}/${qs.length} <span style="font-size:0.76rem;color:var(--muted);font-weight:500">(${_escHtml(q.topic || "")})</span>: ${_escHtml(q.question)}</div>
+            <div class="quiz-opts">
+              ${q.options.map((opt, oIdx) => {
+                let cls = "quiz-opt-btn";
+                if (isAnswered) {
+                  if (oIdx === q.answer_index) cls += " correct";
+                  else if (oIdx === picked) cls += " wrong";
+                }
+                return `<button type="button" class="${cls}" data-q="${idx}" data-o="${oIdx}" ${isAnswered ? "disabled" : ""}><strong>${letters[oIdx] || (oIdx + 1)}.</strong> ${_escHtml(opt)}</button>`;
+              }).join("")}
+            </div>
+            ${isAnswered ? `<div class="quiz-explain">${picked === q.answer_index ? "✅ <strong>Chính xác!</strong>" : "❌ <strong>Chưa đúng.</strong>"} ${_escHtml(q.explanation || "")}</div>` : ""}
+          </div>
+        `;
+      }).join("")}
+    `;
+
+    quizBox.querySelectorAll(".quiz-opt-btn:not(:disabled)").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const qIdx = Number(btn.dataset.q);
+        const oIdx = Number(btn.dataset.o);
+        _quizAnswers[qIdx] = oIdx;
+        renderActiveQuiz();
+      });
+    });
+
+    document.getElementById("saveQuizWrongBtn")?.addEventListener("click", (ev) => {
+      const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
+      const today = _todayISO();
+      let saved = 0;
+      qs.forEach((q, idx) => {
+        if (_quizAnswers[idx] !== undefined && _quizAnswers[idx] !== q.answer_index) {
+          existing.unshift({
+            id: "err_" + Date.now().toString(36) + "_q" + idx,
+            createdDate: today,
+            subject: _activeQuiz.subject || "Kỹ năng / Khác",
+            topic: q.topic || _activeQuiz.title || "Kiểm tra kiến thức",
+            mistake: q.question,
+            reason: `Chọn nhầm "${q.options[_quizAnswers[idx]] || ""}"`,
+            fix: `Đáp án đúng: "${q.options[q.answer_index] || ""}" — ${q.explanation || ""}`,
+            doneSteps: [],
+          });
+          saved++;
+        }
+      });
+      _saveJsonLS(MIND_ERRORS_KEY, existing);
+      renderMindErrors();
+      ev.currentTarget.textContent = `✅ Đã lưu ${saved} câu vào Sổ Lỗi Sai!`;
+      ev.currentTarget.disabled = true;
+    });
+  }
+
+  quizForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!quizFile || !quizFile.files || !quizFile.files[0]) {
+      alert("Vui lòng chọn ảnh trang vở, PDF hoặc file ghi chú.");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("file", quizFile.files[0]);
+    fd.append("subject_hint", quizSubj ? quizSubj.value.trim() : "");
+    fd.append("num_questions", quizNum ? quizNum.value : "5");
+
+    quizBtn.disabled = true;
+    quizBtn.textContent = "Đang tạo đề...";
+    if (quizStatus) quizStatus.textContent = "AI đang đọc tài liệu và soạn câu hỏi kiểm tra hiểu sâu...";
+    try {
+      const res = await fetch("/api/mindset/quiz-from-upload", { method: "POST", body: fd });
+      const data = await parseApiResponse(res, "Không tạo được bài kiểm tra từ tệp");
+      if (!data.questions || !data.questions.length) {
+        if (quizStatus) quizStatus.textContent = "Không tạo được câu hỏi từ tệp này. Hãy thử ảnh rõ nét hoặc tài liệu có nhiều chữ hơn.";
+        return;
+      }
+      _activeQuiz = data;
+      _quizAnswers = {};
+      renderActiveQuiz();
+      if (quizStatus) quizStatus.textContent = `✅ Đã tạo ${data.questions.length} câu kiểm tra kiến thức!`;
+    } catch (err) {
+      if (quizStatus) quizStatus.textContent = `❌ ${err.message}`;
+    } finally {
+      quizBtn.disabled = false;
+      quizBtn.textContent = "⚡ Tạo bài kiểm tra ngay";
     }
   });
 })();

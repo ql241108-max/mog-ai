@@ -2402,6 +2402,214 @@ async def delete_community_message(msg_id: int, session: dict = Depends(require_
     return {"deleted": msg_id}
 
 
+_mindset_ai_last_call: dict[str, float] = {}
+MINDSET_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MINDSET_ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp"}
+MINDSET_ALLOWED_TEXT_EXTS = {".txt", ".md", ".csv"}
+
+
+async def _prepare_study_upload_part(upload: UploadFile):
+    raw = await upload.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Tệp tải lên đang trống.")
+    if len(raw) > MINDSET_MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="Tệp vượt quá giới hạn 10MB. Vui lòng nén nhẹ hoặc chụp gọn hơn.")
+
+    filename = (upload.filename or "").lower()
+    mime = (upload.content_type or "").lower()
+
+    if mime in MINDSET_ALLOWED_IMAGE_MIMES or filename.endswith((".jpg", ".jpeg", ".png", ".webp")):
+        if mime not in MINDSET_ALLOWED_IMAGE_MIMES:
+            if filename.endswith(".png"):
+                mime = "image/png"
+            elif filename.endswith(".webp"):
+                mime = "image/webp"
+            else:
+                mime = "image/jpeg"
+        return types.Part.from_bytes(data=raw, mime_type=mime)
+
+    if mime == "application/pdf" or filename.endswith(".pdf"):
+        return types.Part.from_bytes(data=raw, mime_type="application/pdf")
+
+    if mime.startswith("text/") or any(filename.endswith(ext) for ext in MINDSET_ALLOWED_TEXT_EXTS):
+        try:
+            text_content = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text_content = raw.decode("latin-1", errors="ignore")
+        text_content = text_content.strip()
+        if not text_content:
+            raise HTTPException(status_code=400, detail="Tệp văn bản không có nội dung để đọc.")
+        return f"Nội dung tệp tải lên ({upload.filename or 'notes.txt'}):\n{text_content[:24000]}"
+
+    raise HTTPException(
+        status_code=400,
+        detail="Định dạng chưa hỗ trợ. Hãy tải lên ảnh (JPG/PNG/WebP), PDF, hoặc tệp văn bản (.txt, .md, .csv).",
+    )
+
+
+async def _call_gemini_json(parts: list, system_instruction: str, temperature: float = 0.2) -> tuple[dict, str]:
+    client = get_gemini_client()
+    primary_model = get_model_name()
+    candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+    last_error = None
+    for idx, model_name in enumerate(candidate_models):
+        attempts = 2 if idx == 0 else 1
+        for attempt in range(attempts):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=parts,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        response_mime_type="application/json",
+                        temperature=temperature,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                if raw_text.startswith("```"):
+                    raw_text = raw_text.strip("`")
+                    if raw_text.lower().startswith("json"):
+                        raw_text = raw_text[4:].strip()
+                return json.loads(raw_text), model_name
+            except json.JSONDecodeError as exc:
+                last_error = exc
+                break
+            except Exception as exc:
+                last_error = exc
+                err_str = str(exc)
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    break
+                if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                    await asyncio.sleep(1.3)
+                    continue
+                break
+    raise HTTPException(
+        status_code=503,
+        detail=f"AI đang quá tải tạm thời hoặc không đọc được tệp. Vui lòng thử lại sau vài giây. ({last_error})",
+    )
+
+
+@app.post("/api/mindset/extract-errors")
+async def extract_errors_from_upload(
+    file: UploadFile = File(...),
+    subject_hint: str = Form(""),
+    note: str = Form(""),
+    session: dict = Depends(require_session),
+):
+    owner_code = session["code"]
+    if session.get("role") != "admin":
+        now_ts = time.time()
+        if now_ts - _mindset_ai_last_call.get(owner_code, 0.0) < 3.0:
+            raise HTTPException(status_code=429, detail="Vui lòng đợi vài giây trước khi tải tệp tiếp theo.")
+        _mindset_ai_last_call[owner_code] = now_ts
+
+    try:
+        file_part = await _prepare_study_upload_part(file)
+        prompt = (
+            "Hãy đọc kỹ ảnh bài làm / đề kiểm tra / trang vở hoặc tài liệu đính kèm và trích xuất các lỗi sai, "
+            "chỗ hay nhầm lẫn hoặc điểm yếu kiến thức cần ghi vào Sổ Lỗi Sai ôn cách quãng 1-3-7-14 ngày.\n"
+            f"- Gợi ý môn học từ người dùng: {subject_hint.strip() or 'Tự nhận diện theo nội dung'}\n"
+            f"- Ghi chú thêm từ người dùng: {note.strip() or 'Không có'}\n"
+            "Trả về DUY NHẤT JSON hợp lệ đúng cấu trúc:\n"
+            '{"summary": "Tóm tắt ngắn 1 câu về các lỗi chính", "errors": [{"subject": "Tên môn", "topic": "Phần/chương", "mistake": "Câu làm sai hoặc chỗ hay quên", "reason": "Nguyên nhân gốc dẫn đến sai", "fix": "Cách sửa ngắn gọn cho lần sau"}]}\n'
+            "Trích tối đa 8 mục sát thực tế nhất, viết ngắn gọn, rõ ràng bằng tiếng Việt."
+        )
+        system_instruction = (
+            "Bạn là gia sư học thuật của MOG AI chuyên phân tích bài làm sai và lập Sổ Lỗi Sai (Error Log) theo phương pháp Spaced Repetition 1-3-7-14. "
+            "Chỉ trích xuất dựa trên nội dung thực sự có trong tệp tải lên; không bịa đặt."
+        )
+        data, used_model = await _call_gemini_json([file_part, prompt], system_instruction, temperature=0.2)
+        raw_errors = data.get("errors") if isinstance(data, dict) else []
+        cleaned = []
+        if isinstance(raw_errors, list):
+            for item in raw_errors[:8]:
+                if not isinstance(item, dict):
+                    continue
+                mistake = str(item.get("mistake") or "").strip()
+                if not mistake:
+                    continue
+                cleaned.append(
+                    {
+                        "subject": str(item.get("subject") or subject_hint or "Kỹ năng / Khác").strip()[:60],
+                        "topic": str(item.get("topic") or "Tổng hợp").strip()[:120],
+                        "mistake": mistake[:240],
+                        "reason": str(item.get("reason") or "Cần xem lại bản chất & điều kiện áp dụng").strip()[:240],
+                        "fix": str(item.get("fix") or "Làm lại không nhìn lời giải & ôn mốc 1-3-7-14").strip()[:240],
+                    }
+                )
+        return {
+            "summary": str(data.get("summary") or f"Đã trích xuất {len(cleaned)} mục lỗi sai từ tệp tải lên.").strip(),
+            "errors": cleaned,
+            "used_model": used_model,
+        }
+    finally:
+        gc.collect()
+
+
+@app.post("/api/mindset/quiz-from-upload")
+async def generate_quiz_from_upload(
+    file: UploadFile = File(...),
+    num_questions: int = Form(5),
+    subject_hint: str = Form(""),
+    session: dict = Depends(require_session),
+):
+    owner_code = session["code"]
+    if session.get("role") != "admin":
+        now_ts = time.time()
+        if now_ts - _mindset_ai_last_call.get(owner_code, 0.0) < 3.0:
+            raise HTTPException(status_code=429, detail="Vui lòng đợi vài giây trước khi tạo bài kiểm tra mới.")
+        _mindset_ai_last_call[owner_code] = now_ts
+
+    q_count = max(3, min(10, int(num_questions or 5)))
+    try:
+        file_part = await _prepare_study_upload_part(file)
+        prompt = (
+            f"Hãy đọc kỹ tài liệu / ảnh trang vở / slide đính kèm và tạo đúng {q_count} câu hỏi trắc nghiệm 4 đáp án "
+            "để kiểm tra mức độ hiểu sâu (Active Recall), ưu tiên câu hỏi hiểu bản chất và bẫy dễ nhầm thay vì hỏi học vẹt.\n"
+            f"- Gợi ý môn học/chủ đề: {subject_hint.strip() or 'Tự nhận diện theo nội dung'}\n"
+            "Trả về DUY NHẤT JSON hợp lệ đúng cấu trúc:\n"
+            '{"title": "Tiêu đề bài kiểm tra", "subject": "Tên môn học", "summary": "Tóm tắt 2-3 ý cốt lõi từ tài liệu", '
+            '"questions": [{"topic": "Mục nhỏ", "question": "Nội dung câu hỏi", "options": ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"], "answer_index": 0, "explanation": "Giải thích ngắn vì sao đáp án đúng"}]}'
+        )
+        system_instruction = (
+            "Bạn là giảng viên & chuyên gia kiểm tra kiến thức Active Recall của MOG AI. "
+            "Mỗi câu hỏi phải có đúng 4 lựa chọn rõ ràng, chỉ 1 đáp án đúng (answer_index từ 0 đến 3), bám sát nội dung tệp người dùng tải lên, trình bày bằng tiếng Việt dễ hiểu."
+        )
+        data, used_model = await _call_gemini_json([file_part, prompt], system_instruction, temperature=0.3)
+        raw_qs = data.get("questions") if isinstance(data, dict) else []
+        cleaned_qs = []
+        if isinstance(raw_qs, list):
+            for q in raw_qs[:10]:
+                if not isinstance(q, dict):
+                    continue
+                q_text = str(q.get("question") or "").strip()
+                opts = q.get("options") if isinstance(q.get("options"), list) else []
+                opts = [str(o).strip() for o in opts if str(o).strip()][:4]
+                if not q_text or len(opts) < 2:
+                    continue
+                ans_idx = int(q.get("answer_index", 0) or 0)
+                if ans_idx < 0 or ans_idx >= len(opts):
+                    ans_idx = 0
+                cleaned_qs.append(
+                    {
+                        "topic": str(q.get("topic") or "Trọng tâm").strip()[:100],
+                        "question": q_text[:400],
+                        "options": opts,
+                        "answer_index": ans_idx,
+                        "explanation": str(q.get("explanation") or "Xem lại ý cốt lõi trong tài liệu.").strip()[:360],
+                    }
+                )
+        return {
+            "title": str(data.get("title") or "Bài kiểm tra kiến thức nhanh").strip(),
+            "subject": str(data.get("subject") or subject_hint or "Kỹ năng / Khác").strip()[:60],
+            "summary": str(data.get("summary") or "").strip(),
+            "questions": cleaned_qs,
+            "used_model": used_model,
+        }
+    finally:
+        gc.collect()
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 if __name__ == "__main__":
