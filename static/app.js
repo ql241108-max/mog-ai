@@ -2760,16 +2760,26 @@ function computeBodyCalculator(save = true) {
   const weight = Math.max(30, Math.min(200, Number(document.getElementById("calcWeight")?.value || 65)));
   const activity = Number(document.getElementById("calcActivity")?.value || 1.55);
   const goal = document.getElementById("calcGoal")?.value || "recomp";
-  const neck = Math.max(25, Number(document.getElementById("calcNeck")?.value || 37));
-  const waist = Math.max(50, Number(document.getElementById("calcWaist")?.value || 78));
-  const hip = Math.max(60, Number(document.getElementById("calcHip")?.value || 92));
+  const unknownTape = Boolean(document.getElementById("calcUnknownTape")?.checked);
+
+  const rawNeck = (document.getElementById("calcNeck")?.value ?? "").trim();
+  const rawWaist = (document.getElementById("calcWaist")?.value ?? "").trim();
+  const rawHip = (document.getElementById("calcHip")?.value ?? "").trim();
+  const neck = rawNeck !== "" ? Number(rawNeck) : null;
+  const waist = rawWaist !== "" ? Number(rawWaist) : null;
+  const hip = rawHip !== "" ? Number(rawHip) : null;
 
   const hipWrap = document.getElementById("calcHipWrap");
   if (hipWrap) hipWrap.style.display = gender === "nu" ? "block" : "none";
+  const tapeFields = document.getElementById("calcTapeFields");
+  if (tapeFields) tapeFields.classList.toggle("tape-disabled", unknownTape);
 
   if (save) {
     try {
-      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify({ gender, age, height, weight, activity, goal, neck, waist, hip }));
+      localStorage.setItem(
+        CALC_STORAGE_KEY,
+        JSON.stringify({ gender, age, height, weight, activity, goal, neck: rawNeck, waist: rawWaist, hip: rawHip, unknownTape })
+      );
     } catch {}
   }
 
@@ -2779,25 +2789,37 @@ function computeBodyCalculator(save = true) {
   else if (bmi >= 25) bmiNote = "Thừa cân — ưu tiên giảm mỡ";
   else if (bmi >= 23) bmiNote = "Hơi cao (chuẩn châu Á)";
 
-  // US Navy Body Fat %
+  // US Navy Body Fat % or BMI+Age fallback when tape measurements are unknown
   let bfPct = null;
-  if (gender === "nam" && waist > neck) {
-    bfPct = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(height)) - 450;
-  } else if (gender === "nu" && waist + hip > neck) {
-    bfPct = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.221 * Math.log10(height)) - 450;
-  }
-  if (bfPct !== null) bfPct = Math.max(4, Math.min(50, bfPct));
-  let bfStatus = "Nhập đủ vòng cổ & eo để tính";
-  if (bfPct !== null) {
-    if (gender === "nam") {
-      if (bfPct <= 12.5) bfStatus = "Đạt chuẩn nét (10–12% theo tài liệu)";
-      else if (bfPct <= 15.5) bfStatus = "Khá gọn — có thể Recomp/siết nhẹ";
-      else bfStatus = "Trên 15–16% — nên giảm mỡ để sắc nét mặt & body";
-    } else {
-      if (bfPct <= 22) bfStatus = "Chuẩn gọn & săn chắc (18–22%)";
-      else if (bfPct <= 26) bfStatus = "Trung bình — nên Recomp";
-      else bfStatus = "Nên thâm hụt nhẹ kết hợp tập kháng lực";
+  let bfMethodLabel = "% Mỡ (US Navy)";
+  let bfIsEstimate = false;
+  if (!unknownTape) {
+    if (gender === "nam" && neck && waist && waist > neck) {
+      bfPct = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(height)) - 450;
+    } else if (gender === "nu" && neck && waist && hip && waist + hip > neck) {
+      bfPct = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.221 * Math.log10(height)) - 450;
     }
+  }
+  if (bfPct === null) {
+    bfIsEstimate = true;
+    bfMethodLabel = "% Mỡ ước tính (BMI)";
+    const sexVal = gender === "nam" ? 1 : 0;
+    bfPct = 1.2 * bmi + 0.23 * age - 10.8 * sexVal - 5.4;
+  }
+  bfPct = Math.max(5, Math.min(50, bfPct));
+
+  let bfStatus = "";
+  if (gender === "nam") {
+    if (bfPct <= 12.5) bfStatus = "Đạt chuẩn nét (10–12% theo tài liệu)";
+    else if (bfPct <= 15.5) bfStatus = "Khá gọn — có thể Recomp/siết nhẹ";
+    else bfStatus = "Trên 15–16% — nên giảm mỡ để sắc nét mặt & body";
+  } else {
+    if (bfPct <= 22) bfStatus = "Chuẩn gọn & săn chắc (18–22%)";
+    else if (bfPct <= 26) bfStatus = "Trung bình — nên Recomp";
+    else bfStatus = "Nên thâm hụt nhẹ kết hợp tập kháng lực";
+  }
+  if (bfIsEstimate) {
+    bfStatus = `Ước tính sơ bộ (chưa đo thước dây). ${bfStatus}`;
   }
 
   // Mifflin-St Jeor BMR & TDEE
@@ -2831,9 +2853,10 @@ function computeBodyCalculator(save = true) {
         <div class="body-kpi-sub">BMR: ${Math.round(bmr)} • TDEE: ${Math.round(tdee)} kcal</div>
       </div>
       <div class="body-kpi-card">
-        <div class="body-kpi-lbl">% Mỡ (US Navy)</div>
-        <div class="body-kpi-val">${bfPct !== null ? bfPct.toFixed(1) + "%" : "—"}</div>
+        <div class="body-kpi-lbl">${bfMethodLabel}</div>
+        <div class="body-kpi-val">${bfIsEstimate ? "~" : ""}${bfPct.toFixed(1)}%</div>
         <div class="body-kpi-sub">${bfStatus}</div>
+        ${bfIsEstimate ? `<button type="button" class="btn-sec btn-xs" style="margin-top:8px" onclick="switchBodySubtab('ai')">📸 Chấm % mỡ chính xác bằng ảnh AI</button>` : ""}
       </div>
       <div class="body-kpi-card">
         <div class="body-kpi-lbl">Protein (1.6–1.8 g/kg)</div>
@@ -2850,7 +2873,7 @@ function computeBodyCalculator(save = true) {
   `;
 }
 
-["calcGender", "calcAge", "calcHeight", "calcWeight", "calcActivity", "calcGoal", "calcNeck", "calcWaist", "calcHip"].forEach((id) => {
+["calcGender", "calcAge", "calcHeight", "calcWeight", "calcActivity", "calcGoal", "calcNeck", "calcWaist", "calcHip", "calcUnknownTape"].forEach((id) => {
   const el = document.getElementById(id);
   el?.addEventListener("input", () => computeBodyCalculator(true));
   el?.addEventListener("change", () => computeBodyCalculator(true));
@@ -2875,14 +2898,13 @@ document.getElementById("syncCalcHabitsBtn")?.addEventListener("click", async (e
   }
 });
 
-// ==================== WORKOUT & POSTURE PLANNER (0 API) ====================
+// ==================== WORKOUT & POSTURE PLANNER (0 API, USER-EDITABLE) ====================
+const WK_STORAGE_KEY = "mog_body_custom_workout_v1";
 let _latestWorkoutHabits = [];
+let _wkEditMode = false;
+let _wkState = null;
 
-function buildWorkoutPlan() {
-  const env = document.getElementById("wkEnv")?.value || "gym";
-  const days = Number(document.getElementById("wkDays")?.value || 4);
-  const posture = document.getElementById("wkPosture")?.value || "all";
-
+function getDefaultWorkoutTemplate(env, days, posture) {
   const postureDrills = {
     apt: [
       "Glute Bridge / Hip Thrust giữ đỉnh 2s: 3×15 (sửa APT võng lưng)",
@@ -2897,10 +2919,10 @@ function buildWorkoutPlan() {
     ],
   };
   const selectedPosture = posture === "apt"
-    ? postureDrills.apt
+    ? [...postureDrills.apt]
     : posture === "upper"
-      ? postureDrills.upper
-      : [...postureDrills.apt.slice(0, 2), ...postureDrills.upper.slice(0, 2), postureDrills.apt[3]];
+      ? [...postureDrills.upper]
+      : [postureDrills.apt[0], postureDrills.apt[1], postureDrills.upper[0], postureDrills.upper[1], postureDrills.apt[3]];
 
   const gymSplits = {
     3: [
@@ -2944,37 +2966,246 @@ function buildWorkoutPlan() {
     ],
   };
 
-  const plan = (env === "gym" ? gymSplits : homeSplits)[days] || gymSplits[4];
+  const base = (env === "gym" ? gymSplits : homeSplits)[days] || gymSplits[4];
+  return {
+    env,
+    days,
+    posture,
+    isCustom: false,
+    plan: base.map((d) => ({ day: d.day, ex: [...d.ex] })),
+    postureList: selectedPosture,
+  };
+}
+
+function saveWorkoutState() {
+  if (!_wkState) return;
+  try {
+    localStorage.setItem(WK_STORAGE_KEY, JSON.stringify(_wkState));
+  } catch {}
+}
+
+function refreshWorkoutHabitsAndToolbar() {
+  if (!_wkState) return;
+  const envName = _wkState.env === "gym" ? "Gym" : "Tại nhà";
+  const firstPosture = (_wkState.postureList[0] || "Bổ trợ tư thế").split(":")[0];
   _latestWorkoutHabits = [
-    `[Tập luyện] Hoàn thành lịch ${days} buổi/tuần (${env === "gym" ? "Gym" : "Tại nhà"}) ưu tiên V-Taper`,
-    `[Tư thế] Tập 10 phút bài bổ trợ cuối buổi: ${selectedPosture[0].split(":")[0]}`,
+    `[Tập luyện] Hoàn thành ${_wkState.plan.length} buổi/tuần (${envName}): ${_wkState.plan.map((d) => d.day.split("—")[0].trim()).join(", ")}`,
+    `[Tư thế] Tập 10 phút bài bổ trợ cuối buổi: ${firstPosture}`,
     `[Vận động] Đi bộ 8.000–10.000 bước/ngày để giảm mỡ & bloat`,
   ];
+  const editBtn = document.getElementById("toggleWkEditBtn");
+  const addDayBtn = document.getElementById("addWkDayBtn");
+  const resetBtn = document.getElementById("resetWkPlanBtn");
+  const badge = document.getElementById("wkCustomBadge");
+  if (editBtn) editBtn.textContent = _wkEditMode ? "✅ Xong chỉnh sửa" : "✏️ Tùy chỉnh lịch tập";
+  if (addDayBtn) addDayBtn.style.display = _wkEditMode ? "inline-flex" : "none";
+  if (resetBtn) resetBtn.style.display = (_wkState.isCustom || _wkEditMode) ? "inline-flex" : "none";
+  if (badge) badge.style.display = _wkState.isCustom ? "inline-block" : "none";
+}
 
+function renderWorkoutPlan() {
+  if (!_wkState) return;
+  refreshWorkoutHabitsAndToolbar();
   const out = document.getElementById("workoutPlanOutput");
   if (!out) return;
-  out.innerHTML = `
-    <div class="body-wk-grid">
-      ${plan.map((d) => `
-        <div class="body-wk-day">
-          <h4>${_escHtml(d.day)}</h4>
-          <ul class="body-wk-ex-list">${d.ex.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
+
+  if (!_wkEditMode) {
+    out.innerHTML = `
+      <div class="body-wk-grid">
+        ${_wkState.plan.map((d) => `
+          <div class="body-wk-day">
+            <h4>${_escHtml(d.day)}</h4>
+            <ul class="body-wk-ex-list">${d.ex.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
+          </div>
+        `).join("")}
+        <div class="body-wk-day" style="border-color:rgba(34,197,94,0.38)">
+          <h4 style="color:#86efac">✨ Bổ trợ Tư thế & Khớp (10 phút cuối buổi)</h4>
+          <ul class="body-wk-ex-list">${_wkState.postureList.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
         </div>
-      `).join("")}
-      <div class="body-wk-day" style="border-color:rgba(34,197,94,0.38)">
-        <h4 style="color:#86efac">✨ Bổ trợ Tư thế & Khớp (10 phút cuối buổi)</h4>
-        <ul class="body-wk-ex-list">${selectedPosture.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
       </div>
+    `;
+    return;
+  }
+
+  // Editable mode
+  const grid = document.createElement("div");
+  grid.className = "body-wk-grid";
+
+  _wkState.plan.forEach((d, dayIdx) => {
+    const card = document.createElement("div");
+    card.className = "body-wk-day";
+    card.innerHTML = `
+      <div class="wk-day-head-edit">
+        <input type="text" class="wk-day-title-input" value="${_escHtml(d.day)}" placeholder="Tên buổi tập..." />
+        <button type="button" class="wk-icon-btn wk-del-day" title="Xóa buổi này">🗑</button>
+      </div>
+      <div class="wk-ex-container"></div>
+      <div class="wk-add-ex-row">
+        <input type="text" class="wk-new-ex-input" placeholder="Thêm bài (vd: Bench Press: 4×8)..." />
+        <button type="button" class="btn-sec btn-xs wk-add-ex-btn">+ Thêm</button>
+      </div>
+    `;
+    card.querySelector(".wk-day-title-input").addEventListener("input", (ev) => {
+      _wkState.plan[dayIdx].day = ev.target.value;
+      _wkState.isCustom = true;
+      saveWorkoutState();
+      refreshWorkoutHabitsAndToolbar();
+    });
+    card.querySelector(".wk-del-day").addEventListener("click", () => {
+      if (_wkState.plan.length <= 1) return;
+      _wkState.plan.splice(dayIdx, 1);
+      _wkState.isCustom = true;
+      saveWorkoutState();
+      renderWorkoutPlan();
+    });
+
+    const exContainer = card.querySelector(".wk-ex-container");
+    d.ex.forEach((exText, exIdx) => {
+      const row = document.createElement("div");
+      row.className = "wk-ex-edit-row";
+      row.innerHTML = `
+        <input type="text" class="wk-ex-input" value="${_escHtml(exText)}" />
+        <button type="button" class="wk-icon-btn" title="Xóa bài">✕</button>
+      `;
+      row.querySelector(".wk-ex-input").addEventListener("input", (ev) => {
+        _wkState.plan[dayIdx].ex[exIdx] = ev.target.value;
+        _wkState.isCustom = true;
+        saveWorkoutState();
+      });
+      row.querySelector(".wk-icon-btn").addEventListener("click", () => {
+        _wkState.plan[dayIdx].ex.splice(exIdx, 1);
+        _wkState.isCustom = true;
+        saveWorkoutState();
+        renderWorkoutPlan();
+      });
+      exContainer.appendChild(row);
+    });
+
+    const newExInput = card.querySelector(".wk-new-ex-input");
+    const addExAction = () => {
+      const val = newExInput.value.trim();
+      if (!val) return;
+      _wkState.plan[dayIdx].ex.push(val);
+      _wkState.isCustom = true;
+      saveWorkoutState();
+      renderWorkoutPlan();
+    };
+    card.querySelector(".wk-add-ex-btn").addEventListener("click", addExAction);
+    newExInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); addExAction(); }
+    });
+    grid.appendChild(card);
+  });
+
+  // Editable Posture Finisher card
+  const pCard = document.createElement("div");
+  pCard.className = "body-wk-day";
+  pCard.style.borderColor = "rgba(34,197,94,0.38)";
+  pCard.innerHTML = `
+    <h4 style="color:#86efac">✨ Bổ trợ Tư thế & Khớp (Tùy chỉnh)</h4>
+    <div class="wk-posture-container"></div>
+    <div class="wk-add-ex-row">
+      <input type="text" class="wk-new-posture-input" placeholder="Thêm bài bổ trợ tư thế..." />
+      <button type="button" class="btn-sec btn-xs wk-add-posture-btn">+ Thêm</button>
     </div>
   `;
+  const pContainer = pCard.querySelector(".wk-posture-container");
+  _wkState.postureList.forEach((pText, pIdx) => {
+    const row = document.createElement("div");
+    row.className = "wk-ex-edit-row";
+    row.innerHTML = `
+      <input type="text" class="wk-ex-input" value="${_escHtml(pText)}" />
+      <button type="button" class="wk-icon-btn" title="Xóa bài">✕</button>
+    `;
+    row.querySelector(".wk-ex-input").addEventListener("input", (ev) => {
+      _wkState.postureList[pIdx] = ev.target.value;
+      _wkState.isCustom = true;
+      saveWorkoutState();
+      refreshWorkoutHabitsAndToolbar();
+    });
+    row.querySelector(".wk-icon-btn").addEventListener("click", () => {
+      _wkState.postureList.splice(pIdx, 1);
+      _wkState.isCustom = true;
+      saveWorkoutState();
+      renderWorkoutPlan();
+    });
+    pContainer.appendChild(row);
+  });
+  const newPInput = pCard.querySelector(".wk-new-posture-input");
+  const addPAction = () => {
+    const val = newPInput.value.trim();
+    if (!val) return;
+    _wkState.postureList.push(val);
+    _wkState.isCustom = true;
+    saveWorkoutState();
+    renderWorkoutPlan();
+  };
+  pCard.querySelector(".wk-add-posture-btn").addEventListener("click", addPAction);
+  newPInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); addPAction(); }
+  });
+  grid.appendChild(pCard);
+
+  out.innerHTML = "";
+  out.appendChild(grid);
+}
+
+function buildWorkoutPlan(forceReset = false) {
+  const env = document.getElementById("wkEnv")?.value || "gym";
+  const days = Number(document.getElementById("wkDays")?.value || 4);
+  const posture = document.getElementById("wkPosture")?.value || "all";
+  if (!forceReset && !_wkState) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(WK_STORAGE_KEY) || "null");
+      if (saved && Array.isArray(saved.plan) && saved.plan.length) {
+        _wkState = saved;
+        if (saved.env && document.getElementById("wkEnv")) document.getElementById("wkEnv").value = saved.env;
+        if (saved.days && document.getElementById("wkDays")) document.getElementById("wkDays").value = String(saved.days);
+        if (saved.posture && document.getElementById("wkPosture")) document.getElementById("wkPosture").value = saved.posture;
+        renderWorkoutPlan();
+        return;
+      }
+    } catch {}
+  }
+  _wkState = getDefaultWorkoutTemplate(env, days, posture);
+  if (forceReset) saveWorkoutState();
+  renderWorkoutPlan();
 }
 
 ["wkEnv", "wkDays", "wkPosture"].forEach((id) => {
-  document.getElementById(id)?.addEventListener("change", buildWorkoutPlan);
+  document.getElementById(id)?.addEventListener("change", () => {
+    if (_wkState?.isCustom && !confirm("Đổi mẫu lịch tập sẽ thay thế các chỉnh sửa hiện tại bằng lịch mẫu mới. Tiếp tục?")) {
+      document.getElementById("wkEnv").value = _wkState.env;
+      document.getElementById("wkDays").value = String(_wkState.days);
+      document.getElementById("wkPosture").value = _wkState.posture;
+      return;
+    }
+    buildWorkoutPlan(true);
+  });
+});
+
+document.getElementById("toggleWkEditBtn")?.addEventListener("click", () => {
+  _wkEditMode = !_wkEditMode;
+  renderWorkoutPlan();
+});
+
+document.getElementById("addWkDayBtn")?.addEventListener("click", () => {
+  if (!_wkState) buildWorkoutPlan(false);
+  const nextNum = _wkState.plan.length + 1;
+  _wkState.plan.push({ day: `Buổi ${nextNum} — Tùy chỉnh`, ex: ["Thêm bài tập của bạn: 3×12"] });
+  _wkState.isCustom = true;
+  saveWorkoutState();
+  renderWorkoutPlan();
+});
+
+document.getElementById("resetWkPlanBtn")?.addEventListener("click", () => {
+  if (!confirm("Khôi phục lại lịch tập mẫu gợi ý mặc định?")) return;
+  _wkEditMode = false;
+  buildWorkoutPlan(true);
 });
 
 document.getElementById("syncWorkoutHabitsBtn")?.addEventListener("click", async (ev) => {
-  if (!_latestWorkoutHabits.length) buildWorkoutPlan();
+  if (!_latestWorkoutHabits.length) buildWorkoutPlan(false);
   const btn = ev.currentTarget;
   btn.disabled = true;
   try {
@@ -3068,12 +3299,15 @@ function initBodyTabOnOpen() {
       if (saved.weight) document.getElementById("calcWeight").value = saved.weight;
       if (saved.activity) document.getElementById("calcActivity").value = String(saved.activity);
       if (saved.goal) document.getElementById("calcGoal").value = saved.goal;
-      if (saved.neck) document.getElementById("calcNeck").value = saved.neck;
-      if (saved.waist) document.getElementById("calcWaist").value = saved.waist;
-      if (saved.hip) document.getElementById("calcHip").value = saved.hip;
+      if (saved.neck !== undefined) document.getElementById("calcNeck").value = saved.neck;
+      if (saved.waist !== undefined) document.getElementById("calcWaist").value = saved.waist;
+      if (saved.hip !== undefined) document.getElementById("calcHip").value = saved.hip;
+      if (typeof saved.unknownTape === "boolean" && document.getElementById("calcUnknownTape")) {
+        document.getElementById("calcUnknownTape").checked = saved.unknownTape;
+      }
     }
   } catch {}
   syncBodyGoalChips();
   computeBodyCalculator(false);
-  buildWorkoutPlan();
+  buildWorkoutPlan(false);
 }
