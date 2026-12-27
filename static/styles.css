@@ -145,11 +145,14 @@ header {
   white-space: nowrap;
 }
 .settings-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 70;
-  width: 248px;
+  position: fixed;
+  top: 64px;
+  left: 12px;
+  right: auto;
+  z-index: 95;
+  width: min(264px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   padding: 10px;
   border-radius: 14px;
   background: #0f172a;

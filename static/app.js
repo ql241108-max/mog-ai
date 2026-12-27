@@ -1877,9 +1877,32 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
   const menu = document.getElementById("settingsPopover");
   if (!wrap || !btn || !menu) return;
 
+  const positionMenu = () => {
+    if (!menu.classList.contains("open")) return;
+    const margin = 12;
+    const rect = btn.getBoundingClientRect();
+    const menuW = Math.min(264, window.innerWidth - margin * 2);
+    const menuH = menu.offsetHeight || 280;
+
+    let left = rect.right - menuW;
+    if (left < margin) left = Math.max(margin, rect.left);
+    if (left + menuW > window.innerWidth - margin) {
+      left = Math.max(margin, window.innerWidth - menuW - margin);
+    }
+
+    let top = rect.bottom + 8;
+    if (top + menuH > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - menuH - margin);
+    }
+
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+  };
+
   const setOpen = (open) => {
     menu.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) positionMenu();
   };
 
   btn.addEventListener("click", (e) => {
@@ -1887,6 +1910,8 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
     setOpen(!menu.classList.contains("open"));
   });
   menu.addEventListener("click", (e) => e.stopPropagation());
+  window.addEventListener("resize", positionMenu);
+  window.addEventListener("scroll", positionMenu, true);
   document.addEventListener("click", (e) => {
     if (!wrap.contains(e.target)) setOpen(false);
   });
