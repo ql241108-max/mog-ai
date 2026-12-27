@@ -247,6 +247,18 @@ def init_database(sqlite_path: Path) -> str:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS community_messages (
+                    id SERIAL PRIMARY KEY,
+                    owner_code TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    is_admin INTEGER NOT NULL DEFAULT 0,
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
             return "postgresql"
 
@@ -338,6 +350,18 @@ def init_database(sqlite_path: Path) -> str:
                 side_image_url TEXT,
                 result_json TEXT NOT NULL,
                 owner_code TEXT NOT NULL DEFAULT 'ADMIN'
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS community_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner_code TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                is_admin INTEGER NOT NULL DEFAULT 0,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
             )
             """
         )

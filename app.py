@@ -2294,6 +2294,114 @@ async def serve_protected_upload(filename: str, session: dict = Depends(require_
     return FileResponse(file_path)
 
 
+COMMUNITY_RETENTION_DAYS = 7
+_community_last_post: dict[str, float] = {}
+
+
+def _purge_expired_community_messages(conn: DBConn) -> str:
+    cutoff_iso = (datetime.utcnow() - timedelta(days=COMMUNITY_RETENTION_DAYS)).isoformat(timespec="seconds") + "Z"
+    conn.execute("DELETE FROM community_messages WHERE created_at < ?", (cutoff_iso,))
+    return cutoff_iso
+
+
+class CommunityMessageRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=500)
+    display_name: Optional[str] = Field(None, max_length=32)
+
+
+@app.get("/api/community/messages")
+async def list_community_messages(session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    is_admin_user = session.get("role") == "admin"
+    with get_db(DB_PATH) as conn:
+        cutoff_iso = _purge_expired_community_messages(conn)
+        conn.commit()
+        rows = conn.fetchall(
+            """
+            SELECT id, owner_code, display_name, is_admin, content, created_at
+            FROM community_messages
+            WHERE created_at >= ?
+            ORDER BY id DESC
+            LIMIT 80
+            """,
+            (cutoff_iso,),
+        )
+    messages = []
+    for r in reversed(rows):
+        is_mine = r[1] == owner_code
+        messages.append(
+            {
+                "id": int(r[0]),
+                "display_name": r[2],
+                "is_admin": bool(r[3]),
+                "content": r[4],
+                "created_at": r[5],
+                "is_mine": is_mine,
+                "can_delete": is_mine or is_admin_user,
+            }
+        )
+    return {"retention_days": COMMUNITY_RETENTION_DAYS, "messages": messages}
+
+
+@app.post("/api/community/messages")
+async def post_community_message(payload: CommunityMessageRequest, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    is_admin_user = session.get("role") == "admin"
+    clean_content = payload.content.strip()
+    if not clean_content:
+        raise HTTPException(status_code=400, detail="Nội dung tin nhắn không được để trống.")
+
+    now_ts = time.time()
+    last_ts = _community_last_post.get(owner_code, 0.0)
+    if not is_admin_user and (now_ts - last_ts) < 2.5:
+        raise HTTPException(status_code=429, detail="Bạn đang nhắn quá nhanh, vui lòng đợi vài giây.")
+    _community_last_post[owner_code] = now_ts
+
+    raw_nick = (payload.display_name or "").strip()
+    if raw_nick:
+        display_name = raw_nick[:32]
+    elif is_admin_user:
+        display_name = "Admin"
+    else:
+        display_name = (session.get("label") or "Thành viên").strip()[:32] or "Thành viên"
+
+    now_iso = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    with get_db(DB_PATH) as conn:
+        _purge_expired_community_messages(conn)
+        msg_id = conn.insert_returning_id(
+            """
+            INSERT INTO community_messages (owner_code, display_name, is_admin, content, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (owner_code, display_name, 1 if is_admin_user else 0, clean_content[:500], now_iso),
+        )
+        conn.commit()
+    return {
+        "id": msg_id,
+        "display_name": display_name,
+        "is_admin": is_admin_user,
+        "content": clean_content[:500],
+        "created_at": now_iso,
+        "is_mine": True,
+        "can_delete": True,
+    }
+
+
+@app.delete("/api/community/messages/{msg_id}")
+async def delete_community_message(msg_id: int, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    is_admin_user = session.get("role") == "admin"
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone("SELECT owner_code FROM community_messages WHERE id = ?", (msg_id,))
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tin nhắn này.")
+        if not is_admin_user and row[0] != owner_code:
+            raise HTTPException(status_code=403, detail="Bạn chỉ có thể xóa tin nhắn của chính mình.")
+        conn.execute("DELETE FROM community_messages WHERE id = ?", (msg_id,))
+        conn.commit()
+    return {"deleted": msg_id}
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 if __name__ == "__main__":

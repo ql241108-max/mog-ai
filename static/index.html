@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=27" />
+  <link rel="stylesheet" href="/static/styles.css?v=28" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
@@ -1062,6 +1062,57 @@
       </div>
     </section>
 
+    <!-- FLOATING COMMUNITY CHAT WIDGET (stacked above AI chat FAB) -->
+    <button type="button" id="communityChatFab" class="community-chat-fab no-print" aria-label="Chat cộng đồng MOG AI">💬 Cộng đồng</button>
+
+    <div id="communityChatPanel" class="community-chat-panel no-print" role="dialog" aria-label="Chat cộng đồng MOG AI">
+      <div class="quick-chat-head">
+        <div style="min-width:0">
+          <div class="community-chat-title">💬 Cộng đồng MOG AI</div>
+          <div class="quick-chat-sub">⏳ Tin nhắn tự động xóa sau 7 ngày</div>
+        </div>
+        <div class="quick-chat-head-right">
+          <button type="button" id="communityRulesToggleBtn" class="btn-sec btn-xs" title="Xem quy tắc ứng xử">📜 Quy tắc</button>
+          <button type="button" id="communityRefreshBtn" class="quick-chat-close" aria-label="Làm mới tin nhắn" title="Làm mới">↻</button>
+          <button type="button" id="communityChatCloseBtn" class="quick-chat-close" aria-label="Đóng chat cộng đồng">✕</button>
+        </div>
+      </div>
+
+      <div id="communityRulesBox" class="community-rules-box" style="display:none">
+        <div class="community-rules-title">📌 Quy tắc ứng xử cộng đồng</div>
+        <ul>
+          <li><strong>Tôn trọng &amp; văn minh:</strong> Không chê bai, body-shaming hay công kích ngoại hình người khác.</li>
+          <li><strong>Bảo mật riêng tư:</strong> Không đăng SĐT, địa chỉ, ảnh cá nhân người khác hoặc mã mời riêng.</li>
+          <li><strong>Nội dung lành mạnh:</strong> Không spam, quảng cáo, lừa đảo hay chia sẻ thuốc/chất kích thích nguy hiểm.</li>
+          <li><strong>Tự hủy sau 7 ngày:</strong> Mọi tin nhắn tự động biến mất sau 7 ngày; Admin có quyền gỡ tin vi phạm.</li>
+        </ul>
+      </div>
+
+      <div id="communityRulesGate" class="community-rules-gate" style="display:none">
+        <div class="community-rules-title">🛡️ Lưu ý quy tắc trước khi tham gia</div>
+        <ul>
+          <li><strong>Tôn trọng &amp; văn minh:</strong> Góp ý xây dựng, không chê bai hay body-shaming.</li>
+          <li><strong>Giữ bảo mật:</strong> Không lộ thông tin cá nhân, SĐT hay mã mời riêng tư.</li>
+          <li><strong>Không spam &amp; chất cấm:</strong> Không quảng cáo, lừa đảo hay bàn về steroid/thuốc không an toàn.</li>
+          <li><strong>Tự mất sau 7 ngày:</strong> Toàn bộ nội dung trò chuyện sẽ tự động xóa sau 7 ngày.</li>
+        </ul>
+        <button type="button" id="communityAcceptRulesBtn" class="btn-primary" style="margin-top:8px">Tôi đã đọc &amp; đồng ý quy tắc</button>
+      </div>
+
+      <div id="communityChatMessages" class="chat-thread community-chat-thread"></div>
+
+      <form id="communityChatForm" class="community-chat-form">
+        <div class="community-nick-row">
+          <input id="communityNickInput" type="text" maxlength="32" placeholder="Tên hiển thị (để trống dùng tên mặc định)" autocomplete="off" />
+          <span class="community-ttl-pill">⏳ 7 ngày</span>
+        </div>
+        <div class="chat-form">
+          <input id="communityChatInput" type="text" maxlength="500" placeholder="Nhắn tin trao đổi cùng cộng đồng..." autocomplete="off" required />
+          <button type="submit" id="communityChatSendBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 16px">Gửi</button>
+        </div>
+      </form>
+    </div>
+
     <!-- FLOATING QUICK-CHAT WIDGET (available across all tabs when logged in) -->
     <button type="button" id="quickChatFab" class="quick-chat-fab no-print" aria-label="Hỏi nhanh AI">✨ Hỏi AI</button>
 
@@ -1173,7 +1224,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=27"></script>
+  <script src="/static/app.js?v=28"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

@@ -3933,3 +3933,207 @@ function maybeShowWelcomeModal() {
     openWelcomeModal();
   });
 })();
+
+// ==================== COMMUNITY CHAT (7-DAY AUTO-EXPIRE + RULES) ====================
+(function initCommunityChat() {
+  const RULES_OK_KEY = "mog_community_rules_ok_v1";
+  const NICK_KEY = "mog_community_nick_v1";
+
+  const fab = document.getElementById("communityChatFab");
+  const panel = document.getElementById("communityChatPanel");
+  const closeBtn = document.getElementById("communityChatCloseBtn");
+  const refreshBtn = document.getElementById("communityRefreshBtn");
+  const rulesToggleBtn = document.getElementById("communityRulesToggleBtn");
+  const rulesBox = document.getElementById("communityRulesBox");
+  const rulesGate = document.getElementById("communityRulesGate");
+  const acceptRulesBtn = document.getElementById("communityAcceptRulesBtn");
+  const threadEl = document.getElementById("communityChatMessages");
+  const formEl = document.getElementById("communityChatForm");
+  const nickInput = document.getElementById("communityNickInput");
+  const msgInput = document.getElementById("communityChatInput");
+  const sendBtn = document.getElementById("communityChatSendBtn");
+
+  if (!fab || !panel || !threadEl || !formEl) return;
+
+  let pollTimer = null;
+
+  try {
+    const savedNick = localStorage.getItem(NICK_KEY) || "";
+    if (nickInput && savedNick) nickInput.value = savedNick;
+  } catch {}
+
+  function hasAcceptedRules() {
+    try {
+      return localStorage.getItem(RULES_OK_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function syncRulesGateUI() {
+    const accepted = hasAcceptedRules();
+    if (rulesGate) rulesGate.style.display = accepted ? "none" : "block";
+    if (formEl) formEl.style.display = accepted ? "flex" : "none";
+  }
+
+  function formatCommunityTime(isoStr) {
+    if (!isoStr) return "";
+    const dt = new Date(isoStr);
+    if (Number.isNaN(dt.getTime())) return "";
+    const diffMs = Date.now() - dt.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    let timeText = "";
+    if (diffMin < 1) timeText = "Vừa xong";
+    else if (diffMin < 60) timeText = `${diffMin}p trước`;
+    else if (diffMin < 1440) timeText = `${Math.floor(diffMin / 60)}g trước`;
+    else timeText = dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+
+    const remainDays = Math.max(1, Math.ceil((7 * 86400000 - Math.max(0, diffMs)) / 86400000));
+    return `${timeText} • còn ${remainDays}n`;
+  }
+
+  async function loadCommunityMessages(scrollToBottom = false) {
+    try {
+      const res = await fetch("/api/community/messages");
+      const data = await parseApiResponse(res, "Không tải được tin nhắn cộng đồng");
+      const list = Array.isArray(data.messages) ? data.messages : [];
+      const wasAtBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight < 48;
+
+      if (!list.length) {
+        threadEl.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.84rem;padding:24px 10px;line-height:1.5">Chưa có tin nhắn nào trong 7 ngày qua.<br/>Hãy là người đầu tiên chia sẻ kinh nghiệm cùng cộng đồng MOG AI!</div>`;
+        return;
+      }
+
+      threadEl.innerHTML = list.map((m) => `
+        <div class="community-msg ${m.is_mine ? "mine" : ""}">
+          <div class="community-msg-head">
+            <span class="community-msg-author">
+              ${_escHtml(m.display_name || "Thành viên")}
+              ${m.is_admin ? `<span class="community-admin-tag">ADMIN</span>` : ""}
+            </span>
+            <span class="community-msg-meta">
+              <span>${_escHtml(formatCommunityTime(m.created_at))}</span>
+              ${m.can_delete ? `<button type="button" class="community-del-btn" data-del-id="${m.id}">Xóa</button>` : ""}
+            </span>
+          </div>
+          <div class="community-msg-body">${_escHtml(m.content || "")}</div>
+        </div>
+      `).join("");
+
+      threadEl.querySelectorAll(".community-del-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.delId;
+          if (!id || !confirm("Xóa tin nhắn này khỏi phòng chat cộng đồng?")) return;
+          try {
+            const delRes = await fetch(`/api/community/messages/${id}`, { method: "DELETE" });
+            await parseApiResponse(delRes, "Không xóa được tin nhắn");
+            loadCommunityMessages(false);
+          } catch (err) {
+            alert(err.message);
+          }
+        });
+      });
+
+      if (scrollToBottom || wasAtBottom) {
+        threadEl.scrollTop = threadEl.scrollHeight;
+      }
+    } catch (err) {
+      if (!threadEl.children.length) {
+        threadEl.innerHTML = `<div style="color:#fca5a5;font-size:0.83rem;padding:12px">${_escHtml(err.message)}</div>`;
+      }
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => {
+      if (panel.classList.contains("open")) {
+        loadCommunityMessages(false);
+      }
+    }, 15000);
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function closeCommunityPanel() {
+    panel.classList.remove("open");
+    stopPolling();
+  }
+
+  function openCommunityPanel() {
+    const aiPanel = document.getElementById("quickChatPanel");
+    if (aiPanel) aiPanel.classList.remove("open");
+    panel.classList.add("open");
+    syncRulesGateUI();
+    loadCommunityMessages(true);
+    startPolling();
+  }
+
+  fab.addEventListener("click", () => {
+    if (panel.classList.contains("open")) closeCommunityPanel();
+    else openCommunityPanel();
+  });
+
+  // Close community panel if user opens AI chat panel
+  document.getElementById("quickChatFab")?.addEventListener("click", () => {
+    if (panel.classList.contains("open")) closeCommunityPanel();
+  });
+
+  closeBtn?.addEventListener("click", closeCommunityPanel);
+  refreshBtn?.addEventListener("click", () => loadCommunityMessages(true));
+
+  rulesToggleBtn?.addEventListener("click", () => {
+    if (!rulesBox) return;
+    rulesBox.style.display = rulesBox.style.display === "none" ? "block" : "none";
+  });
+
+  acceptRulesBtn?.addEventListener("click", () => {
+    try {
+      localStorage.setItem(RULES_OK_KEY, "1");
+    } catch {}
+    syncRulesGateUI();
+    msgInput?.focus();
+  });
+
+  nickInput?.addEventListener("change", () => {
+    try {
+      localStorage.setItem(NICK_KEY, nickInput.value.trim());
+    } catch {}
+  });
+
+  formEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!hasAcceptedRules()) {
+      syncRulesGateUI();
+      return;
+    }
+    const content = msgInput.value.trim();
+    if (!content) return;
+    const displayName = nickInput ? nickInput.value.trim() : "";
+    try {
+      localStorage.setItem(NICK_KEY, displayName);
+    } catch {}
+
+    sendBtn.disabled = true;
+    try {
+      const res = await fetch("/api/community/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, display_name: displayName || null }),
+      });
+      await parseApiResponse(res, "Không gửi được tin nhắn");
+      msgInput.value = "";
+      await loadCommunityMessages(true);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      sendBtn.disabled = false;
+      msgInput.focus();
+    }
+  });
+})();
