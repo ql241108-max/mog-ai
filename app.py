@@ -1502,6 +1502,198 @@ async def post_scan_chat(
     }
 
 
+class QuickChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1200)
+    scan_id: Optional[str] = None
+
+
+def _build_general_chat_system_prompt() -> str:
+    protocols_text = ""
+    if PROTOCOLS_PATH.exists():
+        protocols_text = PROTOCOLS_PATH.read_text(encoding="utf-8")
+
+    return (
+        "Bạn là trợ lý chuyên gia MOG AI trả lời câu hỏi nhanh về cải thiện khuôn mặt, da, tư thế, giấc ngủ và dinh dưỡng dựa trên bộ 25 tài liệu gốc.\n"
+        "QUY TẮC BẮT BUỘC:\n"
+        "1. Trả lời bằng tiếng Việt tự nhiên, trực tiếp, thực tế, dễ áp dụng (ngắn gọn 3–6 câu hoặc gạch đầu dòng gọn, không lan man).\n"
+        "2. Bám sát kho phác đồ 25 tài liệu gốc bên dưới. Không bịa phác đồ ngoài tài liệu. Người dùng hiện chưa có bản chấm ảnh cụ thể nên tư vấn theo nguyên tắc chung và có thể gợi ý họ chấm ảnh ở tab 'Phân tích mới' để cá nhân hóa sâu hơn.\n"
+        "3. AN TOÀN Y TẾ: Nếu người dùng dưới 18 tuổi, tuyệt đối KHÔNG tự gợi ý Tretinoin/Retinoid kê đơn, Ashwagandha, xông hơi nhiệt độ quá cao hay steroid/Accutane. "
+        "Luôn ưu tiên thực phẩm & thói quen trước supplement, chỉ thử 1 món trong 2–4 tuần, cấm trộn nhiều chất làm loãng máu (Dầu cá liều cao + Nattokinase + Ginkgo), "
+        "cấm hydrocortisone bôi mũi, cấm sữa chưa tiệt trùng/thịt sống, cấm lợi tiểu ép nhỏ mặt. Nếu có dấu hiệu đỏ (vàng mắt, phù nề/đầy bụng kéo dài), khuyên đi khám bác sĩ.\n\n"
+        f"=== KHO PHÁC ĐỒ 25 TÀI LIỆU GỐC ===\n{protocols_text}"
+    )
+
+
+def _resolve_quick_chat_context(scan_id: Optional[str], session: dict) -> tuple[str, Optional[dict], str]:
+    owner_code = session["code"]
+    clean_id = (scan_id or "").strip()
+
+    if clean_id and not clean_id.startswith("GENERAL_"):
+        try:
+            row = _load_scan_for_session(clean_id, session)
+            score = float(row.get("overall_score") or 0.0)
+            date_part = ""
+            try:
+                rd = json.loads(row.get("result_json") or "{}")
+                date_part = str(rd.get("created_at") or "")[:10]
+            except Exception:
+                date_part = ""
+            label = f"Theo lần chấm {date_part} ({score:.1f}/10)".strip()
+            return row["id"], row, label
+        except HTTPException:
+            pass
+
+    with get_db(DB_PATH) as conn:
+        latest = conn.fetchone(
+            """
+            SELECT id, created_at, age, gender, goal, overall_score, potential_score, result_json, owner_code
+            FROM scans
+            WHERE owner_code = ?
+            ORDER BY created_at DESC
+            LIMIT 1
+            """,
+            (owner_code,),
+        )
+    if latest:
+        row = dict(latest)
+        score = float(row.get("overall_score") or 0.0)
+        date_part = str(row.get("created_at") or "")[:10]
+        label = f"Lần chấm gần nhất {date_part} ({score:.1f}/10)".strip()
+        return row["id"], row, label
+
+    general_id = f"GENERAL_{owner_code}"
+    return general_id, None, "Tư vấn chung (25 tài liệu gốc)"
+
+
+@app.get("/api/chat/quick")
+async def get_quick_chat(
+    scan_id: Optional[str] = None,
+    session: dict = Depends(require_session),
+):
+    target_scan_id, scan_row, context_label = _resolve_quick_chat_context(scan_id, session)
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
+            "SELECT id, role, content, created_at FROM scan_chats WHERE scan_id = ? ORDER BY id ASC",
+            (target_scan_id,),
+        )
+    messages = [dict(r) for r in rows]
+    used_count = sum(1 for m in messages if m["role"] == "user")
+    is_admin = session.get("role") == "admin"
+    return {
+        "scan_id": target_scan_id,
+        "has_scan": scan_row is not None,
+        "context_label": context_label,
+        "messages": messages,
+        "used_count": used_count,
+        "limit": None if is_admin else MAX_GUEST_CHAT_PER_SCAN,
+        "remaining": None if is_admin else max(0, MAX_GUEST_CHAT_PER_SCAN - used_count),
+    }
+
+
+@app.post("/api/chat/quick")
+async def post_quick_chat(
+    payload: QuickChatRequest,
+    session: dict = Depends(require_session),
+):
+    user_msg = payload.message.strip()
+    if not user_msg:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập câu hỏi.")
+
+    target_scan_id, scan_row, context_label = _resolve_quick_chat_context(payload.scan_id, session)
+    is_admin = session.get("role") == "admin"
+
+    with get_db(DB_PATH) as conn:
+        history_rows = conn.fetchall(
+            "SELECT role, content FROM scan_chats WHERE scan_id = ? ORDER BY id ASC",
+            (target_scan_id,),
+        )
+
+    used_count = sum(1 for r in history_rows if r["role"] == "user")
+    if not is_admin and used_count >= MAX_GUEST_CHAT_PER_SCAN:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bạn đã dùng hết {MAX_GUEST_CHAT_PER_SCAN} câu hỏi AI cho phiên tư vấn này.",
+        )
+
+    recent_history = history_rows[-10:]
+    transcript_lines = []
+    for r in recent_history:
+        speaker = "Người dùng" if r["role"] == "user" else "MOG AI"
+        transcript_lines.append(f"{speaker}: {r['content']}")
+    transcript_lines.append(f"Người dùng: {user_msg}")
+    prompt_text = "\n".join(transcript_lines)
+
+    client = get_gemini_client()
+    system_instruction = (
+        _build_scan_chat_system_prompt(scan_row)
+        if scan_row is not None
+        else _build_general_chat_system_prompt()
+    )
+
+    reply_text = None
+    used_model = CHAT_FALLBACK_MODELS[0]
+    last_error = None
+    for idx, model_name in enumerate(CHAT_FALLBACK_MODELS):
+        attempts = 2 if idx == 0 else 1
+        for attempt in range(attempts):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=[prompt_text],
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=0.35,
+                    ),
+                )
+                text = (resp.text or "").strip()
+                if text:
+                    reply_text = text
+                    used_model = model_name
+                    break
+            except Exception as exc:
+                last_error = exc
+                err_str = str(exc)
+                if "404" in err_str or "NOT_FOUND" in err_str:
+                    break
+                if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                    await asyncio.sleep(1.2)
+                    continue
+                break
+        if reply_text is not None:
+            break
+
+    if reply_text is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"AI đang bận tạm thời, bạn thử gửi lại sau vài giây nhé. ({last_error})",
+        )
+
+    now_str = datetime.now().isoformat(timespec="seconds")
+    owner_code = (scan_row.get("owner_code") if scan_row else None) or session["code"]
+    with get_db(DB_PATH) as conn:
+        conn.execute(
+            "INSERT INTO scan_chats (scan_id, owner_code, role, content, created_at) VALUES (?, ?, 'user', ?, ?)",
+            (target_scan_id, owner_code, user_msg, now_str),
+        )
+        conn.execute(
+            "INSERT INTO scan_chats (scan_id, owner_code, role, content, created_at) VALUES (?, ?, 'assistant', ?, ?)",
+            (target_scan_id, owner_code, reply_text, now_str),
+        )
+        conn.commit()
+
+    new_used = used_count + 1
+    return {
+        "scan_id": target_scan_id,
+        "has_scan": scan_row is not None,
+        "context_label": context_label,
+        "reply": reply_text,
+        "used_model": used_model,
+        "used_count": new_used,
+        "limit": None if is_admin else MAX_GUEST_CHAT_PER_SCAN,
+        "remaining": None if is_admin else max(0, MAX_GUEST_CHAT_PER_SCAN - new_used),
+    }
+
+
 @app.get("/api/history")
 async def list_history(session: dict = Depends(require_session)):
     owner_code = session["code"]

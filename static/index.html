@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=15" />
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
   <!-- AUTH LOGIN SCREEN -->
@@ -185,27 +185,9 @@
         <div class="card">
           <h2 style="margin:0 0 14px;font-size:1.12rem">Lộ trình phát triển đề xuất</h2>
           <div id="actionPlan" class="grid-3"></div>
-        </div>
-
-        <div class="card no-print" id="scanChatCard" style="display:none">
-          <div class="chat-header">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.12rem">Hỏi thêm AI về kết quả này</h2>
-              <p class="subtitle">AI tự hiểu chỉ số 478 điểm, tuổi và các vấn đề của lần chấm này — trả lời bám sát 25 tài liệu gốc.</p>
-            </div>
-            <span id="scanChatQuotaBadge" class="pill"></span>
+          <div class="no-print" style="margin-top:14px;display:flex;justify-content:flex-end">
+            <button type="button" id="askResultAiBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">✨ Hỏi nhanh AI về kết quả này</button>
           </div>
-          <div class="chat-suggest-row" id="scanChatSuggestions">
-            <button type="button" class="chat-suggest-btn" data-q="Với kết quả này, mình nên ưu tiên làm 2 việc nào trước trong 7 ngày tới?">Ưu tiên làm gì trước?</button>
-            <button type="button" class="chat-suggest-btn" data-q="Gợi ý routine skincare sáng/tối an toàn phù hợp với độ tuổi và da của mình.">Routine skincare cho mình?</button>
-            <button type="button" class="chat-suggest-btn" data-q="Giải thích rõ hơn chỉ số yếu nhất trên khuôn mặt mình và cách cải thiện.">Giải thích chỉ số yếu nhất</button>
-            <button type="button" class="chat-suggest-btn" data-q="Cách giảm sưng/bloat mặt nhanh và an toàn nhất cho mình là gì?">Giảm bloat mặt nhanh?</button>
-          </div>
-          <div id="scanChatMessages" class="chat-thread"></div>
-          <form id="scanChatForm" class="chat-form">
-            <input id="scanChatInput" type="text" maxlength="1200" placeholder="Nhập câu hỏi của bạn về kết quả chấm này..." autocomplete="off" required />
-            <button type="submit" id="scanChatSendBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">Gửi</button>
-          </form>
         </div>
       </div>
     </section>
@@ -360,6 +342,33 @@
         <div id="adminScansList"></div>
       </div>
     </section>
+
+    <!-- FLOATING QUICK-CHAT WIDGET (available across all tabs when logged in) -->
+    <button type="button" id="quickChatFab" class="quick-chat-fab no-print" aria-label="Hỏi nhanh AI">✨ Hỏi AI</button>
+
+    <div id="quickChatPanel" class="quick-chat-panel no-print" role="dialog" aria-label="Hỏi nhanh MOG AI">
+      <div class="quick-chat-head">
+        <div style="min-width:0">
+          <div class="quick-chat-title">✨ Hỏi nhanh MOG AI</div>
+          <div id="quickChatContextLabel" class="quick-chat-sub">Đang tải ngữ cảnh...</div>
+        </div>
+        <div class="quick-chat-head-right">
+          <span id="quickChatQuotaBadge" class="pill"></span>
+          <button type="button" id="quickChatCloseBtn" class="quick-chat-close" aria-label="Đóng khung chat">✕</button>
+        </div>
+      </div>
+      <div class="chat-suggest-row" id="quickChatSuggestions">
+        <button type="button" class="chat-suggest-btn" data-q="Với hồ sơ hiện tại, mình nên ưu tiên làm 2 việc nào trước trong 7 ngày tới?">Ưu tiên làm gì trước?</button>
+        <button type="button" class="chat-suggest-btn" data-q="Gợi ý routine skincare sáng/tối an toàn phù hợp với độ tuổi và da của mình.">Routine skincare?</button>
+        <button type="button" class="chat-suggest-btn" data-q="Giải thích rõ hơn chỉ số yếu nhất trên khuôn mặt mình và cách cải thiện.">Giải thích chỉ số yếu</button>
+        <button type="button" class="chat-suggest-btn" data-q="Cách giảm sưng/bloat mặt nhanh và an toàn nhất theo 25 tài liệu là gì?">Giảm bloat mặt nhanh?</button>
+      </div>
+      <div id="quickChatMessages" class="chat-thread quick-chat-thread"></div>
+      <form id="quickChatForm" class="chat-form">
+        <input id="quickChatInput" type="text" maxlength="1200" placeholder="Nhập câu hỏi nhanh cho MOG AI..." autocomplete="off" required />
+        <button type="submit" id="quickChatSendBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 16px">Gửi</button>
+      </form>
+    </div>
   </div>
 
   <!-- LIVE CAMERA MODAL -->
@@ -392,7 +401,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

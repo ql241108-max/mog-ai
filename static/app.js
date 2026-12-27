@@ -2073,39 +2073,41 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
   updateUI(0);
 })();
 
-// ==================== FOLLOW-UP AI CHAT UNDER SCAN RESULTS ====================
-let _activeChatScanId = null;
+// ==================== FLOATING QUICK-CHAT AI WIDGET ====================
+let _preferredChatScanId = null;
+let _activeQuickChatScanId = null;
+let _quickChatOpen = false;
 
-function _updateChatQuotaUI(limit, remaining) {
-  const badge = document.getElementById("scanChatQuotaBadge");
-  const input = document.getElementById("scanChatInput");
-  const btn = document.getElementById("scanChatSendBtn");
+function _updateQuickChatQuotaUI(limit, remaining) {
+  const badge = document.getElementById("quickChatQuotaBadge");
+  const input = document.getElementById("quickChatInput");
+  const btn = document.getElementById("quickChatSendBtn");
   if (!badge) return;
 
   if (limit === null || limit === undefined) {
-    badge.textContent = "Admin • Không giới hạn";
+    badge.textContent = "Admin • ∞";
     badge.className = "pill ok";
     if (input) input.disabled = false;
     if (btn) btn.disabled = false;
     return;
   }
   const rem = Math.max(0, Number(remaining || 0));
-  badge.textContent = `Còn ${rem} / ${limit} câu hỏi`;
-  badge.className = rem > 0 ? "pill ok" : "pill";
+  badge.textContent = `Còn ${rem}/${limit}`;
+  badge.className = rem > 0 ? "pill ok" : "pill warn";
   if (input) {
     input.disabled = rem <= 0;
     input.placeholder = rem > 0
-      ? "Nhập câu hỏi của bạn về kết quả chấm này..."
-      : "Bạn đã dùng hết lượt hỏi AI cho lần phân tích này.";
+      ? "Nhập câu hỏi nhanh cho MOG AI..."
+      : "Bạn đã dùng hết lượt hỏi AI cho phiên này.";
   }
   if (btn) btn.disabled = rem <= 0;
 }
 
-function _renderChatMessages(messages) {
-  const thread = document.getElementById("scanChatMessages");
+function _renderQuickChatMessages(messages) {
+  const thread = document.getElementById("quickChatMessages");
   if (!thread) return;
   if (!messages || !messages.length) {
-    thread.innerHTML = `<p class="chat-empty">Hãy chọn một câu hỏi gợi ý bên trên hoặc tự đặt câu hỏi về kết quả chấm của bạn.</p>`;
+    thread.innerHTML = `<p class="chat-empty">Chọn một câu hỏi gợi ý bên trên hoặc nhập câu hỏi bất kỳ theo bộ 25 tài liệu MOG AI.</p>`;
     return;
   }
   thread.innerHTML = "";
@@ -2118,37 +2120,55 @@ function _renderChatMessages(messages) {
   thread.scrollTop = thread.scrollHeight;
 }
 
-async function loadScanChat(scanId) {
-  const card = document.getElementById("scanChatCard");
-  if (!card) return;
-  if (!scanId) {
-    card.style.display = "none";
-    _activeChatScanId = null;
-    return;
-  }
-  _activeChatScanId = scanId;
-  card.style.display = "block";
-  const thread = document.getElementById("scanChatMessages");
+async function loadQuickChat(scanId = _preferredChatScanId) {
+  const thread = document.getElementById("quickChatMessages");
+  const ctxEl = document.getElementById("quickChatContextLabel");
   if (thread) thread.innerHTML = `<p class="chat-empty">Đang tải lịch sử hỏi đáp...</p>`;
   try {
-    const res = await fetch(`/api/scans/${scanId}/chat`);
+    const qs = scanId ? `?scan_id=${encodeURIComponent(scanId)}` : "";
+    const res = await fetch(`/api/chat/quick${qs}`);
     const data = await parseApiResponse(res, "Không tải được khung hỏi đáp AI");
-    if (_activeChatScanId !== scanId) return;
-    _updateChatQuotaUI(data.limit, data.remaining);
-    _renderChatMessages(data.messages || []);
+    _activeQuickChatScanId = data.scan_id || null;
+    if (ctxEl) ctxEl.textContent = data.context_label || "Tư vấn chung (25 tài liệu gốc)";
+    _updateQuickChatQuotaUI(data.limit, data.remaining);
+    _renderQuickChatMessages(data.messages || []);
   } catch (err) {
     if (thread) thread.innerHTML = `<p class="chat-empty" style="color:#fca5a5">${_escHtml(err.message)}</p>`;
   }
 }
 
-async function sendScanChatMessage(text) {
-  const scanId = _activeChatScanId;
-  const msg = (text || "").trim();
-  if (!scanId || !msg) return;
+function openQuickChat(scanId = null) {
+  if (scanId) _preferredChatScanId = scanId;
+  const panel = document.getElementById("quickChatPanel");
+  if (!panel) return;
+  panel.classList.add("open");
+  _quickChatOpen = true;
+  loadQuickChat(_preferredChatScanId);
+}
 
-  const thread = document.getElementById("scanChatMessages");
-  const input = document.getElementById("scanChatInput");
-  const btn = document.getElementById("scanChatSendBtn");
+function closeQuickChat() {
+  const panel = document.getElementById("quickChatPanel");
+  if (!panel) return;
+  panel.classList.remove("open");
+  _quickChatOpen = false;
+}
+
+// Keep loadScanChat hook used by renderResults
+function loadScanChat(scanId) {
+  _preferredChatScanId = scanId || null;
+  if (_quickChatOpen) {
+    loadQuickChat(_preferredChatScanId);
+  }
+}
+
+async function sendQuickChatMessage(text) {
+  const msg = (text || "").trim();
+  if (!msg) return;
+
+  const thread = document.getElementById("quickChatMessages");
+  const input = document.getElementById("quickChatInput");
+  const btn = document.getElementById("quickChatSendBtn");
+  const ctxEl = document.getElementById("quickChatContextLabel");
   if (!thread || !input || !btn) return;
 
   const emptyEl = thread.querySelector(".chat-empty");
@@ -2168,18 +2188,23 @@ async function sendScanChatMessage(text) {
   input.value = "";
   input.disabled = true;
   btn.disabled = true;
-  btn.textContent = "Đang gửi...";
+  btn.textContent = "...";
 
   try {
-    const res = await fetch(`/api/scans/${scanId}/chat`, {
+    const res = await fetch("/api/chat/quick", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: msg }),
+      body: JSON.stringify({
+        message: msg,
+        scan_id: _preferredChatScanId || _activeQuickChatScanId || null,
+      }),
     });
     const data = await parseApiResponse(res, "Không thể gửi câu hỏi cho AI");
+    _activeQuickChatScanId = data.scan_id || _activeQuickChatScanId;
+    if (ctxEl && data.context_label) ctxEl.textContent = data.context_label;
     typingDiv.className = "chat-msg assistant";
     typingDiv.textContent = data.reply || "";
-    _updateChatQuotaUI(data.limit, data.remaining);
+    _updateQuickChatQuotaUI(data.limit, data.remaining);
     thread.scrollTop = thread.scrollHeight;
   } catch (err) {
     typingDiv.className = "chat-msg assistant";
@@ -2193,16 +2218,37 @@ async function sendScanChatMessage(text) {
   }
 }
 
-document.getElementById("scanChatForm")?.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const input = document.getElementById("scanChatInput");
-  if (input && input.value.trim()) sendScanChatMessage(input.value);
+document.getElementById("quickChatFab")?.addEventListener("click", () => {
+  if (_quickChatOpen) closeQuickChat();
+  else openQuickChat(_preferredChatScanId);
 });
 
-document.querySelectorAll("#scanChatSuggestions .chat-suggest-btn").forEach((b) => {
+document.getElementById("quickChatCloseBtn")?.addEventListener("click", closeQuickChat);
+
+document.getElementById("askResultAiBtn")?.addEventListener("click", () => {
+  openQuickChat(latestResult?.scan_id || _preferredChatScanId);
+});
+
+document.getElementById("quickChatForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = document.getElementById("quickChatInput");
+  if (input && input.value.trim()) sendQuickChatMessage(input.value);
+});
+
+document.querySelectorAll("#quickChatSuggestions .chat-suggest-btn").forEach((b) => {
   b.addEventListener("click", () => {
     const q = b.dataset.q || b.textContent;
-    const input = document.getElementById("scanChatInput");
-    if (input && !input.disabled) sendScanChatMessage(q);
+    const input = document.getElementById("quickChatInput");
+    if (input && !input.disabled) sendQuickChatMessage(q);
   });
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && _quickChatOpen) closeQuickChat();
+});
+
+document.getElementById("logoutBtn")?.addEventListener("click", () => {
+  closeQuickChat();
+  _preferredChatScanId = null;
+  _activeQuickChatScanId = null;
 });
