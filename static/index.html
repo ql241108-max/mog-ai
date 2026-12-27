@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=25" />
+  <link rel="stylesheet" href="/static/styles.css?v=26" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
@@ -247,6 +247,7 @@
       <nav class="tabs no-print" aria-label="Điều hướng chính">
         <button class="tab-btn active" data-tab="analyze"><span class="tab-ico">✨</span><span>Phân tích mặt</span></button>
         <button class="tab-btn tab-btn-body" data-tab="body"><span class="tab-ico">🏋️</span><span>Body & Tập luyện</span></button>
+        <button class="tab-btn tab-btn-mindset" data-tab="mindset"><span class="tab-ico">🧠</span><span>Tư duy & Kỹ năng</span></button>
         <button class="tab-btn" data-tab="history"><span class="tab-ico">📊</span><span>Lịch sử mặt</span></button>
         <button class="tab-btn" data-tab="habits"><span class="tab-ico">✅</span><span>Checklist</span></button>
         <button class="tab-btn" data-tab="videos"><span class="tab-ico">🎬</span><span>Thư viện Video</span></button>
@@ -690,6 +691,225 @@
       </div>
     </section>
 
+    <!-- TAB 1.8: MINDSET, STUDY & LIFE SKILLS (FROM DOC #19 + LIFE SKILLS) -->
+    <section id="tab-mindset" class="tab-panel">
+      <div class="card mindset-hero-card">
+        <div>
+          <div class="mindset-eyebrow">PHÁT TRIỂN TƯ DUY • HỌC TẬP & KỸ NĂNG SỐNG</div>
+          <h2 style="margin:4px 0 4px;font-size:1.22rem">Học sâu, Sửa lỗi thông minh & Rèn Kỹ năng sống</h2>
+          <p class="subtitle">Xây dựng từ tài liệu gốc <strong>Cách học hiệu quả</strong> (10 phương pháp, phiên học 70 phút, công thức 5 bước, chiến lược 9 môn) kết hợp công cụ rèn tư duy phản biện, ra quyết định và kỹ năng sống — <strong>0 tốn lượt chấm</strong>.</p>
+        </div>
+        <div class="body-subtabs no-print" role="tablist" aria-label="Chức năng Tư duy & Kỹ năng">
+          <button type="button" class="mindset-subtab-btn active" data-mind-subtab="session">⏱️ Phiên học 70p</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="errors">📒 Sổ Lỗi Sai & Ôn 1-3-7-14</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="methods">📚 10 Phương pháp & 9 Môn</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="skills">🌱 Tư duy & Kỹ năng sống</button>
+        </div>
+      </div>
+
+      <!-- MINDSET SUBTAB 1: 70-MIN STUDY SESSION + BLURTING/FEYNMAN -->
+      <div id="mind-sub-session" class="mind-subpanel active">
+        <div class="card">
+          <div class="body-panel-head">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:1.14rem">Đồng hồ Phiên học chuẩn (Cấu trúc 70 phút)</h2>
+              <p class="subtitle">Công thức bền nhất: <strong>Hiểu bài → Tự nhớ lại → Làm bài → Sửa lỗi → Ôn cách quãng</strong>.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn-sec btn-xs mind-mode-btn active" data-mode="full70">Chuẩn 70p (5 chặng)</button>
+              <button type="button" class="btn-sec btn-xs mind-mode-btn" data-mode="pomo25">Pomodoro 25/5</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px">
+            <div>
+              <label for="mindSessionSubject">Môn học / Chủ đề hôm nay</label>
+              <input id="mindSessionSubject" type="text" placeholder="Vd: Toán — Phương trình bậc hai, Tiếng Anh — 20 từ mới..." />
+            </div>
+            <div>
+              <label for="mindSessionGoal">Mục tiêu chốt trong 5 phút đầu</label>
+              <input id="mindSessionGoal" type="text" placeholder="Vd: Hiểu công thức Viète và tự giải 10 bài cơ bản không nhìn lời giải" />
+            </div>
+          </div>
+
+          <div id="mindStagesBar" class="mind-stages-bar"></div>
+
+          <div class="mind-timer-box">
+            <div id="mindStageTitle" class="mind-stage-title">Chặng 1/5: 5 phút đầu — Chốt mục tiêu</div>
+            <div id="mindTimerDisplay" class="mind-timer-display">05:00</div>
+            <div id="mindStageGuide" class="mind-stage-guide">Không mở sách học đại. Viết rõ hôm nay cần nắm phần nào và làm được bao nhiêu câu.</div>
+            <div class="mind-timer-actions">
+              <button type="button" class="btn-primary" id="mindStartBtn" style="margin-top:0;width:auto;padding:10px 22px">▶ Bắt đầu</button>
+              <button type="button" class="btn-sec" id="mindResetBtn">↺ Đặt lại chặng</button>
+              <button type="button" class="btn-sec" id="mindNextStageBtn">⏭ Chặng tiếp</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="body-panel-head">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:1.12rem">Giấy nháp Blurting & Feynman (Active Recall)</h2>
+              <p class="subtitle">Gấp sách lại — viết hết những gì bạn nhớ (Blurting) hoặc giải thích lại bằng lời đơn giản nhất như đang giảng cho người chưa biết gì (Feynman), rồi mới mở sách kiểm tra chỗ thiếu.</p>
+            </div>
+            <button type="button" class="btn-sec btn-xs" id="mindSaveRecallBtn">💾 Lưu ghi chú nhanh</button>
+          </div>
+          <textarea id="mindRecallPad" rows="5" style="margin-top:10px;width:100%;resize:vertical" placeholder="Viết lại ý chính, công thức, ví dụ bằng lời của riêng bạn mà không nhìn tài liệu..."></textarea>
+          <div id="mindRecallSavedList" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <!-- MINDSET SUBTAB 2: ERROR LOG & SPACED REPETITION 1-3-7-14 -->
+      <div id="mind-sub-errors" class="mind-subpanel">
+        <div class="card">
+          <div class="body-panel-head">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:1.14rem">Sổ Lỗi Sai & Lịch Ôn Cách Quãng (1 – 3 – 7 – 14 ngày)</h2>
+              <p class="subtitle">Dùng cho 10 phút cuối buổi học hoặc sau khi làm Past Paper / đề cũ. Tự động lên lịch nhắc ôn đúng mốc +1, +3, +7, +14 ngày.</p>
+            </div>
+            <span id="mindDueBadge" class="pill warn">0 mục cần ôn hôm nay</span>
+          </div>
+
+          <form id="mindErrorForm" style="margin-top:12px">
+            <div class="grid-3">
+              <div>
+                <label for="errSubject">Môn học / Kỹ năng</label>
+                <select id="errSubject">
+                  <option value="Toán">Toán</option>
+                  <option value="Vật Lý">Vật Lý</option>
+                  <option value="Hóa Học">Hóa Học</option>
+                  <option value="Ngữ Văn">Ngữ Văn</option>
+                  <option value="Lịch Sử">Lịch Sử</option>
+                  <option value="Địa Lý">Địa Lý</option>
+                  <option value="Sinh Học">Sinh Học</option>
+                  <option value="Tiếng Anh">Tiếng Anh</option>
+                  <option value="Tin học">Tin học</option>
+                  <option value="Kỹ năng / Khác">Kỹ năng / Khác</option>
+                </select>
+              </div>
+              <div>
+                <label for="errTopic">Phần đã học</label>
+                <input id="errTopic" type="text" placeholder="Vd: Hình học không gian, Thì HTHT, ADN..." required />
+              </div>
+              <div>
+                <label for="errMistake">Câu làm sai / Chỗ hay quên</label>
+                <input id="errMistake" type="text" placeholder="Vd: Quên vẽ đường phụ / Quên cân bằng PT" required />
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:10px">
+              <div>
+                <label for="errReason">Lý do sai</label>
+                <input id="errReason" type="text" placeholder="Vd: Đọc vội giả thiết, nhầm dấu, chưa hiểu bản chất..." required />
+              </div>
+              <div>
+                <label for="errFix">Cách sửa cho lần sau</label>
+                <input id="errFix" type="text" placeholder="Vd: Tóm tắt giả thiết trước, thử kẻ đường phụ..." required />
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn-sec" id="syncDueErrorsBtn">+ Đưa mục cần ôn hôm nay vào Checklist</button>
+              <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 20px">+ Lưu vào Sổ Lỗi Sai</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="body-panel-head">
+            <h2 style="margin:0;font-size:1.1rem">Danh sách Sổ Lỗi Sai & Tiến độ Ôn 1-3-7-14</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn-sec btn-xs err-filter-btn active" data-efilter="all">Tất cả</button>
+              <button type="button" class="btn-sec btn-xs err-filter-btn" data-efilter="due">Cần ôn hôm nay</button>
+            </div>
+          </div>
+          <div id="mindErrorsList" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <!-- MINDSET SUBTAB 3: 10 METHODS & 9 SUBJECTS -->
+      <div id="mind-sub-methods" class="mind-subpanel">
+        <div class="card">
+          <h2 style="margin:0 0 6px;font-size:1.14rem">Chiến lược học riêng cho 9 môn</h2>
+          <p class="subtitle" style="margin-bottom:12px">Chọn môn bạn đang học để xem đúng phương pháp trọng tâm và lỗi cần tránh từ tài liệu gốc.</p>
+          <div id="mindSubjectChips" class="goal-chips"></div>
+          <div id="mindSubjectDetail" style="margin-top:14px"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 6px;font-size:1.14rem">10 Phương pháp học tập hiệu quả nhất</h2>
+          <p class="subtitle" style="margin-bottom:12px">Trích trọn vẹn từ tài liệu gốc <strong>Cách học hiệu quả</strong> — bấm <strong>+ Checklist</strong> để biến bất kỳ phương pháp nào thành thói quen hằng ngày.</p>
+          <div id="mindMethodsGrid" class="body-wk-grid"></div>
+        </div>
+      </div>
+
+      <!-- MINDSET SUBTAB 4: CRITICAL THINKING & LIFE SKILLS -->
+      <div id="mind-sub-skills" class="mind-subpanel">
+        <div class="card">
+          <h2 style="margin:0 0 4px;font-size:1.14rem">Công cụ Ra quyết định 10 – 10 – 10 & Tư duy phản biện</h2>
+          <p class="subtitle" style="margin-bottom:12px">Khi phân vân, bị cảm xúc chi phối hoặc muốn rèn tư duy rõ ràng: soi quyết định qua 3 mốc thời gian (10 phút • 10 tháng • 10 năm).</p>
+          <form id="mindDecisionForm">
+            <div>
+              <label for="decProblem">Vấn đề / Quyết định bạn đang cân nhắc</label>
+              <input id="decProblem" type="text" placeholder="Vd: Có nên thức khuya cày game hay ngủ sớm? / Nên chọn môn tự chọn nào?" required />
+            </div>
+            <div class="grid-3" style="margin-top:10px">
+              <div>
+                <label for="dec10m">Sau 10 phút nữa sẽ thấy thế nào?</label>
+                <input id="dec10m" type="text" placeholder="Cảm xúc tức thời..." required />
+              </div>
+              <div>
+                <label for="dec10mo">Sau 10 tháng nữa tác động ra sao?</label>
+                <input id="dec10mo" type="text" placeholder="Kết quả trung hạn..." required />
+              </div>
+              <div>
+                <label for="dec10y">Sau 10 năm nữa có đáng giá không?</label>
+                <input id="dec10y" type="text" placeholder="Giá trị dài hạn..." required />
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="decAction" type="text" style="flex:1;min-width:220px" placeholder="Chốt hành động khôn ngoan nhất ngay bây giờ..." required />
+              <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">Lưu quyết định</button>
+            </div>
+          </form>
+          <div id="mindDecisionsList" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 6px;font-size:1.14rem">6 Trụ cột Kỹ năng sống & Rèn luyện hằng ngày</h2>
+          <p class="subtitle" style="margin-bottom:12px">Mỗi kỹ năng đi kèm bài tập vi mô (5–10 phút/ngày) có thể đưa ngay vào Checklist để rèn đều đặn.</p>
+          <div id="lifeSkillsGrid" class="body-wk-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="body-panel-head">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:1.14rem">Nhật ký Phản tư 3 phút cuối ngày</h2>
+              <p class="subtitle">Rèn sự tự nhận thức, kiểm soát cảm xúc và giữ kỷ luật mà không cần viết dài.</p>
+            </div>
+          </div>
+          <form id="mindReflectForm" style="margin-top:10px">
+            <div class="grid-3">
+              <div>
+                <label for="refWin">1 việc mình làm tốt hôm nay</label>
+                <input id="refWin" type="text" placeholder="Vd: Hoàn thành 2 phiên 70p không đụng điện thoại" required />
+              </div>
+              <div>
+                <label for="refLesson">1 bài học / điều cần cải thiện</label>
+                <input id="refLesson" type="text" placeholder="Vd: Buổi chiều hơi mất tập trung vì thiếu ngủ" required />
+              </div>
+              <div>
+                <label for="refNext">1 ưu tiên số 1 ngày mai</label>
+                <input id="refNext" type="text" placeholder="Vd: Làm xong đề Toán + ôn 3 lỗi sai" required />
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;justify-content:flex-end">
+              <button type="submit" class="btn-sec">💾 Lưu phản tư hôm nay</button>
+            </div>
+          </form>
+          <div id="mindReflectList" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB 2: HISTORY & COMPARE -->
     <section id="tab-history" class="tab-panel">
       <div class="card">
@@ -899,7 +1119,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=25"></script>
+  <script src="/static/app.js?v=26"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

@@ -207,6 +207,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     const target = btn.dataset.tab;
     document.getElementById(`tab-${target}`).classList.add("active");
     if (target === "body" && typeof initBodyTabOnOpen === "function") initBodyTabOnOpen();
+    if (target === "mindset" && typeof initMindsetTabOnOpen === "function") initMindsetTabOnOpen();
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
     if (target === "videos") loadVideoLibrary();
@@ -3310,4 +3311,546 @@ function initBodyTabOnOpen() {
   syncBodyGoalChips();
   computeBodyCalculator(false);
   buildWorkoutPlan(false);
+}
+
+// ==================== MINDSET, STUDY (DOC #19) & LIFE SKILLS MODULE ====================
+const MIND_ERRORS_KEY = "mog_mind_errors_v1";
+const MIND_RECALL_KEY = "mog_mind_recall_v1";
+const MIND_DECISIONS_KEY = "mog_mind_decisions_v1";
+const MIND_REFLECT_KEY = "mog_mind_reflect_v1";
+
+const STUDY_METHODS_DOC19 = [
+  { title: "1. Active Recall (Chủ động nhớ lại)", desc: "Gấp sách lại sau mỗi phần và tự hỏi mình vừa học gì, công thức là gì, ý chính là gì. Não phải tự lôi kiến thức ra nên nhớ sâu hơn nhiều so với chỉ đọc lại.", habit: "[Học tập] Áp dụng Active Recall: gấp sách và tự nhớ lại ý chính sau mỗi phần học" },
+  { title: "2. Spaced Repetition (Ôn cách quãng)", desc: "Ôn lại theo đúng mốc +1 ngày → +3 ngày → +7 ngày → +14 ngày thay vì học một lần rồi bỏ. Cực mạnh cho Tiếng Anh, Sinh, Sử, Địa và môn nhiều lý thuyết.", habit: "[Học tập] Ôn cách quãng Spaced Repetition (1-3-7-14 ngày) các mục đến hạn" },
+  { title: "3. Pomodoro (Chia phiên tập trung)", desc: "Học 25 phút chỉ làm 1 việc (không điện thoại, không mở nhiều tab), nghỉ 5 phút đứng dậy uống nước, tránh TikTok/game. Sau 4 vòng nghỉ dài 15–30 phút.", habit: "[Học tập] Hoàn thành ít nhất 2 phiên tập trung Pomodoro 25/5 không đụng điện thoại" },
+  { title: "4. Feynman Technique (Tự giảng lại)", desc: "Tưởng tượng đang giảng lại bài cho người chưa biết gì bằng lời đơn giản nhất + lấy ví dụ. Chỗ nào bị vấp hoặc phải mở sách là chỗ chưa hiểu thật.", habit: "[Học tập] Dùng Feynman: tự giảng lại 1 khái niệm khó bằng lời đơn giản nhất" },
+  { title: "5. Làm bài tập ngay sau khi học", desc: "Học xong mỗi phần lý thuyết làm ngay 3–5 câu áp dụng để biến kiến thức thành kỹ năng, hiểu kiến thức dùng để làm gì thay vì thuộc lòng khô cứng.", habit: "[Học tập] Làm ngay 3–5 bài tập áp dụng ngay sau khi đọc xong lý thuyết" },
+  { title: "6. Interleaving (Trộn nhiều dạng bài)", desc: "Thay vì làm 20 bài giống hệt nhau, học vài bài mỗi dạng rồi trộn nhiều dạng (PT bậc 2 + hệ PT + bài toán thực tế) để vào đề thi thật không bị rối.", habit: "[Học tập] Áp dụng Interleaving: trộn ít nhất 3 dạng bài khác nhau khi luyện tập" },
+  { title: "7. Cornell Notes (Ghi vở 3 phần)", desc: "Chia trang vở 3 phần: phải ghi nội dung chính, trái ghi câu hỏi/từ khóa, cuối trang tóm tắt vài dòng để vở trở thành tài liệu ôn tập thực sự.", habit: "[Học tập] Ghi chú theo mẫu Cornell Notes (Ý chính • Từ khóa/Câu hỏi • Tóm tắt)" },
+  { title: "8. Mindmap (Sơ đồ tư duy)", desc: "Ghi chủ đề chính ở giữa rồi tách nhánh lớn → nhánh nhỏ. Hợp nhất với Văn, Sinh, Địa có nhiều ý và mối liên hệ, giúp nhìn tổng thể không bị ngập chữ.", habit: "[Học tập] Vẽ 1 sơ đồ tư duy Mindmap tóm tắt bài học nhiều ý" },
+  { title: "9. Blurting (Viết hết ra giấy trắng)", desc: "Không nhìn tài liệu, viết sạch mọi thứ nhớ được ra giấy trắng rồi mới mở sách dò lại. Phần nào thiếu đánh dấu để ôn — chống ảo tưởng 'quen mắt là đã nhớ'.", habit: "[Học tập] Thực hành Blurting: viết hết kiến thức nhớ được ra giấy trắng rồi so sách" },
+  { title: "10. Past Paper & Phân tích đề cũ", desc: "Làm đề cũ không chỉ để xem điểm mà phải ghi 3 thứ: Câu nào sai • Vì sao sai • Lần sau gặp dạng này làm thế nào.", habit: "[Học tập] Làm đề cũ & ghi đủ 3 mục phân tích lỗi sai vào Sổ Lỗi Sai" },
+];
+
+const SUBJECT_GUIDES_DOC19 = {
+  "Toán": { core: "Không đọc lời giải quá nhiều — phải tự làm.", steps: ["Xem công thức → hiểu bài mẫu → che lời giải tự làm lại không nhìn sách.", "Làm thêm bài cùng dạng rồi chuyển sang bài biến đổi, tham số, bài toán thực tế.", "Ghi Sổ Lỗi Sai mọi lỗi: sai dấu, quên điều kiện, nhầm công thức, thiếu kết luận."] },
+  "Vật Lý": { core: "Hiểu hiện tượng trước rồi mới dùng công thức.", steps: ["Nắm rõ đại lượng nào là gì, đơn vị là gì, khi nào công thức được áp dụng.", "Hiểu bản chất hiện tượng (vd: lực ma sát xuất hiện khi nào, hướng ra sao).", "Luôn trình bày đủ 5 bước: Tóm tắt đề → Đổi đơn vị → Chọn công thức → Thay số → Kết luận."] },
+  "Hóa Học": { core: "Nắm chắc phương trình, mol, nồng độ và nhận biết chất.", steps: ["Học lý thuyết ngắn, tự viết phương trình nhiều lần rồi làm bài tính toán ngay.", "Cân bằng phương trình → tính số mol → xác định chất dư / chất hết.", "Ghi riêng lỗi hay mắc: quên cân bằng, sai số mol, nhầm hóa trị."] },
+  "Ngữ Văn": { core: "Không học vẹt bài văn mẫu — học ý chính, dẫn chứng & dàn ý.", steps: ["Nắm đủ khung tác phẩm: tác giả, hoàn cảnh, nội dung, nghệ thuật, nhân vật, chi tiết đắt giá, thông điệp.", "Lập dàn ý trước rồi mới tập viết từng đoạn.", "Viết xong đọc lại kiểm tra: câu rõ chưa, dẫn chứng đúng chưa, có bị lan man không."] },
+  "Lịch Sử": { core: "Biến bài học thành câu chuyện có trình tự thời gian.", steps: ["Học theo trục 4 phần: Nguyên nhân → Diễn biến → Kết quả → Ý nghĩa.", "Dùng timeline ghi mốc quan trọng thay vì học rời rạc từng đoạn.", "Đóng sách lại và tự kể lại toàn bộ câu chuyện bằng lời của mình."] },
+  "Địa Lý": { core: "Hiểu bản đồ, số liệu, nguyên nhân và kết quả.", steps: ["Kết hợp Mindmap với bảng so sánh giữa các vùng/yếu tố.", "Với bài biểu đồ: luyện nhận xét cái gì tăng/giảm, cao nhất/thấp nhất và nguyên nhân.", "Liên hệ đặc điểm tự nhiên với nguyên nhân địa hình & gió mùa."] },
+  "Sinh Học": { core: "Hiểu cơ chế, tuyệt đối không học vẹt từng câu.", steps: ["Dùng Mindmap + Blurting + Feynman để kiểm tra xem có thật sự hiểu cơ chế chưa.", "Tự vẽ sơ đồ đơn giản (vd: cấu tạo ADN, vòng tuần hoàn) rồi tự giải thích lại.", "Hiểu cơ chế sẽ giải tốt câu vận dụng thay vì bí khi đề đổi cách hỏi."] },
+  "Tiếng Anh": { core: "Học đều mỗi ngày tốt hơn dồn 1 buổi thật dài.", steps: ["Từ vựng: học bằng Spaced Repetition, mỗi từ phải biết nghĩa + phát âm + loại từ + tự đặt 1 câu ví dụ.", "Ngữ pháp: học theo dạng bài (chia động từ, viết câu, dấu hiệu nhận biết, sửa lỗi sai).", "Nghe đều 10–15 phút mỗi ngày để giữ phản xạ tai."] },
+  "Tin học": { core: "Học tốt nhất bằng thực hành & tự đọc lỗi code.", steps: ["Đọc lý thuyết ngắn rồi tự gõ code lại ngay, không chỉ nhìn code mẫu rồi nghĩ là hiểu.", "Làm ngay bài nhỏ với if/vòng lặp (chẵn lẻ, năm nhuận, bảng cửu chương, tổng 1..n).", "Gặp lỗi không xóa đi làm lại ngay — đọc thông báo lỗi, tìm đúng dòng lỗi để hiểu vì sao sai."] },
+};
+
+const LIFE_SKILLS_PILLARS = [
+  { title: "1. Tư duy Phản biện & Giải quyết vấn đề", desc: "Tách sự thật khỏi cảm xúc; luôn hỏi 'Bằng chứng là gì?', 'Nguyên nhân gốc ở đâu?' và 'Có phương án nào tốt hơn không?' trước khi kết luận.", drill: "[Kỹ năng] Tập đặt 3 câu hỏi 'Tại sao?' để tìm nguyên nhân gốc của 1 vấn đề hôm nay" },
+  { title: "2. Giao tiếp & Lắng nghe chủ động", desc: "Nghe để hiểu thay vì nghe để đáp trả. Khi nói, đi thẳng vào ý chính (Kết luận → Lý do → Ví dụ), giữ ánh mắt và giọng nói điềm tĩnh.", drill: "[Kỹ năng] Thực hành lắng nghe chủ động không ngắt lời & nói thẳng ý chính trong 1 cuộc trò chuyện" },
+  { title: "3. Quản lý Cảm xúc & Áp lực", desc: "Dùng quy tắc 'Tạm dừng 10 giây + thở chậm 4-6' trước khi phản ứng khi tức giận hoặc lo âu. Tập trung vào thứ mình kiểm soát được.", drill: "[Kỹ năng] Áp dụng tạm dừng 10 giây + hít thở chậm trước khi phản ứng khi căng thẳng" },
+  { title: "4. Quản lý Thời gian & Chống trì hoãn", desc: "Chốt 1–3 việc quan trọng nhất ngay đầu ngày. Dùng quy tắc 5 phút: chỉ cần bắt tay vào làm đúng 5 phút để vượt qua sức ỳ ban đầu.", drill: "[Kỹ năng] Chọn 1 việc quan trọng nhất trong ngày và bắt đầu ngay bằng quy tắc 5 phút" },
+  { title: "5. Tài chính cá nhân cơ bản", desc: "Ghi lại mọi khoản chi trong 1 phút cuối ngày, tách rõ 'Cần' vs 'Muốn', và áp dụng nguyên tắc chờ 48 giờ trước mọi món đồ mua theo cảm hứng.", drill: "[Kỹ năng] Ghi chép chi tiêu hôm nay & chờ 48h trước khi mua món đồ không thiết yếu" },
+  { title: "6. Kỷ luật & Tư duy phát triển (Growth Mindset)", desc: "Đo tiến bộ bằng hành động lặp lại mỗi ngày thay vì chờ cảm hứng. Sai lầm là dữ liệu để nâng cấp hệ thống, không phải bằng chứng mình kém.", drill: "[Kỹ năng] Viết Nhật ký Phản tư 3 phút cuối ngày (1 việc tốt • 1 bài học • 1 ưu tiên mai)" },
+];
+
+const STUDY_STAGES_70 = [
+  { name: "Chặng 1/5: 5 phút đầu — Chốt mục tiêu", sec: 5 * 60, guide: "Không mở sách học đại. Viết rõ hôm nay cần nắm phần nào và làm được bao nhiêu câu." },
+  { name: "Chặng 2/5: 25 phút — Học sâu kiến thức mới", sec: 25 * 60, guide: "Tập trung 100% vào 1 việc duy nhất. Chỉ ghi ý chính, công thức, điều kiện áp dụng và ví dụ mẫu." },
+  { name: "Chặng 3/5: 5 phút — Nghỉ không điện thoại", sec: 5 * 60, guide: "Đứng dậy uống nước, rửa mặt, nhìn xa cho mắt nghỉ. Tuyệt đối KHÔNG mở TikTok/mạng xã hội." },
+  { name: "Chặng 4/5: 25 phút — Tự làm bài & Active Recall", sec: 25 * 60, guide: "Phần quan trọng nhất: gấp sách tự giải bài, lập dàn ý hoặc dùng giấy nháp Blurting/Feynman bên dưới." },
+  { name: "Chặng 5/5: 10 phút cuối — Ghi Sổ Lỗi Sai", sec: 10 * 60, guide: "Ghi lại câu sai, lý do sai, cách sửa vào Sổ Lỗi Sai để tự động lên lịch ôn 1-3-7-14 ngày." },
+];
+
+const STUDY_STAGES_POMO = [
+  { name: "Pomodoro — 25 phút tập trung tuyệt đối", sec: 25 * 60, guide: "Chỉ làm 1 việc duy nhất, tắt thông báo điện thoại, không mở nhiều tab linh tinh." },
+  { name: "Nghỉ ngắn — 5 phút phục hồi", sec: 5 * 60, guide: "Uống nước, đi lại nhẹ, thả lỏng vai cổ. Sau 4 vòng hãy nghỉ dài 15–30 phút." },
+];
+
+let _mindTabInit = false;
+let _mindMode = "full70";
+let _mindStageIdx = 0;
+let _mindSecLeft = STUDY_STAGES_70[0].sec;
+let _mindTimerId = null;
+let _errFilter = "all";
+let _activeMindSubject = "Toán";
+
+function switchMindSubtab(subId) {
+  document.querySelectorAll(".mindset-subtab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mindSubtab === subId);
+  });
+  document.querySelectorAll(".mind-subpanel").forEach((p) => {
+    p.classList.toggle("active", p.id === `mind-sub-${subId}`);
+  });
+}
+
+document.querySelectorAll(".mindset-subtab-btn").forEach((b) => {
+  b.addEventListener("click", () => switchMindSubtab(b.dataset.mindSubtab));
+});
+
+function _getMindStages() {
+  return _mindMode === "pomo25" ? STUDY_STAGES_POMO : STUDY_STAGES_70;
+}
+
+function _formatMMSS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function _playMindChime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.46);
+  } catch {}
+}
+
+function renderMindTimer() {
+  const stages = _getMindStages();
+  const cur = stages[_mindStageIdx] || stages[0];
+  const bar = document.getElementById("mindStagesBar");
+  if (bar) {
+    bar.innerHTML = stages.map((st, idx) => `
+      <button type="button" class="mind-stage-pill ${idx === _mindStageIdx ? "active" : (idx < _mindStageIdx ? "done" : "")}" data-st="${idx}">
+        ${idx < _mindStageIdx ? "✓ " : ""}${_escHtml(st.name.replace(/^Chặng \d\/\d: /, ""))}
+      </button>
+    `).join("");
+    bar.querySelectorAll(".mind-stage-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopMindTimer();
+        _mindStageIdx = Number(btn.dataset.st || 0);
+        _mindSecLeft = _getMindStages()[_mindStageIdx].sec;
+        renderMindTimer();
+      });
+    });
+  }
+  const titleEl = document.getElementById("mindStageTitle");
+  const dispEl = document.getElementById("mindTimerDisplay");
+  const guideEl = document.getElementById("mindStageGuide");
+  const startBtn = document.getElementById("mindStartBtn");
+  if (titleEl) titleEl.textContent = cur.name;
+  if (dispEl) dispEl.textContent = _formatMMSS(_mindSecLeft);
+  if (guideEl) guideEl.textContent = cur.guide;
+  if (startBtn) startBtn.textContent = _mindTimerId ? "⏸ Tạm dừng" : "▶ Bắt đầu";
+}
+
+function stopMindTimer() {
+  if (_mindTimerId) {
+    clearInterval(_mindTimerId);
+    _mindTimerId = null;
+  }
+}
+
+document.querySelectorAll(".mind-mode-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    stopMindTimer();
+    _mindMode = b.dataset.mode || "full70";
+    _mindStageIdx = 0;
+    _mindSecLeft = _getMindStages()[0].sec;
+    document.querySelectorAll(".mind-mode-btn").forEach((x) => x.classList.toggle("active", x === b));
+    renderMindTimer();
+  });
+});
+
+document.getElementById("mindStartBtn")?.addEventListener("click", () => {
+  if (_mindTimerId) {
+    stopMindTimer();
+    renderMindTimer();
+    return;
+  }
+  _mindTimerId = setInterval(() => {
+    _mindSecLeft -= 1;
+    if (_mindSecLeft <= 0) {
+      _playMindChime();
+      const stages = _getMindStages();
+      if (_mindStageIdx + 1 < stages.length) {
+        _mindStageIdx += 1;
+        _mindSecLeft = stages[_mindStageIdx].sec;
+      } else {
+        stopMindTimer();
+        _mindSecLeft = 0;
+      }
+    }
+    renderMindTimer();
+  }, 1000);
+  renderMindTimer();
+});
+
+document.getElementById("mindResetBtn")?.addEventListener("click", () => {
+  stopMindTimer();
+  _mindSecLeft = _getMindStages()[_mindStageIdx].sec;
+  renderMindTimer();
+});
+
+document.getElementById("mindNextStageBtn")?.addEventListener("click", () => {
+  stopMindTimer();
+  const stages = _getMindStages();
+  _mindStageIdx = (_mindStageIdx + 1) % stages.length;
+  _mindSecLeft = stages[_mindStageIdx].sec;
+  renderMindTimer();
+});
+
+// Blurting / Feynman scratchpad notes
+function _loadJsonLS(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v ?? fallback; } catch { return fallback; }
+}
+function _saveJsonLS(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+function renderRecallNotes() {
+  const list = _loadJsonLS(MIND_RECALL_KEY, []);
+  const box = document.getElementById("mindRecallSavedList");
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = list.slice(0, 5).map((n, idx) => `
+    <div class="body-finding-card">
+      <div class="body-finding-head">
+        <strong>${_escHtml(n.subject || "Ghi chú Active Recall")}</strong>
+        <span style="font-size:0.76rem;color:var(--muted)">${_escHtml(n.date)}</span>
+      </div>
+      <div style="font-size:0.84rem;white-space:pre-wrap;color:var(--text)">${_escHtml(n.text)}</div>
+      <div style="margin-top:6px;text-align:right"><button type="button" class="btn-sec btn-xs del-recall-btn" data-idx="${idx}">Xóa</button></div>
+    </div>
+  `).join("");
+  box.querySelectorAll(".del-recall-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const arr = _loadJsonLS(MIND_RECALL_KEY, []);
+      arr.splice(Number(btn.dataset.idx), 1);
+      _saveJsonLS(MIND_RECALL_KEY, arr);
+      renderRecallNotes();
+    });
+  });
+}
+
+document.getElementById("mindSaveRecallBtn")?.addEventListener("click", () => {
+  const pad = document.getElementById("mindRecallPad");
+  const text = (pad?.value || "").trim();
+  if (!text) return;
+  const subj = (document.getElementById("mindSessionSubject")?.value || "").trim() || "Ghi chú Blurting / Feynman";
+  const arr = _loadJsonLS(MIND_RECALL_KEY, []);
+  arr.unshift({ subject: subj, text, date: new Date().toLocaleString("vi-VN") });
+  _saveJsonLS(MIND_RECALL_KEY, arr.slice(0, 20));
+  pad.value = "";
+  renderRecallNotes();
+});
+
+// Error Log & Spaced Repetition (1-3-7-14)
+function _addDaysISO(baseIso, days) {
+  const d = new Date(baseIso + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function _todayISO() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function renderMindErrors() {
+  const items = _loadJsonLS(MIND_ERRORS_KEY, []);
+  const today = _todayISO();
+  const SR_DAYS = [1, 3, 7, 14];
+
+  let dueItems = [];
+  items.forEach((it) => {
+    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
+    const nextStep = SR_DAYS.find((d) => !doneArr.includes(d));
+    if (nextStep) {
+      const dueDate = _addDaysISO(it.createdDate, nextStep);
+      if (dueDate <= today) dueItems.push({ ...it, nextStep, dueDate });
+    }
+  });
+
+  const badge = document.getElementById("mindDueBadge");
+  if (badge) {
+    badge.textContent = `${dueItems.length} mục cần ôn hôm nay`;
+    badge.className = dueItems.length > 0 ? "pill warn" : "pill ok";
+  }
+
+  const listEl = document.getElementById("mindErrorsList");
+  if (!listEl) return;
+  const shown = _errFilter === "due" ? items.filter((it) => dueItems.some((d) => d.id === it.id)) : items;
+  if (!shown.length) {
+    listEl.innerHTML = `<p style="color:var(--muted);margin:0">${_errFilter === "due" ? "Hôm nay bạn không có lỗi nào quá hạn ôn tập!" : "Chưa có mục nào trong Sổ Lỗi Sai. Hãy thêm lỗi đầu tiên ở khung trên."}</p>`;
+    return;
+  }
+
+  listEl.innerHTML = "";
+  shown.forEach((it) => {
+    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
+    const card = document.createElement("div");
+    card.className = "body-finding-card";
+    card.innerHTML = `
+      <div class="body-finding-head">
+        <div>
+          <span class="pill" style="margin-right:6px">${_escHtml(it.subject)}</span>
+          <strong>${_escHtml(it.topic)}</strong>
+        </div>
+        <button type="button" class="btn-sec btn-xs btn-danger del-err-btn">Xóa</button>
+      </div>
+      <div style="font-size:0.84rem;margin-bottom:4px"><strong style="color:#fca5a5">Lỗi sai:</strong> ${_escHtml(it.mistake)}</div>
+      <div style="font-size:0.83rem;color:var(--muted);margin-bottom:4px"><strong>Lý do:</strong> ${_escHtml(it.reason)}</div>
+      <div style="font-size:0.84rem;color:#86efac"><strong>Cách sửa:</strong> ${_escHtml(it.fix)}</div>
+      <div class="sr-steps-row">
+        ${SR_DAYS.map((d) => {
+          const targetDate = _addDaysISO(it.createdDate, d);
+          const isDone = doneArr.includes(d);
+          const isDue = !isDone && targetDate <= today;
+          return `<button type="button" class="sr-step-btn ${isDone ? "done" : (isDue ? "due" : "")}" data-step="${d}">${isDone ? "✓ " : ""}Ôn +${d} ngày (${targetDate.slice(5)})</button>`;
+        }).join("")}
+      </div>
+    `;
+    card.querySelectorAll(".sr-step-btn").forEach((sBtn) => {
+      sBtn.addEventListener("click", () => {
+        const step = Number(sBtn.dataset.step);
+        const all = _loadJsonLS(MIND_ERRORS_KEY, []);
+        const target = all.find((x) => x.id === it.id);
+        if (!target) return;
+        target.doneSteps = Array.isArray(target.doneSteps) ? target.doneSteps : [];
+        const idx = target.doneSteps.indexOf(step);
+        if (idx >= 0) target.doneSteps.splice(idx, 1);
+        else target.doneSteps.push(step);
+        _saveJsonLS(MIND_ERRORS_KEY, all);
+        renderMindErrors();
+      });
+    });
+    card.querySelector(".del-err-btn").addEventListener("click", () => {
+      const all = _loadJsonLS(MIND_ERRORS_KEY, []).filter((x) => x.id !== it.id);
+      _saveJsonLS(MIND_ERRORS_KEY, all);
+      renderMindErrors();
+    });
+    listEl.appendChild(card);
+  });
+}
+
+document.getElementById("mindErrorForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const item = {
+    id: "err_" + Date.now().toString(36),
+    createdDate: _todayISO(),
+    subject: document.getElementById("errSubject").value,
+    topic: document.getElementById("errTopic").value.trim(),
+    mistake: document.getElementById("errMistake").value.trim(),
+    reason: document.getElementById("errReason").value.trim(),
+    fix: document.getElementById("errFix").value.trim(),
+    doneSteps: [],
+  };
+  const all = _loadJsonLS(MIND_ERRORS_KEY, []);
+  all.unshift(item);
+  _saveJsonLS(MIND_ERRORS_KEY, all);
+  e.target.reset();
+  renderMindErrors();
+});
+
+document.querySelectorAll(".err-filter-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    _errFilter = b.dataset.efilter || "all";
+    document.querySelectorAll(".err-filter-btn").forEach((x) => x.classList.toggle("active", x === b));
+    renderMindErrors();
+  });
+});
+
+async function _pushMindHabits(items, btn, originalLabel, phase = "7d") {
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/habits/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items, phase }),
+    });
+    const data = await parseApiResponse(res, "Không thể đưa vào Checklist");
+    btn.textContent = `Đã thêm ${data.added} mục!`;
+    setTimeout(() => { btn.textContent = originalLabel; btn.disabled = false; }, 2000);
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("syncDueErrorsBtn")?.addEventListener("click", (ev) => {
+  const items = _loadJsonLS(MIND_ERRORS_KEY, []);
+  const today = _todayISO();
+  const SR_DAYS = [1, 3, 7, 14];
+  const habits = [];
+  items.forEach((it) => {
+    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
+    const nextStep = SR_DAYS.find((d) => !doneArr.includes(d));
+    if (nextStep && _addDaysISO(it.createdDate, nextStep) <= today) {
+      habits.push(`[Ôn +${nextStep}d] ${it.subject} — ${it.topic}: ${it.mistake}`);
+    }
+  });
+  if (!habits.length) {
+    alert("Hiện chưa có mục nào đến hạn ôn hôm nay!");
+    return;
+  }
+  _pushMindHabits(habits, ev.currentTarget, "+ Đưa mục cần ôn hôm nay vào Checklist", "7d");
+});
+
+// 10 Methods & 9 Subjects
+function renderMindMethodsAndSubjects() {
+  const subjChips = document.getElementById("mindSubjectChips");
+  const subjDetail = document.getElementById("mindSubjectDetail");
+  if (subjChips && subjDetail) {
+    const keys = Object.keys(SUBJECT_GUIDES_DOC19);
+    subjChips.innerHTML = keys.map((k) => `
+      <button type="button" class="goal-chip ${k === _activeMindSubject ? "active" : ""}" data-subj="${_escHtml(k)}">${_escHtml(k)}</button>
+    `).join("");
+    subjChips.querySelectorAll(".goal-chip").forEach((c) => {
+      c.addEventListener("click", () => {
+        _activeMindSubject = c.dataset.subj;
+        renderMindMethodsAndSubjects();
+      });
+    });
+    const info = SUBJECT_GUIDES_DOC19[_activeMindSubject];
+    subjDetail.innerHTML = `
+      <div class="body-wk-day">
+        <h4>Chiến lược học môn ${_escHtml(_activeMindSubject)} — ${_escHtml(info.core)}</h4>
+        <ul class="body-wk-ex-list">${info.steps.map((s) => `<li>${_escHtml(s)}</li>`).join("")}</ul>
+      </div>
+    `;
+  }
+
+  const mGrid = document.getElementById("mindMethodsGrid");
+  if (mGrid) {
+    mGrid.innerHTML = "";
+    STUDY_METHODS_DOC19.forEach((m) => {
+      const card = document.createElement("div");
+      card.className = "body-wk-day";
+      card.innerHTML = `
+        <h4>${_escHtml(m.title)}</h4>
+        <p style="font-size:0.84rem;color:var(--muted);margin:0 0 10px;line-height:1.5">${_escHtml(m.desc)}</p>
+        <button type="button" class="btn-sec btn-xs">+ Thêm vào Checklist</button>
+      `;
+      card.querySelector("button").addEventListener("click", (ev) => {
+        _pushMindHabits([m.habit], ev.currentTarget, "+ Thêm vào Checklist", "7d");
+      });
+      mGrid.appendChild(card);
+    });
+  }
+}
+
+// Life Skills, 10-10-10 Decisions & 3-Min Reflection
+function renderLifeSkillsSection() {
+  const grid = document.getElementById("lifeSkillsGrid");
+  if (grid) {
+    grid.innerHTML = "";
+    LIFE_SKILLS_PILLARS.forEach((sk) => {
+      const card = document.createElement("div");
+      card.className = "body-wk-day";
+      card.innerHTML = `
+        <h4>${_escHtml(sk.title)}</h4>
+        <p style="font-size:0.84rem;color:var(--muted);margin:0 0 10px;line-height:1.5">${_escHtml(sk.desc)}</p>
+        <button type="button" class="btn-sec btn-xs">+ Đưa bài tập vào Checklist</button>
+      `;
+      card.querySelector("button").addEventListener("click", (ev) => {
+        _pushMindHabits([sk.drill], ev.currentTarget, "+ Đưa bài tập vào Checklist", "30d");
+      });
+      grid.appendChild(card);
+    });
+  }
+  renderMindDecisions();
+  renderMindReflections();
+}
+
+function renderMindDecisions() {
+  const list = _loadJsonLS(MIND_DECISIONS_KEY, []);
+  const box = document.getElementById("mindDecisionsList");
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = list.slice(0, 6).map((d, idx) => `
+    <div class="body-finding-card">
+      <div class="body-finding-head">
+        <strong>${_escHtml(d.problem)}</strong>
+        <button type="button" class="btn-sec btn-xs del-dec-btn" data-idx="${idx}">Xóa</button>
+      </div>
+      <div style="font-size:0.81rem;color:var(--muted);margin-bottom:5px">10p: ${_escHtml(d.m10)} • 10 tháng: ${_escHtml(d.mo10)} • 10 năm: ${_escHtml(d.y10)}</div>
+      <div style="font-size:0.85rem;color:#86efac"><strong>Chốt hành động:</strong> ${_escHtml(d.action)}</div>
+    </div>
+  `).join("");
+  box.querySelectorAll(".del-dec-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      const arr = _loadJsonLS(MIND_DECISIONS_KEY, []);
+      arr.splice(Number(b.dataset.idx), 1);
+      _saveJsonLS(MIND_DECISIONS_KEY, arr);
+      renderMindDecisions();
+    });
+  });
+}
+
+document.getElementById("mindDecisionForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const arr = _loadJsonLS(MIND_DECISIONS_KEY, []);
+  arr.unshift({
+    problem: document.getElementById("decProblem").value.trim(),
+    m10: document.getElementById("dec10m").value.trim(),
+    mo10: document.getElementById("dec10mo").value.trim(),
+    y10: document.getElementById("dec10y").value.trim(),
+    action: document.getElementById("decAction").value.trim(),
+    date: _todayISO(),
+  });
+  _saveJsonLS(MIND_DECISIONS_KEY, arr.slice(0, 20));
+  e.target.reset();
+  renderMindDecisions();
+});
+
+function renderMindReflections() {
+  const list = _loadJsonLS(MIND_REFLECT_KEY, []);
+  const box = document.getElementById("mindReflectList");
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ""; return; }
+  box.innerHTML = list.slice(0, 7).map((r, idx) => `
+    <div class="body-finding-card">
+      <div class="body-finding-head">
+        <strong>Ngày ${_escHtml(r.date)}</strong>
+        <button type="button" class="btn-sec btn-xs del-ref-btn" data-idx="${idx}">Xóa</button>
+      </div>
+      <div style="font-size:0.84rem;color:#86efac">✓ Làm tốt: ${_escHtml(r.win)}</div>
+      <div style="font-size:0.83rem;color:var(--muted)">✎ Bài học: ${_escHtml(r.lesson)}</div>
+      <div style="font-size:0.84rem;color:#bae6fd">🎯 Ưu tiên ngày mai: ${_escHtml(r.next)}</div>
+    </div>
+  `).join("");
+  box.querySelectorAll(".del-ref-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      const arr = _loadJsonLS(MIND_REFLECT_KEY, []);
+      arr.splice(Number(b.dataset.idx), 1);
+      _saveJsonLS(MIND_REFLECT_KEY, arr);
+      renderMindReflections();
+    });
+  });
+}
+
+document.getElementById("mindReflectForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const arr = _loadJsonLS(MIND_REFLECT_KEY, []);
+  arr.unshift({
+    date: _todayISO(),
+    win: document.getElementById("refWin").value.trim(),
+    lesson: document.getElementById("refLesson").value.trim(),
+    next: document.getElementById("refNext").value.trim(),
+  });
+  _saveJsonLS(MIND_REFLECT_KEY, arr.slice(0, 30));
+  e.target.reset();
+  renderMindReflections();
+});
+
+function initMindsetTabOnOpen() {
+  if (_mindTabInit) return;
+  _mindTabInit = true;
+  renderMindTimer();
+  renderRecallNotes();
+  renderMindErrors();
+  renderMindMethodsAndSubjects();
+  renderLifeSkillsSection();
 }

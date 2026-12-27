@@ -20,7 +20,7 @@
 | 16 | nhỏ mũi | Mũi | Đã nạp | Phân tách 4 trường hợp: da dầu/lỗ chân lông, đỏ viêm, dị ứng, cấu trúc xương/sụn. |
 | 17 | Blood Circulation Maxxing | Tuần hoàn máu | Đã nạp | Ánh xạ vào quầng thâm xanh tím, da xỉn; giữ cảnh báo cấm mix chất loãng máu. |
 | 18 | Nghiêng hông+luyện cơ chày trước | Tư thế / Lệch hông | Đã nạp | Nạp phác đồ 3 giai đoạn Release–Restore–Strengthen + 4 bài tập cơ chày trước. |
-| 19 | Cách học hiệu quả | Học tập | **Loại khỏi app** | Ngoài phạm vi chấm điểm khuôn mặt & ngoại hình. |
+| 19 | Cách học hiệu quả | Học tập & Tư duy | **Đã nạp** | Tích hợp vào tab tách biệt `🧠 Tư duy & Kỹ năng` (10 phương pháp, phiên 70p, Sổ Lỗi Sai 1-3-7-14, 9 môn). |
 | 20 | mini update: phát hiện bệnh chặt lưỡi... | Miệng / Lưỡi | Đã nạp | Nạp case dính thắng lưỡi (Tongue-Tie) liên kết khó Mewing & ngưng thở khi ngủ. |
 | 21 | Tối ưu hóa quá trình sản xuất collagen cho da | Da / Collagen | Đã nạp | Nạp thứ tự ưu tiên SPF 50+ → Tretinoin → Vit C → Peptide + cảnh báo 18+/kích ứng. |
 | 22 | bloat mặt và cơ thể | Bloat / Tiêu hóa | Đã nạp | Dùng làm chuẩn an toàn chống bloat, massage dẫn lưu nhẹ, cấm lợi tiểu/sữa sống. |

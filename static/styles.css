@@ -2102,6 +2102,188 @@ body.winter-theme .body-wk-day {
   border-color: rgba(125, 211, 252, 0.22);
 }
 
+/* ==================== MINDSET, STUDY & LIFE SKILLS MODULE ==================== */
+.tab-btn-mindset {
+  border-color: rgba(167, 139, 250, 0.26);
+  background: rgba(139, 92, 246, 0.08);
+  color: #ddd6fe;
+}
+.mindset-hero-card {
+  background: linear-gradient(145deg, rgba(19, 26, 38, 0.96), rgba(30, 22, 52, 0.94));
+  border-color: rgba(167, 139, 250, 0.34);
+}
+.mindset-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+.mindset-subtab-btn {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 9px 14px;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.mindset-subtab-btn:hover {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.1);
+}
+.mindset-subtab-btn.active {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #f5f3ff;
+  font-weight: 700;
+}
+.mind-subpanel { display: none; animation: panelFadeIn 0.18s ease-out; }
+.mind-subpanel.active { display: block; }
+.mind-mode-btn.active,
+.err-filter-btn.active {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #ede9fe;
+}
+.mind-stages-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.mind-stage-pill {
+  flex: 1 1 135px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.mind-stage-pill.active {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: rgba(167, 139, 250, 0.6);
+  color: #f5f3ff;
+}
+.mind-stage-pill.done {
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #86efac;
+}
+.mind-timer-box {
+  margin-top: 14px;
+  padding: 20px 16px;
+  border-radius: 14px;
+  background: rgba(9, 13, 22, 0.65);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.mind-stage-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #c4b5fd;
+}
+.mind-timer-display {
+  font-size: clamp(2.4rem, 7vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.mind-stage-guide {
+  font-size: 0.86rem;
+  color: var(--muted);
+  max-width: 580px;
+  margin: 0 auto 14px;
+}
+.mind-timer-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sr-steps-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.sr-step-btn {
+  border: 1px solid var(--border);
+  background: rgba(11, 15, 23, 0.7);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sr-step-btn.done {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+.sr-step-btn.due {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+}
+textarea {
+  background: #0b0f17;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+body.tet-theme .tab-btn-mindset {
+  border-color: rgba(232, 193, 122, 0.35);
+  background: rgba(168, 112, 32, 0.14);
+  color: #f6e0b5;
+}
+body.tet-theme .mindset-hero-card {
+  background: linear-gradient(145deg, rgba(66, 14, 24, 0.94), rgba(48, 9, 18, 0.94));
+  border-color: rgba(232, 193, 122, 0.34);
+}
+body.tet-theme .mindset-eyebrow {
+  color: #f6e0b5;
+  background: rgba(201, 142, 50, 0.18);
+  border-color: rgba(232, 193, 122, 0.38);
+}
+body.tet-theme .mindset-subtab-btn.active {
+  background: linear-gradient(135deg, rgba(201, 142, 50, 0.34), rgba(168, 112, 32, 0.28));
+  border-color: rgba(232, 193, 122, 0.55);
+  color: #fff6e5;
+}
+body.tet-theme .mind-timer-box,
+body.tet-theme .mind-stage-pill {
+  background: rgba(46, 9, 17, 0.88);
+  border-color: rgba(232, 193, 122, 0.22);
+}
+body.tet-theme .mind-stage-title {
+  color: #f3dfb8;
+}
+body.winter-theme .mindset-hero-card {
+  background: linear-gradient(145deg, rgba(12, 26, 48, 0.94), rgba(22, 24, 58, 0.92));
+  border-color: rgba(165, 180, 252, 0.36);
+}
+
 /* Print / PDF Report Mode */
 @media print {
   body { background: #ffffff; color: #111827; }
