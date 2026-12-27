@@ -908,6 +908,7 @@ async def admin_delete_code(code: str, session: dict = Depends(require_admin)):
             conn.execute("DELETE FROM habit_logs WHERE habit_id = ?", (hid,))
         conn.execute("DELETE FROM habits WHERE owner_code = ?", (code,))
         conn.execute("DELETE FROM scans WHERE owner_code = ?", (code,))
+        conn.execute("DELETE FROM body_scans WHERE owner_code = ?", (code,))
         conn.execute("DELETE FROM invite_codes WHERE code = ?", (code,))
         conn.commit()
 
@@ -1882,6 +1883,386 @@ async def delete_habit(habit_id: int, session: dict = Depends(require_session)):
     return {"deleted": habit_id}
 
 
+class BatchHabitsRequest(BaseModel):
+    items: list[str] = Field(..., min_length=1, max_length=25)
+    phase: str = Field("7d", pattern="^(7d|30d|long)$")
+
+
+@app.post("/api/habits/batch")
+async def add_habits_batch(payload: BatchHabitsRequest, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    now_str = datetime.now().isoformat(timespec="seconds")
+    added = 0
+    with get_db(DB_PATH) as conn:
+        existing = {
+            r[0].strip().lower()
+            for r in conn.fetchall("SELECT title FROM habits WHERE owner_code = ?", (owner_code,))
+        }
+        for raw_item in payload.items:
+            clean = str(raw_item).strip()
+            if clean and clean.lower() not in existing:
+                conn.execute(
+                    "INSERT INTO habits (scan_id, title, phase, created_at, owner_code) VALUES (?, ?, ?, ?, ?)",
+                    (None, clean[:220], payload.phase, now_str, owner_code),
+                )
+                existing.add(clean.lower())
+                added += 1
+        conn.commit()
+    return {"added": added}
+
+
+def _build_body_system_prompt() -> str:
+    return (
+        "Bạn là chuyên gia phân tích hình thể (Physique & Posture Coach) của MOG AI, "
+        "đánh giá ảnh vóc dáng (thẳng và/hoặc nghiêng) một cách khách quan, trung thực và khoa học.\n"
+        "NGUYÊN TẮC BẮT BUỘC:\n"
+        "1. Kiểm tra chất lượng ảnh trước: nếu ảnh quá tối, mờ nhòe, cắt mất thân trên/eo, hoặc mặc áo khoác quá rộng che hoàn toàn vóc dáng khiến không thể đánh giá, "
+        "hãy đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và ghi rõ lý do trong photo_quality_note thay vì đoán mò.\n"
+        "2. Chấm điểm theo phân phối chuẩn (5.0–5.5/10 là mức trung bình phổ thông; trên 7.5/10 phải có tỉ lệ V-taper rõ, cơ bắp cân đối và mức mỡ gọn). Không khen xã giao.\n"
+        "3. Tham chiếu chuẩn thực tế theo tài liệu của hệ thống: tỉ lệ mỡ nam tối ưu để sắc nét cả mặt lẫn body là 10–12% (trên 15–16% nên ưu tiên giảm mỡ sạch/recomp), nữ tối ưu 18–22%; "
+        "protein 1.6–1.8 g/kg cân nặng; giấc ngủ 7–9h (dưới 18 tuổi 8–10h); ưu tiên tư thế trục cột sống trung tính, xử lý võng lưng (APT) + cơ chày trước (tibialis) + vai gù/cổ rùa.\n"
+        "4. AN TOÀN Y TẾ: Nếu người dùng dưới 18 tuổi, tuyệt đối KHÔNG khuyên cắt calo cực đoan, thực phẩm đốt mỡ, SARMs, steroid hay tập tạ quá tải sai kỹ thuật — ưu tiên dinh dưỡng đủ chất, giấc ngủ và kỹ thuật chuẩn.\n"
+        "5. Trả về DUY NHẤT JSON hợp lệ theo đúng cấu trúc sau (không bọc markdown):\n"
+        "{\n"
+        "  \"photo_gradable\": true,\n"
+        "  \"photo_quality_note\": \"Nhận xét ngắn về ánh sáng/góc chụp/trang phục\",\n"
+        "  \"overall_score\": 5.8,\n"
+        "  \"potential_score\": 7.8,\n"
+        "  \"potential_note\": \"Giải thích tiềm năng khung xương, tỉ lệ vai-eo và khả năng cải thiện sau 8–12 tuần\",\n"
+        "  \"estimated_body_fat_pct\": \"16–18%\",\n"
+        "  \"body_fat_category\": \"Hơi thừa mỡ / Cần siết nhẹ\",\n"
+        "  \"somatotype_frame\": \"Khung vai trung bình, eo khá gọn\",\n"
+        "  \"v_taper_rating\": \"Trung bình khá (vai/eo ước tính ~1.40)\",\n"
+        "  \"category_scores\": {\n"
+        "    \"body_fat_definition\": {\"score\": 5.5, \"comment\": \"...\"},\n"
+        "    \"v_taper_proportions\": {\"score\": 6.0, \"comment\": \"...\"},\n"
+        "    \"posture_alignment\": {\"score\": 5.2, \"comment\": \"...\"},\n"
+        "    \"upper_body_development\": {\"score\": 5.8, \"comment\": \"...\"},\n"
+        "    \"core_lower_body\": {\"score\": 5.6, \"comment\": \"...\"}\n"
+        "  },\n"
+        "  \"posture_findings\": [\n"
+        "    {\"issue\": \"Vai hơi tròn về trước (Rounded Shoulders)\", \"severity\": \"medium\", \"evidence\": \"...\", \"fix\": \"Face Pull 3x15, Wall Angels hằng ngày...\"}\n"
+        "  ],\n"
+        "  \"weak_points\": [\n"
+        "    {\"muscle_group\": \"Vai giữa (Side Delts)\", \"reason\": \"Tạo độ rộng khung vai & V-taper nhanh nhất\", \"priority_exercises\": [\"Lateral Raise 4x12-15\", \"Cable Lateral Raise 3x15\"]}\n"
+        "  ],\n"
+        "  \"nutrition_targets\": {\n"
+        "    \"phase\": \"Body Recomp / Giảm mỡ sạch\",\n"
+        "    \"calories_note\": \"Thâm hụt nhẹ 250–350 kcal/ngày dưới TDEE\",\n"
+        "    \"protein_g_note\": \"1.6–1.8 g/kg cân nặng/ngày\",\n"
+        "    \"hydration_sleep_note\": \"Uống 2.5–3L nước, ngủ đủ 7–9h trước 23h30\"\n"
+        "  },\n"
+        "  \"roadmap_8_12_weeks\": {\n"
+        "    \"phase_1_4w\": [\"...\"],\n"
+        "    \"phase_5_8w\": [\"...\"],\n"
+        "    \"phase_9_12w\": [\"...\"]\n"
+        "  },\n"
+        "  \"safety_notes\": [\"...\"]\n"
+        "}"
+    )
+
+
+@app.post("/api/body/analyze")
+async def analyze_body(
+    front_image: UploadFile = File(..., description="Ảnh vóc dáng góc thẳng (bắt buộc)"),
+    side_image: Optional[UploadFile] = File(None, description="Ảnh vóc dáng góc nghiêng 90° (tùy chọn)"),
+    age: int = Form(19, ge=10, le=90),
+    gender: str = Form("nam"),
+    height_cm: float = Form(172.0, ge=100, le=230),
+    weight_kg: float = Form(65.0, ge=25, le=250),
+    training_env: str = Form("gym"),
+    days_per_week: int = Form(4, ge=2, le=6),
+    goal: str = Form("Tăng cơ V-taper & giữ mức mỡ gọn 10–12%"),
+    session: dict = Depends(require_session),
+):
+    if session["role"] == "guest":
+        if session["used_scans"] >= session["max_scans"]:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của đường dẫn này.",
+            )
+
+    owner_code = session["code"]
+    front_bytes = None
+    side_bytes = None
+    parts = None
+    try:
+        if front_image.content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(status_code=400, detail="Ảnh thẳng chỉ hỗ trợ JPG, PNG hoặc WebP.")
+        front_bytes = await front_image.read()
+        if len(front_bytes) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(status_code=400, detail="Ảnh thẳng vượt quá 10MB.")
+
+        parts = [types.Part.from_bytes(data=front_bytes, mime_type=front_image.content_type)]
+        has_side = False
+        if side_image and side_image.filename:
+            if side_image.content_type not in ALLOWED_IMAGE_TYPES:
+                raise HTTPException(status_code=400, detail="Ảnh nghiêng chỉ hỗ trợ JPG, PNG hoặc WebP.")
+            side_bytes = await side_image.read()
+            if len(side_bytes) > MAX_FILE_SIZE_BYTES:
+                raise HTTPException(status_code=400, detail="Ảnh nghiêng vượt quá 10MB.")
+            if side_bytes:
+                parts.append(types.Part.from_bytes(data=side_bytes, mime_type=side_image.content_type))
+                has_side = True
+
+        bmi = round(weight_kg / ((height_cm / 100.0) ** 2), 1)
+        env_label = "Phòng Gym đầy đủ thiết bị" if training_env == "gym" else "Tại nhà (Bodyweight / Tạ đơn)"
+        user_context = (
+            f"Hãy phân tích vóc dáng & tư thế dựa trên {'2 ảnh (ảnh 1: góc thẳng, ảnh 2: góc nghiêng)' if has_side else '1 ảnh góc thẳng (chưa có ảnh góc nghiêng)'}.\n"
+            f"- Độ tuổi: {age}\n"
+            f"- Giới tính: {gender}\n"
+            f"- Chiều cao: {height_cm:.1f} cm | Cân nặng: {weight_kg:.1f} kg | BMI: {bmi}\n"
+            f"- Môi trường tập: {env_label} | Số buổi/tuần: {days_per_week} buổi\n"
+            f"- Mục tiêu ưu tiên: {goal}\n\n"
+            "Hãy ước tính % mỡ, nhận xét tỉ lệ V-taper (vai/eo), soi các lỗi tư thế thực tế (APT/võng lưng, vai gù, cổ rùa, lệch vai), "
+            "chỉ rõ 3–4 nhóm cơ yếu cần ưu tiên tập và đưa lộ trình 8–12 tuần cụ thể phù hợp môi trường tập & độ tuổi. "
+            "Trả về DUY NHẤT JSON hợp lệ."
+        )
+        parts.append(user_context)
+
+        client = get_gemini_client()
+        primary_model = get_model_name()
+        candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+        system_instruction = _build_body_system_prompt()
+
+        last_error = None
+        result = None
+        used_model = primary_model
+
+        for idx, model_name in enumerate(candidate_models):
+            attempts = 2 if idx == 0 else 1
+            for attempt in range(attempts):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=parts,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            response_mime_type="application/json",
+                            temperature=0.2,
+                        ),
+                    )
+                    raw_text = (response.text or "").strip()
+                    result = json.loads(raw_text)
+                    used_model = model_name
+                    break
+                except json.JSONDecodeError as exc:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Gemini ({model_name}) trả về JSON không hợp lệ: {exc}",
+                    )
+                except Exception as exc:
+                    last_error = exc
+                    err_str = str(exc)
+                    if "404" in err_str or "NOT_FOUND" in err_str:
+                        break
+                    if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                        await asyncio.sleep(1.5)
+                        continue
+                    break
+            if result is not None:
+                break
+
+        if result is None:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Các model Gemini đều đang quá tải tạm thời. Vui lòng thử lại sau vài giây. Chi tiết: {last_error}",
+            )
+
+        scan_id = f"body_{uuid.uuid4().hex[:10]}"
+        created_at = datetime.now().isoformat(timespec="seconds")
+
+        # Privacy rule: NEVER save guest photos to disk or DB
+        front_url = None
+        side_url = None
+        if session["role"] == "admin":
+            front_ext = EXT_BY_MIME.get(front_image.content_type, ".jpg")
+            front_filename = f"{scan_id}_front{front_ext}"
+            (UPLOADS_DIR / front_filename).write_bytes(front_bytes)
+            front_url = f"/uploads/{front_filename}"
+            if has_side and side_bytes:
+                side_ext = EXT_BY_MIME.get(side_image.content_type, ".jpg")
+                side_filename = f"{scan_id}_side{side_ext}"
+                (UPLOADS_DIR / side_filename).write_bytes(side_bytes)
+                side_url = f"/uploads/{side_filename}"
+
+        front_bytes = None
+        side_bytes = None
+        parts = None
+        gc.collect()
+
+        photo_gradable = bool(result.get("photo_gradable", True))
+        if not photo_gradable:
+            overall_score = 0.0
+            potential_score = 0.0
+        else:
+            overall_score = float(result.get("overall_score", 0.0))
+            potential_score = float(result.get("potential_score", min(9.5, round(overall_score + 1.2, 1))))
+            if potential_score < overall_score:
+                potential_score = overall_score
+
+        estimated_bf = str(result.get("estimated_body_fat_pct", "Chưa xác định"))[:40]
+        result["photo_gradable"] = photo_gradable
+        result["scan_id"] = scan_id
+        result["created_at"] = created_at
+        result["used_model"] = used_model
+        result["overall_score"] = round(overall_score, 1)
+        result["potential_score"] = round(potential_score, 1)
+        result["height_cm"] = height_cm
+        result["weight_kg"] = weight_kg
+        result["bmi"] = bmi
+        result["age"] = age
+        result["gender"] = gender
+        result["training_env"] = training_env
+        result["days_per_week"] = days_per_week
+        result["goal"] = goal
+        result["front_image_url"] = front_url
+        result["side_image_url"] = side_url
+
+        with get_db(DB_PATH) as conn:
+            conn.execute(
+                """
+                INSERT INTO body_scans (
+                    id, created_at, age, gender, height_cm, weight_kg, goal,
+                    overall_score, potential_score, estimated_bf_pct, used_model,
+                    front_image_url, side_image_url, result_json, owner_code
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    created_at,
+                    age,
+                    gender,
+                    height_cm,
+                    weight_kg,
+                    goal,
+                    overall_score,
+                    potential_score,
+                    estimated_bf,
+                    used_model,
+                    front_url,
+                    side_url,
+                    json.dumps(result, ensure_ascii=False),
+                    owner_code,
+                ),
+            )
+            if session["role"] == "guest":
+                conn.execute(
+                    "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
+                    (owner_code,),
+                )
+                q_row = conn.fetchone(
+                    "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
+                    (owner_code,),
+                )
+                if q_row:
+                    result["quota"] = {
+                        "used_scans": int(q_row[0]),
+                        "max_scans": int(q_row[1]),
+                        "remaining_scans": max(0, int(q_row[1]) - int(q_row[0])),
+                    }
+            conn.commit()
+
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Lỗi khi phân tích hình thể trên máy chủ: {exc}"},
+        )
+    finally:
+        del front_bytes, side_bytes, parts
+        gc.collect()
+
+
+@app.get("/api/body/scans")
+async def list_body_scans(session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    with get_db(DB_PATH) as conn:
+        rows = conn.fetchall(
+            """
+            SELECT id, created_at, age, gender, height_cm, weight_kg, goal,
+                   overall_score, potential_score, estimated_bf_pct, used_model,
+                   front_image_url, side_image_url
+            FROM body_scans
+            WHERE owner_code = ?
+            ORDER BY created_at DESC
+            """,
+            (owner_code,),
+        )
+    return [dict(r) for r in rows]
+
+
+@app.get("/api/body/scans/{scan_id}")
+async def get_body_scan(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
+            "SELECT result_json FROM body_scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
+        )
+    if not row:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi phân tích Body này.")
+    return json.loads(row[0])
+
+
+@app.delete("/api/body/scans/{scan_id}")
+async def delete_body_scan(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
+            "SELECT front_image_url, side_image_url FROM body_scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi Body để xóa.")
+        conn.execute("DELETE FROM body_scans WHERE id = ? AND owner_code = ?", (scan_id, owner_code))
+        conn.commit()
+    for url in row:
+        if url:
+            file_path = UPLOADS_DIR / Path(url).name
+            if file_path.exists():
+                file_path.unlink(missing_ok=True)
+    return {"deleted": scan_id}
+
+
+@app.post("/api/habits/from-body-scan/{scan_id}")
+async def import_habits_from_body_scan(scan_id: str, session: dict = Depends(require_session)):
+    owner_code = session["code"]
+    with get_db(DB_PATH) as conn:
+        row = conn.fetchone(
+            "SELECT result_json FROM body_scans WHERE id = ? AND owner_code = ?",
+            (scan_id, owner_code),
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy lần phân tích Body này.")
+        data = json.loads(row[0])
+        roadmap = data.get("roadmap_8_12_weeks", {}) or {}
+        existing = {
+            r[0].strip().lower()
+            for r in conn.fetchall("SELECT title FROM habits WHERE owner_code = ?", (owner_code,))
+        }
+        now_str = datetime.now().isoformat(timespec="seconds")
+        added = 0
+        for phase_key, phase_label in [
+            ("phase_1_4w", "7d"),
+            ("phase_5_8w", "30d"),
+            ("phase_9_12w", "long"),
+        ]:
+            for item in roadmap.get(phase_key, []) or []:
+                clean = f"[Body] {str(item).strip()}"
+                if clean and clean.lower() not in existing:
+                    conn.execute(
+                        "INSERT INTO habits (scan_id, title, phase, created_at, owner_code) VALUES (?, ?, ?, ?, ?)",
+                        (scan_id, clean[:220], phase_label, now_str, owner_code),
+                    )
+                    existing.add(clean.lower())
+                    added += 1
+        conn.commit()
+    return {"added": added}
+
+
 @app.get("/uploads/{filename}")
 async def serve_protected_upload(filename: str, session: dict = Depends(require_session)):
     safe_name = Path(filename).name
@@ -1896,6 +2277,15 @@ async def serve_protected_upload(filename: str, session: dict = Depends(require_
             """,
             (owner_code, expected_url, expected_url),
         )
+        if not row:
+            row = conn.fetchone(
+                """
+                SELECT 1 FROM body_scans
+                WHERE owner_code = ? AND (front_image_url = ? OR side_image_url = ?)
+                LIMIT 1
+                """,
+                (owner_code, expected_url, expected_url),
+            )
     if not row:
         raise HTTPException(status_code=403, detail="Bạn không có quyền xem ảnh này.")
     file_path = UPLOADS_DIR / safe_name

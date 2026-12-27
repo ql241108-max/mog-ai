@@ -206,6 +206,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.classList.add("active");
     const target = btn.dataset.tab;
     document.getElementById(`tab-${target}`).classList.add("active");
+    if (target === "body" && typeof initBodyTabOnOpen === "function") initBodyTabOnOpen();
     if (target === "history") loadHistory();
     if (target === "habits") loadHabits();
     if (target === "videos") loadVideoLibrary();
@@ -2472,3 +2473,607 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
 
   applyTheme(currentTheme, false);
 })();
+
+// ==================== BODY & TRAINING SEPARATED MODULE ====================
+const BODY_CATEGORY_LABELS = {
+  body_fat_definition: "Tỉ lệ mỡ & Độ nét cơ",
+  v_taper_proportions: "Tỉ lệ V-Taper (Vai / Eo)",
+  posture_alignment: "Tư thế & Trục cột sống",
+  upper_body_development: "Phát triển thân trên",
+  core_lower_body: "Core & Thân dưới",
+};
+
+let bodyFrontFileObj = null;
+let bodySideFileObj = null;
+let latestBodyResult = null;
+let _bodyTabInitialized = false;
+
+function switchBodySubtab(subId) {
+  document.querySelectorAll(".body-subtab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.bodySubtab === subId);
+  });
+  document.querySelectorAll(".body-subpanel").forEach((p) => {
+    p.classList.toggle("active", p.id === `body-sub-${subId}`);
+  });
+  if (subId === "history") loadBodyHistory();
+}
+
+document.querySelectorAll(".body-subtab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => switchBodySubtab(btn.dataset.bodySubtab));
+});
+
+// Body goal chips
+function syncBodyGoalChips() {
+  const input = document.getElementById("bodyGoalInput");
+  if (!input) return;
+  const selected = input.value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  document.querySelectorAll("#bodyGoalChips .goal-chip").forEach((chip) => {
+    const val = (chip.dataset.bgoal || "").trim().toLowerCase();
+    chip.classList.toggle("active", selected.includes(val));
+  });
+}
+
+document.querySelectorAll("#bodyGoalChips .goal-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const input = document.getElementById("bodyGoalInput");
+    const val = (chip.dataset.bgoal || "").trim();
+    if (!input || !val) return;
+    const parts = input.value.split(",").map((s) => s.trim()).filter(Boolean);
+    const idx = parts.findIndex((p) => p.toLowerCase() === val.toLowerCase());
+    if (idx >= 0) parts.splice(idx, 1);
+    else parts.push(val);
+    input.value = parts.join(", ");
+    syncBodyGoalChips();
+  });
+});
+document.getElementById("bodyGoalInput")?.addEventListener("input", syncBodyGoalChips);
+
+// Body photo file inputs
+function bindBodyPhotoInput(inputId, previewId, wrapId, isFront) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const compressed = await compressImageFile(file, 1024, 0.85);
+    if (isFront) bodyFrontFileObj = compressed;
+    else bodySideFileObj = compressed;
+    const img = document.getElementById(previewId);
+    const wrap = document.getElementById(wrapId);
+    if (img && wrap) {
+      img.src = URL.createObjectURL(compressed);
+      wrap.style.display = "block";
+    }
+  });
+}
+bindBodyPhotoInput("bodyFrontInput", "bodyFrontPreview", "bodyFrontPreviewWrap", true);
+bindBodyPhotoInput("bodySideInput", "bodySidePreview", "bodySidePreviewWrap", false);
+
+function renderBodyResults(data) {
+  latestBodyResult = data;
+  const resBox = document.getElementById("bodyResults");
+  if (!resBox) return;
+  resBox.style.display = "block";
+
+  const score = Number(data.overall_score || 0);
+  const pot = Number(data.potential_score || 0);
+  const delta = Math.max(0, pot - score);
+  document.getElementById("bodyOverallScore").textContent = score.toFixed(1);
+  document.getElementById("bodyPotentialScore").textContent = pot.toFixed(1);
+  document.getElementById("bodyPotentialDelta").textContent = delta > 0 ? `+${delta.toFixed(1)} TIỀM NĂNG` : "TIỀM NĂNG";
+  document.getElementById("bodyPotentialNote").textContent = data.potential_note || "";
+  document.getElementById("bodyPhotoNote").textContent = data.photo_quality_note || "";
+
+  // Summary KPIs
+  const statsEl = document.getElementById("bodySummaryStats");
+  statsEl.innerHTML = `
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">% Mỡ ước tính</div>
+      <div class="body-kpi-val">${_escHtml(data.estimated_body_fat_pct || "—")}</div>
+      <div class="body-kpi-sub">${_escHtml(data.body_fat_category || "Mốc tối ưu Nam: 10–12%")}</div>
+    </div>
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">Tỉ lệ V-Taper</div>
+      <div class="body-kpi-val" style="font-size:1.02rem">${_escHtml(data.v_taper_rating || "—")}</div>
+      <div class="body-kpi-sub">${_escHtml(data.somatotype_frame || "")}</div>
+    </div>
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">Chỉ số cơ bản</div>
+      <div class="body-kpi-val">BMI ${Number(data.bmi || 0).toFixed(1)}</div>
+      <div class="body-kpi-sub">${_escHtml(data.height_cm || "-")} cm • ${_escHtml(data.weight_kg || "-")} kg</div>
+    </div>
+  `;
+
+  // 5 Categories
+  const catGrid = document.getElementById("bodyCategoryGrid");
+  catGrid.innerHTML = "";
+  const cats = data.category_scores || {};
+  Object.keys(BODY_CATEGORY_LABELS).forEach((key) => {
+    const item = cats[key] || { score: 0, comment: "Chưa có dữ liệu" };
+    const sc = Number(item.score || 0);
+    const pct = Math.max(0, Math.min(100, sc * 10));
+    const div = document.createElement("div");
+    div.className = "cat-item";
+    div.innerHTML = `
+      <div class="cat-head">
+        <strong>${BODY_CATEGORY_LABELS[key]}</strong>
+        <span style="font-weight:800;color:var(--accent-2)">${sc.toFixed(1)} / 10</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <p class="cat-desc">${_escHtml(item.comment || "")}</p>
+    `;
+    catGrid.appendChild(div);
+  });
+
+  // Posture findings
+  const postureEl = document.getElementById("bodyPostureList");
+  const findings = Array.isArray(data.posture_findings) ? data.posture_findings : [];
+  if (!findings.length) {
+    postureEl.innerHTML = `<p style="color:var(--muted);margin:0">Chưa phát hiện lỗi tư thế nghiêm trọng trên ảnh.</p>`;
+  } else {
+    postureEl.innerHTML = findings.map((f) => {
+      const sev = String(f.severity || "medium").toLowerCase();
+      const sevCls = sev === "high" ? "status-revoked" : (sev === "low" ? "status-bound" : "status-unused");
+      return `
+        <div class="body-finding-card">
+          <div class="body-finding-head">
+            <strong>${_escHtml(f.issue || "")}</strong>
+            <span class="badge ${sevCls}">${_escHtml(sev.toUpperCase())}</span>
+          </div>
+          <div style="font-size:0.83rem;color:var(--muted);margin-bottom:6px">${_escHtml(f.evidence || "")}</div>
+          <div style="font-size:0.84rem;color:#86efac"><strong>Khắc phục:</strong> ${_escHtml(f.fix || "")}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Weak muscle groups
+  const weakEl = document.getElementById("bodyWeakPointsList");
+  const weaks = Array.isArray(data.weak_points) ? data.weak_points : [];
+  if (!weaks.length) {
+    weakEl.innerHTML = `<p style="color:var(--muted);margin:0">Các nhóm cơ tương đối cân đối.</p>`;
+  } else {
+    weakEl.innerHTML = weaks.map((w) => `
+      <div class="body-finding-card">
+        <strong>${_escHtml(w.muscle_group || "")}</strong>
+        <div style="font-size:0.83rem;color:var(--muted);margin:4px 0 6px">${_escHtml(w.reason || "")}</div>
+        ${Array.isArray(w.priority_exercises) && w.priority_exercises.length
+          ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${w.priority_exercises.map((ex) => `<span class="pill">${_escHtml(ex)}</span>`).join("")}</div>`
+          : ""}
+      </div>
+    `).join("");
+  }
+
+  // Nutrition targets
+  const nutEl = document.getElementById("bodyNutritionBox");
+  const nut = data.nutrition_targets || {};
+  nutEl.innerHTML = `
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">Giai đoạn</div>
+      <div class="body-kpi-val" style="font-size:1rem">${_escHtml(nut.phase || "—")}</div>
+      <div class="body-kpi-sub">${_escHtml(nut.calories_note || "")}</div>
+    </div>
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">Protein mục tiêu</div>
+      <div class="body-kpi-val" style="font-size:1rem">${_escHtml(nut.protein_g_note || "1.6–1.8 g/kg")}</div>
+      <div class="body-kpi-sub">Ưu tiên đạm sạch từ thực phẩm tự nhiên</div>
+    </div>
+    <div class="body-kpi-card">
+      <div class="body-kpi-lbl">Nước & Giấc ngủ</div>
+      <div class="body-kpi-val" style="font-size:1rem">Phục hồi cơ</div>
+      <div class="body-kpi-sub">${_escHtml(nut.hydration_sleep_note || "")}</div>
+    </div>
+  `;
+
+  // Roadmap 8-12 weeks
+  const roadEl = document.getElementById("bodyRoadmapGrid");
+  const road = data.roadmap_8_12_weeks || {};
+  const cols = [
+    { title: "Tuần 1 – 4 (Nền tảng & Tư thế)", items: road.phase_1_4w || [] },
+    { title: "Tuần 5 – 8 (Tăng tạ & V-Taper)", items: road.phase_5_8w || [] },
+    { title: "Tuần 9 – 12 (Siết nét & Tối ưu)", items: road.phase_9_12w || [] },
+  ];
+  roadEl.innerHTML = cols.map((c) => `
+    <div class="plan-col">
+      <h3>${c.title}</h3>
+      <ul>${c.items.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
+    </div>
+  `).join("");
+
+  // Safety notes
+  const safetyEl = document.getElementById("bodySafetyNotes");
+  const notes = Array.isArray(data.safety_notes) ? data.safety_notes : [];
+  if (notes.length) {
+    safetyEl.style.display = "block";
+    safetyEl.innerHTML = `<strong>Lưu ý an toàn tập luyện & sức khỏe:</strong><ul>${notes.map((n) => `<li>${_escHtml(n)}</li>`).join("")}</ul>`;
+  } else {
+    safetyEl.style.display = "none";
+  }
+}
+
+document.getElementById("bodyAnalyzeForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById("bodyErrorBox");
+  const btn = document.getElementById("bodySubmitBtn");
+  errBox.style.display = "none";
+  if (!bodyFrontFileObj) {
+    errBox.textContent = "Vui lòng tải ít nhất 1 ảnh vóc dáng góc thẳng để AI phân tích.";
+    errBox.style.display = "block";
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Gemini đang phân tích hình thể & tư thế...";
+  try {
+    const fd = new FormData();
+    fd.append("front_image", bodyFrontFileObj, "body_front.jpg");
+    if (bodySideFileObj) fd.append("side_image", bodySideFileObj, "body_side.jpg");
+    fd.append("age", document.getElementById("bodyAgeInput").value || "19");
+    fd.append("gender", document.getElementById("bodyGenderInput").value || "nam");
+    fd.append("height_cm", document.getElementById("bodyHeightInput").value || "172");
+    fd.append("weight_kg", document.getElementById("bodyWeightInput").value || "65");
+    fd.append("training_env", document.getElementById("bodyEnvInput").value || "gym");
+    fd.append("days_per_week", document.getElementById("bodyDaysInput").value || "4");
+    fd.append("goal", document.getElementById("bodyGoalInput").value.trim() || "Tăng cơ V-taper");
+
+    const res = await fetch("/api/body/analyze", { method: "POST", body: fd });
+    const data = await parseApiResponse(res, "Không thể phân tích ảnh Body");
+    if (data.quota && currentSession && currentSession.role === "guest") {
+      currentSession.used_scans = data.quota.used_scans;
+      currentSession.max_scans = data.quota.max_scans;
+      currentSession.remaining_scans = data.quota.remaining_scans;
+      updateSessionHeader(currentSession);
+    }
+    renderBodyResults(data);
+    document.getElementById("bodyResults")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Phân tích Hình thể & Lộ trình bằng Gemini";
+  }
+});
+
+document.getElementById("syncBodyHabitsBtn")?.addEventListener("click", async (ev) => {
+  if (!latestBodyResult?.scan_id) return;
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/habits/from-body-scan/${latestBodyResult.scan_id}`, { method: "POST" });
+    const data = await parseApiResponse(res, "Không thể đồng bộ lộ trình Body");
+    btn.textContent = `Đã thêm ${data.added} mục vào Checklist!`;
+    setTimeout(() => { btn.textContent = "+ Đưa lộ trình Body vào Checklist"; btn.disabled = false; }, 2200);
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+  }
+});
+
+// ==================== BODY CALCULATOR (0 API, INSTANT) ====================
+const CALC_STORAGE_KEY = "mog_body_calc_v1";
+let _latestCalcHabits = [];
+
+function computeBodyCalculator(save = true) {
+  const gender = document.getElementById("calcGender")?.value || "nam";
+  const age = Math.max(12, Math.min(85, Number(document.getElementById("calcAge")?.value || 19)));
+  const height = Math.max(120, Math.min(225, Number(document.getElementById("calcHeight")?.value || 172)));
+  const weight = Math.max(30, Math.min(200, Number(document.getElementById("calcWeight")?.value || 65)));
+  const activity = Number(document.getElementById("calcActivity")?.value || 1.55);
+  const goal = document.getElementById("calcGoal")?.value || "recomp";
+  const neck = Math.max(25, Number(document.getElementById("calcNeck")?.value || 37));
+  const waist = Math.max(50, Number(document.getElementById("calcWaist")?.value || 78));
+  const hip = Math.max(60, Number(document.getElementById("calcHip")?.value || 92));
+
+  const hipWrap = document.getElementById("calcHipWrap");
+  if (hipWrap) hipWrap.style.display = gender === "nu" ? "block" : "none";
+
+  if (save) {
+    try {
+      localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify({ gender, age, height, weight, activity, goal, neck, waist, hip }));
+    } catch {}
+  }
+
+  const bmi = weight / ((height / 100) ** 2);
+  let bmiNote = "Cân đối";
+  if (bmi < 18.5) bmiNote = "Thiếu cân — ưu tiên tăng cơ sạch";
+  else if (bmi >= 25) bmiNote = "Thừa cân — ưu tiên giảm mỡ";
+  else if (bmi >= 23) bmiNote = "Hơi cao (chuẩn châu Á)";
+
+  // US Navy Body Fat %
+  let bfPct = null;
+  if (gender === "nam" && waist > neck) {
+    bfPct = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(height)) - 450;
+  } else if (gender === "nu" && waist + hip > neck) {
+    bfPct = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.221 * Math.log10(height)) - 450;
+  }
+  if (bfPct !== null) bfPct = Math.max(4, Math.min(50, bfPct));
+  let bfStatus = "Nhập đủ vòng cổ & eo để tính";
+  if (bfPct !== null) {
+    if (gender === "nam") {
+      if (bfPct <= 12.5) bfStatus = "Đạt chuẩn nét (10–12% theo tài liệu)";
+      else if (bfPct <= 15.5) bfStatus = "Khá gọn — có thể Recomp/siết nhẹ";
+      else bfStatus = "Trên 15–16% — nên giảm mỡ để sắc nét mặt & body";
+    } else {
+      if (bfPct <= 22) bfStatus = "Chuẩn gọn & săn chắc (18–22%)";
+      else if (bfPct <= 26) bfStatus = "Trung bình — nên Recomp";
+      else bfStatus = "Nên thâm hụt nhẹ kết hợp tập kháng lực";
+    }
+  }
+
+  // Mifflin-St Jeor BMR & TDEE
+  const bmr = 10 * weight + 6.25 * height - 5 * age + (gender === "nam" ? 5 : -161);
+  const tdee = bmr * activity;
+  const adj = goal === "cut" ? (age < 18 ? -200 : -400) : (goal === "bulk" ? 250 : -150);
+  const targetKcal = Math.max(1350, Math.round(tdee + adj));
+
+  // Macros grounded in 1.6-1.8 g/kg protein from user's docs
+  const proteinMin = Math.round(weight * 1.6);
+  const proteinMax = Math.round(weight * 1.8);
+  const proteinMid = Math.round(weight * 1.7);
+  const fatG = Math.round(weight * 0.85);
+  const carbG = Math.max(80, Math.round((targetKcal - proteinMid * 4 - fatG * 9) / 4));
+  const waterL = (weight * 0.038).toFixed(1);
+  const sleepGoal = age < 18 ? "8–10 giờ/đêm (dưới 18t)" : "7–9 giờ/đêm (22h–23h30)";
+
+  _latestCalcHabits = [
+    `[Dinh dưỡng] Ăn đủ ${proteinMin}–${proteinMax}g Protein/ngày (~${targetKcal} kcal)`,
+    `[Dinh dưỡng] Uống đủ ${waterL}L nước sạch & dừng ăn trước ngủ 2–3h`,
+    `[Phục hồi] Ngủ đủ ${sleepGoal} và đi bộ 10–15 phút sau bữa ăn`,
+  ];
+
+  const out = document.getElementById("calcResultsArea");
+  if (!out) return;
+  out.innerHTML = `
+    <div class="body-kpi-grid">
+      <div class="body-kpi-card">
+        <div class="body-kpi-lbl">Calo mục tiêu / ngày</div>
+        <div class="body-kpi-val">${targetKcal} kcal</div>
+        <div class="body-kpi-sub">BMR: ${Math.round(bmr)} • TDEE: ${Math.round(tdee)} kcal</div>
+      </div>
+      <div class="body-kpi-card">
+        <div class="body-kpi-lbl">% Mỡ (US Navy)</div>
+        <div class="body-kpi-val">${bfPct !== null ? bfPct.toFixed(1) + "%" : "—"}</div>
+        <div class="body-kpi-sub">${bfStatus}</div>
+      </div>
+      <div class="body-kpi-card">
+        <div class="body-kpi-lbl">Protein (1.6–1.8 g/kg)</div>
+        <div class="body-kpi-val">${proteinMin}–${proteinMax} g</div>
+        <div class="body-kpi-sub">Carb ~${carbG}g • Fat ~${fatG}g / ngày</div>
+      </div>
+      <div class="body-kpi-card">
+        <div class="body-kpi-lbl">BMI & Phục hồi</div>
+        <div class="body-kpi-val">BMI ${bmi.toFixed(1)}</div>
+        <div class="body-kpi-sub">${bmiNote} • Nước ${waterL}L • Ngủ ${sleepGoal}</div>
+      </div>
+    </div>
+    ${age < 18 ? `<div class="protocol-age-notice" style="margin-top:12px">⚠️ Bạn đang dưới 18 tuổi: hệ thống đã tự động giới hạn mức thâm hụt nhẹ tối đa -200 kcal để không ảnh hưởng phát triển chiều cao & nội tiết. Ưu tiên ăn đủ đạm và ngủ 8–10h/đêm.</div>` : ""}
+  `;
+}
+
+["calcGender", "calcAge", "calcHeight", "calcWeight", "calcActivity", "calcGoal", "calcNeck", "calcWaist", "calcHip"].forEach((id) => {
+  const el = document.getElementById(id);
+  el?.addEventListener("input", () => computeBodyCalculator(true));
+  el?.addEventListener("change", () => computeBodyCalculator(true));
+});
+
+document.getElementById("syncCalcHabitsBtn")?.addEventListener("click", async (ev) => {
+  if (!_latestCalcHabits.length) computeBodyCalculator(false);
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/habits/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: _latestCalcHabits, phase: "7d" }),
+    });
+    const data = await parseApiResponse(res, "Không thể thêm vào Checklist");
+    btn.textContent = `Đã thêm ${data.added} mục vào Checklist!`;
+    setTimeout(() => { btn.textContent = "+ Đưa mục tiêu dinh dưỡng vào Checklist"; btn.disabled = false; }, 2200);
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+  }
+});
+
+// ==================== WORKOUT & POSTURE PLANNER (0 API) ====================
+let _latestWorkoutHabits = [];
+
+function buildWorkoutPlan() {
+  const env = document.getElementById("wkEnv")?.value || "gym";
+  const days = Number(document.getElementById("wkDays")?.value || 4);
+  const posture = document.getElementById("wkPosture")?.value || "all";
+
+  const postureDrills = {
+    apt: [
+      "Glute Bridge / Hip Thrust giữ đỉnh 2s: 3×15 (sửa APT võng lưng)",
+      "Dead Bug thở chậm ép thắt lưng sát sàn: 3×12/bên",
+      "Giãn cơ gập hông (Hip Flexor Stretch): 2×45s/bên",
+      "Tibialis Raises tựa tường: 3×20 (tăng ổn định cổ chân & khớp gối)",
+    ],
+    upper: [
+      "Face Pull / Band Pull-Apart xoay ngoài vai: 3×15 (chống vai gù)",
+      "Wall Angels trượt tay sát tường: 3×12 (mở ngực, thẳng lưng trên)",
+      "Chin Tucks cằm thu ngang 5s: 3×12 (sửa cổ rùa Forward Head)",
+    ],
+  };
+  const selectedPosture = posture === "apt"
+    ? postureDrills.apt
+    : posture === "upper"
+      ? postureDrills.upper
+      : [...postureDrills.apt.slice(0, 2), ...postureDrills.upper.slice(0, 2), postureDrills.apt[3]];
+
+  const gymSplits = {
+    3: [
+      { day: "Buổi 1 — Full Body A (Ưu tiên Vai & Lưng xô)", ex: ["Incline Dumbbell Press: 4×8–10", "Weighted Pull-Up / Lat Pulldown: 4×8–10", "Cable Lateral Raise (Vai giữa V-taper): 4×12–15", "Romanian Deadlift: 3×10", "Hanging Leg Raise: 3×12"] },
+      { day: "Buổi 2 — Full Body B (Độ dày lưng & Chân)", ex: ["Overhead Press (Tạ đơn/Đòn): 4×8–10", "Chest-Supported Row: 4×10–12", "Barbell / Goblet Squat: 4×8–10", "Dumbbell Lateral Raise: 4×15", "Hammer Curl + Triceps Pushdown: 3×12"] },
+      { day: "Buổi 3 — Full Body C (Khung vai & Cân đối)", ex: ["Weighted Dip / Flat Dumbbell Press: 3×10", "Wide-Grip Lat Pulldown: 4×10–12", "Rear Delt Fly (Vai sau): 4×15", "Bulgarian Split Squat: 3×10/chân", "Plank siết mông & bụng: 3×45s"] },
+    ],
+    4: [
+      { day: "Buổi 1 — Upper A (V-Taper: Ngực trên & Vai giữa)", ex: ["Incline Dumbbell Press: 4×8–10", "Wide-Grip Pull-Up / Lat Pulldown: 4×8–10", "Cable Lateral Raise: 4×12–15", "Seated Cable Row: 3×10–12", "Face Pull: 3×15"] },
+      { day: "Buổi 2 — Lower A (Chân, Mông & Core)", ex: ["Squat / Leg Press: 4×8–10", "Romanian Deadlift: 3×10", "Walking Lunges: 3×12/chân", "Standing Calf Raise + Tibialis Raise: 3×15–20", "Dead Bug / Cable Crunch: 3×15"] },
+      { day: "Buổi 3 — Upper B (Độ rộng xô & Tay)", ex: ["Overhead Dumbbell Press: 4×8–10", "Chest-Supported Row: 4×10", "Dumbbell Lateral Raise: 4×15", "Incline Curl + Overhead Triceps Ext: 3×12", "Rear Delt Fly: 3×15"] },
+      { day: "Buổi 4 — Lower B + Cardio giảm Bloat", ex: ["Hip Thrust / Glute Bridge: 4×10–12", "Bulgarian Split Squat: 3×10/chân", "Leg Curl: 3×12", "Đi bộ dốc Incline Walk (12% / 4.5 km/h): 20 phút"] },
+    ],
+    5: [
+      { day: "Buổi 1 — Push (Ngực trên, Vai giữa, Tay sau)", ex: ["Incline Dumbbell Press: 4×8–10", "Overhead Press: 3×8–10", "Cable Lateral Raise: 4×15", "Cable Fly: 3×12", "Triceps Pushdown: 3×12"] },
+      { day: "Buổi 2 — Pull (Xô rộng, Vai sau, Tay trước)", ex: ["Pull-Up / Lat Pulldown: 4×8–10", "Chest-Supported Row: 4×10", "Face Pull / Rear Delt Fly: 4×15", "Incline Dumbbell Curl: 3×12", "Hammer Curl: 3×12"] },
+      { day: "Buổi 3 — Legs (Chân & Sửa APT)", ex: ["Squat / Hack Squat: 4×8–10", "Romanian Deadlift: 3×10", "Hip Thrust: 3×12", "Tibialis Raise + Calf Raise: 3×20", "Hanging Leg Raise: 3×12"] },
+      { day: "Buổi 4 — Upper V-Taper (Tối ưu Vai & Xô)", ex: ["Dumbbell Lateral Raise: 5×12–15", "Wide-Grip Lat Pulldown: 4×10", "Incline Machine Press: 3×10", "Rear Delt Cable Fly: 3×15"] },
+      { day: "Buổi 5 — Lower nhẹ + Cardio & Tư thế", ex: ["Bulgarian Split Squat: 3×10/chân", "Glute Bridge: 3×15", "Plank & Dead Bug: 3×45s", "Incline Walk / Zone 2 Cardio: 25 phút"] },
+    ],
+  };
+
+  const homeSplits = {
+    3: [
+      { day: "Buổi 1 — Full Body A (Tại nhà)", ex: ["Decline / Pike Push-Up (Ngực trên & Vai): 4×10–15", "Pull-Up (xà đơn) hoặc Dumbbell Row: 4×10–12", "Dumbbell Lateral Raise (hoặc bình nước): 4×15", "Bulgarian Split Squat: 3×12/chân", "Dead Bug: 3×12/bên"] },
+      { day: "Buổi 2 — Full Body B (Tại nhà)", ex: ["Push-Up chậm kiểm soát: 4×15", "Inverted Row / Bent-Over DB Row: 4×12", "Rear Delt Raise cúi người: 4×15", "Glute Bridge 1 chân: 3×12/bên", "Plank siết bụng: 3×45s"] },
+      { day: "Buổi 3 — Full Body C + Cardio", ex: ["Pike Push-Up / DB Shoulder Press: 4×10–12", "Pull-Up / Towel Row: 4×10", "Lateral Raise: 4×15", "Squat nhảy nhẹ / Lunges: 3×15", "Đi bộ nhanh ngoài trời: 20 phút"] },
+    ],
+    4: [
+      { day: "Buổi 1 — Upper A (Đẩy & Vai giữa)", ex: ["Decline Push-Up: 4×12–15", "Pike Push-Up / DB Overhead Press: 4×10", "Dumbbell Lateral Raise: 4×15", "Diamond Push-Up: 3×12"] },
+      { day: "Buổi 2 — Lower A (Chân & APT)", ex: ["Bulgarian Split Squat: 4×12/chân", "Single-Leg RDL: 3×12/chân", "Glute Bridge giữ 2s: 4×15", "Tibialis Raise tựa tường: 3×20"] },
+      { day: "Buổi 3 — Upper B (Kéo & Vai sau)", ex: ["Pull-Up / DB Bent-Over Row: 4×10–12", "Rear Delt Fly cúi người: 4×15", "Superman Hold (Lưng dưới & giữa): 3×30s", "Bicep Curl tạ đơn / dây kháng lực: 3×12"] },
+      { day: "Buổi 4 — Core + Zone 2 Cardio", ex: ["Hollow Body / Dead Bug: 4×12", "Side Plank: 3×30s/bên", "Wall Angels + Chin Tucks: 3×12", "Đi bộ nhanh / Chạy nhẹ: 25 phút"] },
+    ],
+    5: [
+      { day: "Buổi 1 — Push (Tại nhà)", ex: ["Decline Push-Up: 4×12", "Pike Push-Up: 4×10", "Lateral Raise: 4×15", "Bench Dip: 3×12"] },
+      { day: "Buổi 2 — Pull (Tại nhà)", ex: ["Pull-Up / DB Row: 4×10–12", "Rear Delt Raise: 4×15", "Band Pull-Apart / Wall Angels: 3×15", "Hammer Curl: 3×12"] },
+      { day: "Buổi 3 — Legs & APT", ex: ["Bulgarian Split Squat: 4×12/chân", "Glute Bridge: 4×15", "Calf + Tibialis Raise: 3×20", "Dead Bug: 3×12"] },
+      { day: "Buổi 4 — V-Taper Vai & Xô", ex: ["Lateral Raise: 5×15", "Pull-Up / Inverted Row: 4×10", "Push-Up chậm: 3×15", "Rear Delt Fly: 3×15"] },
+      { day: "Buổi 5 — Cardio & Phục hồi tư thế", ex: ["Hip Flexor Stretch: 3×45s/bên", "Chin Tucks + Wall Angels: 3×12", "Đi bộ nhanh 30 phút giảm tích nước"] },
+    ],
+  };
+
+  const plan = (env === "gym" ? gymSplits : homeSplits)[days] || gymSplits[4];
+  _latestWorkoutHabits = [
+    `[Tập luyện] Hoàn thành lịch ${days} buổi/tuần (${env === "gym" ? "Gym" : "Tại nhà"}) ưu tiên V-Taper`,
+    `[Tư thế] Tập 10 phút bài bổ trợ cuối buổi: ${selectedPosture[0].split(":")[0]}`,
+    `[Vận động] Đi bộ 8.000–10.000 bước/ngày để giảm mỡ & bloat`,
+  ];
+
+  const out = document.getElementById("workoutPlanOutput");
+  if (!out) return;
+  out.innerHTML = `
+    <div class="body-wk-grid">
+      ${plan.map((d) => `
+        <div class="body-wk-day">
+          <h4>${_escHtml(d.day)}</h4>
+          <ul class="body-wk-ex-list">${d.ex.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
+        </div>
+      `).join("")}
+      <div class="body-wk-day" style="border-color:rgba(34,197,94,0.38)">
+        <h4 style="color:#86efac">✨ Bổ trợ Tư thế & Khớp (10 phút cuối buổi)</h4>
+        <ul class="body-wk-ex-list">${selectedPosture.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>
+      </div>
+    </div>
+  `;
+}
+
+["wkEnv", "wkDays", "wkPosture"].forEach((id) => {
+  document.getElementById(id)?.addEventListener("change", buildWorkoutPlan);
+});
+
+document.getElementById("syncWorkoutHabitsBtn")?.addEventListener("click", async (ev) => {
+  if (!_latestWorkoutHabits.length) buildWorkoutPlan();
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/habits/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: _latestWorkoutHabits, phase: "30d" }),
+    });
+    const data = await parseApiResponse(res, "Không thể đưa lịch tập vào Checklist");
+    btn.textContent = `Đã thêm ${data.added} mục vào Checklist!`;
+    setTimeout(() => { btn.textContent = "+ Đưa lịch tập tuần này vào Checklist"; btn.disabled = false; }, 2200);
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+  }
+});
+
+// ==================== BODY HISTORY (SEPARATE FROM FACE HISTORY) ====================
+async function loadBodyHistory() {
+  const listEl = document.getElementById("bodyHistoryList");
+  if (!listEl) return;
+  listEl.innerHTML = `<p style="color:var(--muted);margin:0">Đang tải lịch sử phân tích Body...</p>`;
+  try {
+    const res = await fetch("/api/body/scans");
+    const items = await parseApiResponse(res, "Không tải được lịch sử Body");
+    if (!items.length) {
+      listEl.innerHTML = `<p style="color:var(--muted);margin:0">Chưa có lần chấm ảnh Body nào. Hãy sang mục <strong>📸 Chấm Body AI</strong> để bắt đầu.</p>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    items.forEach((it) => {
+      const row = document.createElement("div");
+      row.className = "history-row";
+      row.innerHTML = `
+        <div>
+          <div>
+            <strong>${Number(it.overall_score || 0).toFixed(1)} / 10</strong>
+            <span style="color:#86efac;font-size:0.84rem;margin-left:6px">Tiềm năng: ${Number(it.potential_score || 0).toFixed(1)}</span>
+            <span class="pill" style="margin-left:6px">BF: ${_escHtml(it.estimated_bf_pct || "—")}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">
+            ${(it.created_at || "").replace("T", " ")} • ${_escHtml(it.height_cm || "-")}cm / ${_escHtml(it.weight_kg || "-")}kg • ${_escHtml(it.goal || "")}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-sec view-body-btn">Xem lại</button>
+          <button type="button" class="btn-sec btn-danger del-body-btn">Xóa</button>
+        </div>
+      `;
+      row.querySelector(".view-body-btn").addEventListener("click", async () => {
+        try {
+          const r = await fetch(`/api/body/scans/${it.id}`);
+          const full = await parseApiResponse(r, "Không tải được chi tiết Body");
+          renderBodyResults(full);
+          switchBodySubtab("ai");
+          document.getElementById("bodyResults")?.scrollIntoView({ behavior: "smooth" });
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+      row.querySelector(".del-body-btn").addEventListener("click", async (ev) => {
+        if (!confirm("Xóa bản ghi phân tích Body này?")) return;
+        ev.currentTarget.disabled = true;
+        try {
+          const r = await fetch(`/api/body/scans/${it.id}`, { method: "DELETE" });
+          await parseApiResponse(r, "Không thể xóa bản ghi Body");
+          loadBodyHistory();
+        } catch (err) {
+          alert(err.message);
+          ev.currentTarget.disabled = false;
+        }
+      });
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    listEl.innerHTML = `<p style="color:#fca5a5;margin:0">${_escHtml(err.message)}</p>`;
+  }
+}
+
+document.getElementById("refreshBodyHistoryBtn")?.addEventListener("click", loadBodyHistory);
+
+function initBodyTabOnOpen() {
+  if (_bodyTabInitialized) return;
+  _bodyTabInitialized = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CALC_STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      if (saved.gender) document.getElementById("calcGender").value = saved.gender;
+      if (saved.age) document.getElementById("calcAge").value = saved.age;
+      if (saved.height) document.getElementById("calcHeight").value = saved.height;
+      if (saved.weight) document.getElementById("calcWeight").value = saved.weight;
+      if (saved.activity) document.getElementById("calcActivity").value = String(saved.activity);
+      if (saved.goal) document.getElementById("calcGoal").value = saved.goal;
+      if (saved.neck) document.getElementById("calcNeck").value = saved.neck;
+      if (saved.waist) document.getElementById("calcWaist").value = saved.waist;
+      if (saved.hip) document.getElementById("calcHip").value = saved.hip;
+    }
+  } catch {}
+  syncBodyGoalChips();
+  computeBodyCalculator(false);
+  buildWorkoutPlan();
+}

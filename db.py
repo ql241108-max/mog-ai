@@ -226,6 +226,27 @@ def init_database(sqlite_path: Path) -> str:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS body_scans (
+                    id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    age INTEGER,
+                    gender TEXT,
+                    height_cm DOUBLE PRECISION,
+                    weight_kg DOUBLE PRECISION,
+                    goal TEXT,
+                    overall_score DOUBLE PRECISION,
+                    potential_score DOUBLE PRECISION,
+                    estimated_bf_pct TEXT,
+                    used_model TEXT,
+                    front_image_url TEXT,
+                    side_image_url TEXT,
+                    result_json TEXT NOT NULL,
+                    owner_code TEXT NOT NULL DEFAULT 'ADMIN'
+                )
+                """
+            )
             conn.commit()
             return "postgresql"
 
@@ -296,6 +317,27 @@ def init_database(sqlite_path: Path) -> str:
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS body_scans (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                age INTEGER,
+                gender TEXT,
+                height_cm REAL,
+                weight_kg REAL,
+                goal TEXT,
+                overall_score REAL,
+                potential_score REAL,
+                estimated_bf_pct TEXT,
+                used_model TEXT,
+                front_image_url TEXT,
+                side_image_url TEXT,
+                result_json TEXT NOT NULL,
+                owner_code TEXT NOT NULL DEFAULT 'ADMIN'
             )
             """
         )
