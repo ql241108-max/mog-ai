@@ -12,7 +12,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=19" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=20" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
@@ -134,10 +137,57 @@
       </g>
     </svg>
   </div>
+  <!-- WINTER SNOWMAN DECOR -->
+  <div class="winter-decor-layer no-print" aria-hidden="true">
+    <svg class="winter-snowman" viewBox="0 0 210 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="snowBall" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#e0f2fe"/>
+          <stop offset="100%" stop-color="#bae6fd"/>
+        </radialGradient>
+        <linearGradient id="snowGround" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.85"/>
+          <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.2"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="96" cy="204" rx="92" ry="20" fill="url(#snowGround)"/>
+      <g opacity="0.82">
+        <polygon points="168,118 144,162 192,162" fill="#0f766e"/>
+        <polygon points="168,142 140,188 196,188" fill="#115e59"/>
+        <polygon points="168,118 158,136 178,136" fill="#e0f2fe" opacity="0.8"/>
+        <rect x="163" y="188" width="10" height="14" rx="2" fill="#78350f"/>
+      </g>
+      <g class="snowman-body">
+        <path d="M52 132 L18 112 M32 120 L24 104" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+        <path d="M122 132 L154 110 M140 119 L148 103" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="87" cy="158" r="42" fill="url(#snowBall)" stroke="#93c5fd" stroke-width="1.2"/>
+        <circle cx="87" cy="100" r="28" fill="url(#snowBall)" stroke="#93c5fd" stroke-width="1.2"/>
+        <circle cx="87" cy="144" r="3.8" fill="#1e293b"/>
+        <circle cx="87" cy="159" r="3.8" fill="#1e293b"/>
+        <circle cx="87" cy="174" r="3.8" fill="#1e293b"/>
+        <rect x="62" y="118" width="50" height="12" rx="6" fill="#dc2626"/>
+        <path d="M70 118 L70 130 M82 118 L82 130 M94 118 L94 130 M106 118 L106 130" stroke="#fecaca" stroke-width="2" opacity="0.7"/>
+        <path d="M98 126 L112 152 L100 156 L88 128 Z" fill="#b91c1c"/>
+        <circle cx="77" cy="94" r="3.4" fill="#0f172a"/>
+        <circle cx="97" cy="94" r="3.4" fill="#0f172a"/>
+        <circle cx="78" cy="93" r="1.1" fill="#ffffff"/>
+        <circle cx="98" cy="93" r="1.1" fill="#ffffff"/>
+        <circle cx="71" cy="102" r="4.2" fill="#fda4af" opacity="0.55"/>
+        <circle cx="103" cy="102" r="4.2" fill="#fda4af" opacity="0.55"/>
+        <polygon points="87,98 109,103 87,106" fill="#f97316"/>
+        <path d="M77 109 Q87 116 97 109" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <path d="M61 82 C64 56, 110 56, 113 82 Z" fill="#dc2626"/>
+        <rect x="58" y="76" width="58" height="10" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <circle cx="87" cy="54" r="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      </g>
+    </svg>
+  </div>
   <!-- AUTH LOGIN SCREEN -->
   <div id="authGate" class="auth-gate" style="display:none">
     <div class="auth-card">
       <div class="tet-banner no-print">🏮 Chúc Mừng Năm Mới 2027 🌸</div>
+      <div class="winter-banner no-print">❄️ Mùa Đông An Lành ⛄</div>
       <h1>MOG AI</h1>
       <p class="subtitle" style="margin-bottom:18px">Nhập mã quản trị (Admin) hoặc dán mã / đường dẫn khách để truy cập hệ thống.</p>
       <form id="loginForm">
@@ -154,6 +204,7 @@
       <div class="header-top">
         <div>
           <div class="tet-banner no-print">🏮 Chúc Mừng Năm Mới 2027 • An Khang Thịnh Vượng 🌸</div>
+          <div class="winter-banner no-print">❄️ Mùa Đông An Lành • Winter Edition ⛄</div>
           <h1>MOG AI — Phân tích & Phát triển Khuôn mặt</h1>
           <p class="subtitle">Đo 478 điểm mốc hình học + Gemini Vision bám sát bộ 25 tài liệu của bạn.</p>
         </div>
@@ -180,7 +231,11 @@
               </div>
               <div class="settings-section">
                 <div class="settings-section-title">Giao diện</div>
-                <button type="button" id="tetToggleBtn" class="btn-sec tet-toggle-btn settings-full-btn" title="Bật/tắt giao diện Tết">🌸 Tết</button>
+                <div class="theme-grid-3" id="themeSelector">
+                  <button type="button" class="theme-opt" data-theme="default" role="menuitem">🌙 Gốc</button>
+                  <button type="button" class="theme-opt" data-theme="tet" role="menuitem">🌸 Tết</button>
+                  <button type="button" class="theme-opt" data-theme="winter" role="menuitem">❄️ Tuyết</button>
+                </div>
               </div>
               <div class="settings-section settings-footer">
                 <button type="button" id="logoutBtn" class="btn-sec btn-danger settings-full-btn">Đăng xuất</button>
@@ -538,7 +593,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=19"></script>
+  <script src="/static/app.js?v=20"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

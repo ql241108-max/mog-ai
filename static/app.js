@@ -2258,27 +2258,32 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
   _activeQuickChatScanId = null;
 });
 
-// ==================== DARK LUXURY TET THEME & PEACH BLOSSOMS ====================
-(function initTetTheme() {
-  const KEY_TET = "mog_tet_theme";
+// ==================== APP THEMES: DEFAULT / TET 2027 / WINTER SNOW ====================
+(function initAppThemes() {
+  const KEY_THEME = "mog_app_theme";
+  const LEGACY_KEY_TET = "mog_tet_theme";
   const canvas = document.getElementById("tetBlossomCanvas");
-  const toggleBtn = document.getElementById("tetToggleBtn");
+  const themeBtns = Array.from(document.querySelectorAll("#themeSelector .theme-opt"));
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let enabled = true;
+  let currentTheme = "tet";
   try {
-    const saved = localStorage.getItem(KEY_TET);
-    if (saved === "0") enabled = false;
+    const saved = localStorage.getItem(KEY_THEME);
+    if (["default", "tet", "winter"].includes(saved)) {
+      currentTheme = saved;
+    } else if (localStorage.getItem(LEGACY_KEY_TET) === "0") {
+      currentTheme = "default";
+    }
   } catch {}
 
   const PETAL_COLORS = [
-    "rgba(253, 164, 175, 0.82)", // soft peach pink
-    "rgba(251, 207, 232, 0.78)", // pale blossom pink
-    "rgba(251, 113, 133, 0.72)", // warm rose peach
+    "rgba(253, 164, 175, 0.84)",
+    "rgba(251, 207, 232, 0.8)",
+    "rgba(251, 113, 133, 0.74)",
   ];
 
   let ctx = canvas ? canvas.getContext("2d") : null;
-  let petals = [];
+  let particles = [];
   let rafId = null;
   let width = 0;
   let height = 0;
@@ -2293,8 +2298,27 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function makePetal(randomY = false) {
+  function makeParticle(randomY = false) {
+    if (currentTheme === "winter") {
+      const isStar = Math.random() < 0.25;
+      return {
+        kind: "snow",
+        isStar,
+        x: Math.random() * width,
+        y: randomY ? Math.random() * height : -16 - Math.random() * 50,
+        r: isStar ? 3.2 + Math.random() * 2.8 : 1.6 + Math.random() * 3.2,
+        speedY: 0.55 + Math.random() * 1.15,
+        windX: -0.25 + Math.random() * 0.5,
+        swayAmp: 0.35 + Math.random() * 0.8,
+        swayFreq: 0.01 + Math.random() * 0.015,
+        phase: Math.random() * Math.PI * 2,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.02,
+        alpha: 0.5 + Math.random() * 0.45,
+      };
+    }
     return {
+      kind: "petal",
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -18 - Math.random() * 60,
       rx: 4.5 + Math.random() * 4.5,
@@ -2309,9 +2333,33 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
     };
   }
 
-  function initPetals() {
-    const targetCount = width <= 640 ? 14 : 26;
-    petals = Array.from({ length: targetCount }, () => makePetal(true));
+  function initParticles() {
+    const mobile = width <= 640;
+    const targetCount = currentTheme === "winter" ? (mobile ? 22 : 42) : (mobile ? 14 : 26);
+    particles = Array.from({ length: targetCount }, () => makeParticle(true));
+  }
+
+  function drawSnowflake(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.isStar) {
+      ctx.rotate(p.angle);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${p.alpha})`;
+      ctx.lineWidth = 1.2;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.moveTo(-p.r, 0);
+        ctx.lineTo(p.r, 0);
+        ctx.stroke();
+        ctx.rotate(Math.PI / 3);
+      }
+    } else {
+      ctx.fillStyle = `rgba(240, 249, 255, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawPetal(p) {
@@ -2326,29 +2374,30 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
   }
 
   function tick() {
-    if (!enabled || document.hidden || reducedMotion || !ctx) {
+    if (currentTheme === "default" || document.hidden || reducedMotion || !ctx) {
       rafId = null;
       return;
     }
     ctx.clearRect(0, 0, width, height);
-    for (let i = 0; i < petals.length; i++) {
-      const p = petals[i];
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       p.phase += p.swayFreq;
       p.y += p.speedY;
-      p.x += Math.sin(p.phase) * p.swayAmp;
+      p.x += Math.sin(p.phase) * p.swayAmp + (p.windX || 0);
       p.angle += p.spin;
       if (p.y > height + 20 || p.x < -30 || p.x > width + 30) {
-        petals[i] = makePetal(false);
+        particles[i] = makeParticle(false);
       }
-      drawPetal(p);
+      if (p.kind === "snow") drawSnowflake(p);
+      else drawPetal(p);
     }
     rafId = requestAnimationFrame(tick);
   }
 
   function startAnimation() {
-    if (!canvas || !ctx || !enabled || reducedMotion || document.hidden) return;
+    if (!canvas || !ctx || currentTheme === "default" || reducedMotion || document.hidden) return;
     resizeCanvas();
-    if (!petals.length) initPetals();
+    initParticles();
     if (!rafId) rafId = requestAnimationFrame(tick);
   }
 
@@ -2360,37 +2409,41 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
     if (ctx) ctx.clearRect(0, 0, width, height);
   }
 
-  function applyTetTheme(isOn, persist = false) {
-    enabled = Boolean(isOn);
-    document.body.classList.toggle("tet-theme", enabled);
-    if (toggleBtn) {
-      toggleBtn.textContent = enabled ? "🌸 Tết" : "🌸 Tết (Tắt)";
-      toggleBtn.setAttribute("aria-pressed", String(enabled));
-    }
+  function applyTheme(theme, persist = false) {
+    currentTheme = ["default", "tet", "winter"].includes(theme) ? theme : "default";
+    document.body.classList.toggle("tet-theme", currentTheme === "tet");
+    document.body.classList.toggle("winter-theme", currentTheme === "winter");
+    themeBtns.forEach((b) => {
+      const active = b.dataset.theme === currentTheme;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
     if (persist) {
-      try { localStorage.setItem(KEY_TET, enabled ? "1" : "0"); } catch {}
+      try { localStorage.setItem(KEY_THEME, currentTheme); } catch {}
     }
-    if (enabled && !reducedMotion && !document.hidden) {
+    if (currentTheme !== "default" && !reducedMotion && !document.hidden) {
       startAnimation();
     } else {
       stopAnimation();
     }
   }
 
-  toggleBtn?.addEventListener("click", () => applyTetTheme(!enabled, true));
+  themeBtns.forEach((b) => {
+    b.addEventListener("click", () => applyTheme(b.dataset.theme || "default", true));
+  });
 
   window.addEventListener("resize", () => {
-    if (!enabled || reducedMotion) return;
+    if (currentTheme === "default" || reducedMotion) return;
     const prevMobile = width <= 640;
     resizeCanvas();
     const nowMobile = width <= 640;
-    if (prevMobile !== nowMobile) initPetals();
+    if (prevMobile !== nowMobile) initParticles();
   });
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopAnimation();
-    else if (enabled && !reducedMotion) startAnimation();
+    else if (currentTheme !== "default" && !reducedMotion) startAnimation();
   });
 
-  applyTetTheme(enabled, false);
+  applyTheme(currentTheme, false);
 })();

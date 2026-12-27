@@ -218,6 +218,39 @@ header {
   border-color: #38bdf8;
   color: #bae6fd;
 }
+.theme-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.theme-opt {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0b0f17;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.theme-opt:hover {
+  background: rgba(148, 163, 184, 0.14);
+}
+.theme-opt.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+body.tet-theme .theme-opt.active {
+  background: rgba(190, 18, 60, 0.35);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
 .settings-full-btn {
   width: 100%;
   justify-content: center;
@@ -227,6 +260,10 @@ header {
 body.tet-theme .settings-popover {
   background: rgba(24, 13, 18, 0.97);
   border-color: rgba(251, 191, 36, 0.32);
+}
+body.winter-theme .settings-popover {
+  background: rgba(10, 22, 42, 0.97);
+  border-color: rgba(125, 211, 252, 0.36);
 }
 .status-unused { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
 .status-bound { background: rgba(34, 197, 94, 0.18); color: #86efac; }
@@ -1441,7 +1478,8 @@ input[type="number"], input[type="text"], select {
   z-index: 45;
   display: none;
 }
-body.tet-theme .tet-canvas {
+body.tet-theme .tet-canvas,
+body.winter-theme .tet-canvas {
   display: block;
 }
 .tet-decor-layer {
@@ -1522,10 +1560,19 @@ body.tet-theme {
     radial-gradient(ellipse 60% 40% at 50% 100%, rgba(136, 19, 55, 0.18), transparent 70%);
   background-attachment: fixed;
 }
+body.tet-theme {
+  font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+}
+body.tet-theme h1,
+body.tet-theme h2 {
+  font-family: "Playfair Display", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  letter-spacing: 0.015em;
+}
 body.tet-theme h1 {
-  background: linear-gradient(90deg, #fde68a, #fb7185, #f59e0b);
+  background: linear-gradient(90deg, #fef08a, #fb7185, #f59e0b);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(245, 158, 11, 0.25));
 }
 body.tet-theme .card,
 body.tet-theme .auth-card,
@@ -1572,6 +1619,127 @@ body.tet-theme .score-ring {
 body.tet-theme .quick-chat-title,
 body.tet-theme .plan-col h3 {
   color: #fde68a;
+}
+
+/* Winter Snowfall & Snowman Theme */
+.winter-decor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 44;
+  overflow: hidden;
+  display: none;
+}
+body.winter-theme .winter-decor-layer {
+  display: block;
+}
+.winter-snowman {
+  position: absolute;
+  left: 10px;
+  bottom: 4px;
+  width: min(170px, 24vw);
+  height: auto;
+  opacity: 0.92;
+  filter: drop-shadow(0 8px 18px rgba(56, 189, 248, 0.28));
+}
+.snowman-body {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: snowmanBob 4.2s ease-in-out infinite;
+}
+@keyframes snowmanBob {
+  0%, 100% { transform: rotate(-1.8deg) translateY(0px); }
+  50% { transform: rotate(2deg) translateY(-3px); }
+}
+@media (max-width: 640px) {
+  .winter-snowman {
+    width: 108px;
+    left: 4px;
+    bottom: 2px;
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowman-body { animation: none; }
+}
+.winter-banner {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #e0f2fe;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.55), rgba(59, 130, 246, 0.35), rgba(99, 102, 241, 0.45));
+  border: 1px solid rgba(125, 211, 252, 0.5);
+  box-shadow: 0 3px 14px rgba(56, 189, 248, 0.28);
+}
+body.winter-theme .winter-banner {
+  display: inline-flex;
+}
+body.winter-theme {
+  font-family: "Montserrat", "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  background-color: #060d1a;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 18% 0%, rgba(56, 189, 248, 0.24), transparent 65%),
+    radial-gradient(ellipse 70% 45% at 85% 10%, rgba(129, 140, 248, 0.2), transparent 62%),
+    radial-gradient(ellipse 65% 40% at 50% 100%, rgba(14, 165, 233, 0.16), transparent 70%);
+  background-attachment: fixed;
+}
+body.winter-theme h1,
+body.winter-theme h2 {
+  font-family: "Montserrat", "Be Vietnam Pro", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+body.winter-theme h1 {
+  background: linear-gradient(90deg, #f8fafc, #7dd3fc, #c4b5fd);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(125, 211, 252, 0.32));
+}
+body.winter-theme .card,
+body.winter-theme .auth-card,
+body.winter-theme .modal,
+body.winter-theme .quick-chat-panel,
+body.winter-theme .tabs {
+  background: rgba(11, 22, 42, 0.9);
+  border-color: rgba(125, 211, 252, 0.26);
+}
+body.winter-theme .upload-card,
+body.winter-theme .cat-item,
+body.winter-theme .case-card,
+body.winter-theme .plan-col,
+body.winter-theme .rec-goal-card,
+body.winter-theme .history-row,
+body.winter-theme .habit-item,
+body.winter-theme .video-lib-card,
+body.winter-theme .admin-link-row {
+  background: rgba(15, 30, 56, 0.85);
+  border-color: rgba(125, 211, 252, 0.2);
+}
+body.winter-theme .tab-btn.active {
+  background: linear-gradient(135deg, #0284c7, #6366f1);
+  color: #f0f9ff;
+}
+body.winter-theme .btn-primary,
+body.winter-theme .quick-chat-fab {
+  background: linear-gradient(135deg, #0284c7, #38bdf8 50%, #818cf8);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.34), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+body.winter-theme .bar-fill {
+  background: linear-gradient(90deg, #38bdf8, #a78bfa);
+}
+body.winter-theme .score-ring {
+  border-color: #7dd3fc;
+  background: rgba(12, 26, 48, 0.95);
+}
+body.winter-theme .quick-chat-title,
+body.winter-theme .plan-col h3 {
+  color: #bae6fd;
 }
 
 /* Print / PDF Report Mode */
