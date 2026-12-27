@@ -1870,13 +1870,36 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
   renderProtocols();
 });
 
-// ==================== BACKGROUND MUSIC (POPOVER 4-LEVEL CONTROLLER) ====================
+// ==================== SETTINGS MENU & BACKGROUND MUSIC ====================
+(function initSettingsPopover() {
+  const wrap = document.getElementById("settingsPopoverWrap");
+  const btn = document.getElementById("settingsToggleBtn");
+  const menu = document.getElementById("settingsPopover");
+  if (!wrap || !btn || !menu) return;
+
+  const setOpen = (open) => {
+    menu.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!menu.classList.contains("open"));
+  });
+  menu.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", (e) => {
+    if (!wrap.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setOpen(false);
+  });
+})();
+
 (function initBackgroundMusic() {
-  const wrap = document.getElementById("bgmPopoverWrap");
-  const toggleBtn = document.getElementById("bgmToggleBtn");
   const popover = document.getElementById("bgmPopover");
+  const statusText = document.getElementById("bgmStatusText");
   const audioEl = document.getElementById("bgmAudio");
-  if (!wrap || !toggleBtn || !popover || !audioEl) return;
+  if (!popover || !audioEl) return;
 
   const optBtns = Array.from(popover.querySelectorAll(".bgm-opt"));
   const KEY_VOL = "mog_bgm_preset_vol";
@@ -1907,16 +1930,12 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
     }
   } catch {}
 
-  function setPopoverOpen(open) {
-    popover.classList.toggle("open", open);
-    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
   function updateUI(pct) {
     currentPct = pct;
     const icon = pct === 0 ? "🔇" : pct <= 25 ? "🔈" : pct <= 50 ? "🔉" : "🔊";
-    toggleBtn.textContent = pct === 0 ? "🔇 Nhạc" : `${icon} ${pct}%`;
-    toggleBtn.classList.toggle("playing", pct > 0 && isOn);
+    if (statusText) {
+      statusText.textContent = pct === 0 ? "🔇 Đang tắt" : `${icon} ${pct}%`;
+    }
     optBtns.forEach((b) => {
       const v = parseInt(b.dataset.vol || "0", 10);
       b.classList.toggle("active", v === pct);
@@ -2028,26 +2047,12 @@ document.getElementById("protocolResetFilterBtn")?.addEventListener("click", () 
     if (isOn && currentPct > 0) startSynth(currentPct);
   });
 
-  toggleBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setPopoverOpen(!popover.classList.contains("open"));
-  });
-
   optBtns.forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const vol = parseInt(btn.dataset.vol || "0", 10);
       selectVolume(vol, true);
-      setPopoverOpen(false);
     });
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!wrap.contains(e.target)) setPopoverOpen(false);
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") setPopoverOpen(false);
   });
 
   document.addEventListener("visibilitychange", () => {
