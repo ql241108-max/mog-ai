@@ -59,6 +59,7 @@ function showAuthenticatedApp(sess) {
   document.getElementById("authGate").style.display = "none";
   document.getElementById("mainApp").style.display = "block";
   updateSessionHeader(sess);
+  maybeShowWelcomeModal();
 }
 
 function showAuthGate() {
@@ -3854,3 +3855,81 @@ function initMindsetTabOnOpen() {
   renderMindMethodsAndSubjects();
   renderLifeSkillsSection();
 }
+
+// ==================== WELCOME OVERVIEW MODAL (5H SNOOZE) ====================
+const WELCOME_HIDE_UNTIL_KEY = "mog_welcome_hide_until_v1";
+const WELCOME_SNOOZE_MS = 5 * 60 * 60 * 1000;
+let _welcomeShownThisSession = false;
+
+function openWelcomeModal() {
+  const modal = document.getElementById("welcomeModal");
+  if (!modal) return;
+  const hideCheck = document.getElementById("welcomeHide5hCheck");
+  if (hideCheck) {
+    const hideUntil = Number(localStorage.getItem(WELCOME_HIDE_UNTIL_KEY) || 0);
+    hideCheck.checked = hideUntil > Date.now();
+  }
+  modal.classList.add("open");
+}
+
+function closeWelcomeModal() {
+  const modal = document.getElementById("welcomeModal");
+  if (!modal || !modal.classList.contains("open")) return;
+  const hideCheck = document.getElementById("welcomeHide5hCheck");
+  try {
+    if (hideCheck && hideCheck.checked) {
+      localStorage.setItem(WELCOME_HIDE_UNTIL_KEY, String(Date.now() + WELCOME_SNOOZE_MS));
+    } else {
+      localStorage.removeItem(WELCOME_HIDE_UNTIL_KEY);
+    }
+  } catch {}
+  modal.classList.remove("open");
+}
+
+function maybeShowWelcomeModal() {
+  if (_welcomeShownThisSession) return;
+  _welcomeShownThisSession = true;
+  let hideUntil = 0;
+  try {
+    hideUntil = Number(localStorage.getItem(WELCOME_HIDE_UNTIL_KEY) || 0);
+  } catch {}
+  if (Date.now() < hideUntil) return;
+  openWelcomeModal();
+}
+
+(function initWelcomeModalEvents() {
+  const modal = document.getElementById("welcomeModal");
+  if (!modal) return;
+
+  document.getElementById("welcomeCloseBtn")?.addEventListener("click", closeWelcomeModal);
+  document.getElementById("welcomeXBtn")?.addEventListener("click", closeWelcomeModal);
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeWelcomeModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.classList.contains("open")) {
+      closeWelcomeModal();
+    }
+  });
+
+  modal.querySelectorAll("[data-jump-tab]").forEach((cardBtn) => {
+    cardBtn.addEventListener("click", () => {
+      const targetTab = cardBtn.dataset.jumpTab;
+      closeWelcomeModal();
+      if (targetTab) {
+        const tabEl = document.querySelector(`.tab-btn[data-tab="${targetTab}"]`);
+        if (tabEl) tabEl.click();
+      }
+    });
+  });
+
+  document.getElementById("openWelcomeBtn")?.addEventListener("click", () => {
+    const settingsMenu = document.getElementById("settingsPopover");
+    const settingsBtn = document.getElementById("settingsToggleBtn");
+    if (settingsMenu) settingsMenu.classList.remove("open");
+    if (settingsBtn) settingsBtn.setAttribute("aria-expanded", "false");
+    openWelcomeModal();
+  });
+})();
