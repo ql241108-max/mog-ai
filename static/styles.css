@@ -1414,20 +1414,68 @@ input[type="number"], input[type="text"], select {
 body.tet-theme .tet-canvas {
   display: block;
 }
+.tet-decor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 44;
+  overflow: hidden;
+  display: none;
+}
+body.tet-theme .tet-decor-layer {
+  display: block;
+}
+.tet-branch {
+  position: absolute;
+  top: -6px;
+  width: min(330px, 32vw);
+  height: auto;
+  opacity: 0.92;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+.tet-branch-left {
+  left: -8px;
+}
+.tet-branch-right {
+  right: -8px;
+}
+.tet-lantern {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: tetLanternSway 3.6s ease-in-out infinite;
+}
+.tet-lantern-delay {
+  animation-delay: -1.6s;
+}
+@keyframes tetLanternSway {
+  0%, 100% { transform: translate(114px, 86px) rotate(-4deg); }
+  50% { transform: translate(114px, 86px) rotate(4.5deg); }
+}
+@media (max-width: 640px) {
+  .tet-branch {
+    width: 175px;
+    opacity: 0.58;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tet-lantern {
+    animation: none;
+  }
+}
 .tet-banner {
   display: none;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px;
-  margin-bottom: 8px;
+  padding: 5px 14px;
+  margin-bottom: 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #fde68a;
-  background: linear-gradient(90deg, rgba(159, 18, 57, 0.42), rgba(217, 119, 6, 0.28));
-  border: 1px solid rgba(251, 191, 36, 0.38);
-  box-shadow: 0 2px 10px rgba(159, 18, 57, 0.22);
+  letter-spacing: 0.025em;
+  color: #fef08a;
+  background: linear-gradient(90deg, rgba(190, 18, 60, 0.58), rgba(217, 119, 6, 0.36), rgba(190, 18, 60, 0.52));
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  box-shadow: 0 3px 14px rgba(190, 18, 60, 0.3), inset 0 1px 0 rgba(254, 240, 138, 0.25);
 }
 body.tet-theme .tet-banner {
   display: inline-flex;
