@@ -1401,6 +1401,101 @@ input[type="number"], input[type="text"], select {
   }
 }
 
+/* Dark Luxury Tet Theme */
+.tet-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+  display: none;
+}
+body.tet-theme .tet-canvas {
+  display: block;
+}
+.tet-banner {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+  background: linear-gradient(90deg, rgba(159, 18, 57, 0.42), rgba(217, 119, 6, 0.28));
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  box-shadow: 0 2px 10px rgba(159, 18, 57, 0.22);
+}
+body.tet-theme .tet-banner {
+  display: inline-flex;
+}
+.tet-toggle-btn {
+  padding: 6px 11px;
+  font-size: 0.8rem;
+}
+body.tet-theme {
+  background-color: #10080c;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(159, 18, 57, 0.28), transparent 65%),
+    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(245, 158, 11, 0.16), transparent 62%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(136, 19, 55, 0.18), transparent 70%);
+  background-attachment: fixed;
+}
+body.tet-theme h1 {
+  background: linear-gradient(90deg, #fde68a, #fb7185, #f59e0b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+body.tet-theme .card,
+body.tet-theme .auth-card,
+body.tet-theme .modal,
+body.tet-theme .quick-chat-panel,
+body.tet-theme .tabs {
+  background: rgba(24, 13, 18, 0.92);
+  border-color: rgba(251, 191, 36, 0.22);
+}
+body.tet-theme .upload-card,
+body.tet-theme .cat-item,
+body.tet-theme .case-card,
+body.tet-theme .plan-col,
+body.tet-theme .rec-goal-card,
+body.tet-theme .history-row,
+body.tet-theme .habit-item,
+body.tet-theme .video-lib-card,
+body.tet-theme .admin-link-row {
+  background: rgba(33, 18, 25, 0.88);
+  border-color: rgba(251, 191, 36, 0.18);
+}
+body.tet-theme .tab-btn.active {
+  background: linear-gradient(135deg, #be123c, #f59e0b);
+  color: #fffbeb;
+}
+body.tet-theme .btn-primary,
+body.tet-theme .quick-chat-fab {
+  background: linear-gradient(135deg, #be123c, #e11d48 45%, #f59e0b);
+  color: #fffbeb;
+  box-shadow: 0 8px 24px rgba(190, 18, 60, 0.34), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+body.tet-theme .tet-toggle-btn {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(159, 18, 57, 0.26);
+  color: #fde68a;
+}
+body.tet-theme .bar-fill {
+  background: linear-gradient(90deg, #e11d48, #f59e0b);
+}
+body.tet-theme .score-ring {
+  border-color: #fbbf24;
+  background: rgba(30, 16, 22, 0.95);
+}
+body.tet-theme .quick-chat-title,
+body.tet-theme .plan-col h3 {
+  color: #fde68a;
+}
+
 /* Print / PDF Report Mode */
 @media print {
   body { background: #ffffff; color: #111827; }

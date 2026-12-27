@@ -12,9 +12,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <link rel="stylesheet" href="/static/styles.css?v=17" />
 </head>
 <body>
+  <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
   <!-- AUTH LOGIN SCREEN -->
   <div id="authGate" class="auth-gate" style="display:none">
     <div class="auth-card">
@@ -33,12 +34,14 @@
     <header>
       <div class="header-top">
         <div>
+          <div class="tet-banner no-print">🏮 Chúc Mừng Năm Mới</div>
           <h1>MOG AI — Phân tích & Phát triển Khuôn mặt</h1>
           <p class="subtitle">Đo 478 điểm mốc hình học + Gemini Vision bám sát bộ 25 tài liệu của bạn.</p>
         </div>
         <div id="sessionBar" class="session-bar no-print">
           <span id="sessionBadge" class="pill"></span>
           <span id="quotaBadge" class="pill ok" style="display:none"></span>
+          <button type="button" id="tetToggleBtn" class="btn-sec tet-toggle-btn" title="Bật/tắt giao diện Tết">🌸 Tết</button>
           <div class="bgm-popover-wrap" id="bgmPopoverWrap">
             <button type="button" id="bgmToggleBtn" class="btn-sec bgm-trigger-btn" aria-haspopup="true" aria-expanded="false" title="Chỉnh nhạc nền">🔇 Nhạc</button>
             <div id="bgmPopover" class="bgm-popover" role="menu">
@@ -401,7 +404,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

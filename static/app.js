@@ -2252,3 +2252,140 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
   _preferredChatScanId = null;
   _activeQuickChatScanId = null;
 });
+
+// ==================== DARK LUXURY TET THEME & PEACH BLOSSOMS ====================
+(function initTetTheme() {
+  const KEY_TET = "mog_tet_theme";
+  const canvas = document.getElementById("tetBlossomCanvas");
+  const toggleBtn = document.getElementById("tetToggleBtn");
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let enabled = true;
+  try {
+    const saved = localStorage.getItem(KEY_TET);
+    if (saved === "0") enabled = false;
+  } catch {}
+
+  const PETAL_COLORS = [
+    "rgba(253, 164, 175, 0.82)", // soft peach pink
+    "rgba(251, 207, 232, 0.78)", // pale blossom pink
+    "rgba(251, 113, 133, 0.72)", // warm rose peach
+  ];
+
+  let ctx = canvas ? canvas.getContext("2d") : null;
+  let petals = [];
+  let rafId = null;
+  let width = 0;
+  let height = 0;
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function makePetal(randomY = false) {
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -18 - Math.random() * 60,
+      rx: 4.5 + Math.random() * 4.5,
+      ry: 2.8 + Math.random() * 2.8,
+      speedY: 0.45 + Math.random() * 0.75,
+      swayAmp: 0.4 + Math.random() * 0.9,
+      swayFreq: 0.008 + Math.random() * 0.014,
+      phase: Math.random() * Math.PI * 2,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.025,
+      color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
+    };
+  }
+
+  function initPetals() {
+    const targetCount = width <= 640 ? 14 : 26;
+    petals = Array.from({ length: targetCount }, () => makePetal(true));
+  }
+
+  function drawPetal(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function tick() {
+    if (!enabled || document.hidden || reducedMotion || !ctx) {
+      rafId = null;
+      return;
+    }
+    ctx.clearRect(0, 0, width, height);
+    for (let i = 0; i < petals.length; i++) {
+      const p = petals[i];
+      p.phase += p.swayFreq;
+      p.y += p.speedY;
+      p.x += Math.sin(p.phase) * p.swayAmp;
+      p.angle += p.spin;
+      if (p.y > height + 20 || p.x < -30 || p.x > width + 30) {
+        petals[i] = makePetal(false);
+      }
+      drawPetal(p);
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startAnimation() {
+    if (!canvas || !ctx || !enabled || reducedMotion || document.hidden) return;
+    resizeCanvas();
+    if (!petals.length) initPetals();
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function stopAnimation() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (ctx) ctx.clearRect(0, 0, width, height);
+  }
+
+  function applyTetTheme(isOn, persist = false) {
+    enabled = Boolean(isOn);
+    document.body.classList.toggle("tet-theme", enabled);
+    if (toggleBtn) {
+      toggleBtn.textContent = enabled ? "🌸 Tết" : "🌸 Tết (Tắt)";
+      toggleBtn.setAttribute("aria-pressed", String(enabled));
+    }
+    if (persist) {
+      try { localStorage.setItem(KEY_TET, enabled ? "1" : "0"); } catch {}
+    }
+    if (enabled && !reducedMotion && !document.hidden) {
+      startAnimation();
+    } else {
+      stopAnimation();
+    }
+  }
+
+  toggleBtn?.addEventListener("click", () => applyTetTheme(!enabled, true));
+
+  window.addEventListener("resize", () => {
+    if (!enabled || reducedMotion) return;
+    const prevMobile = width <= 640;
+    resizeCanvas();
+    const nowMobile = width <= 640;
+    if (prevMobile !== nowMobile) initPetals();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopAnimation();
+    else if (enabled && !reducedMotion) startAnimation();
+  });
+
+  applyTetTheme(enabled, false);
+})();
