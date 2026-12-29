@@ -86,21 +86,25 @@ function updateProAccessBanners(sess) {
   const isPro = Boolean(sess.is_pro);
   const remFace = Number(sess.remaining_face_credits ?? 0);
 
+  const icoCrown = `<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18"/><path d="M4 15l2-9 6 4 6-4 2 9H4z"/></svg>`;
+  const icoLock = `<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+  const icoTicket = `<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a1.5 1.5 0 0 0 0 3V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a1.5 1.5 0 0 0 0-3V9z"/></svg>`;
+
   if (faceBanner) {
     if (isPro) {
       faceBanner.className = "pro-lock-banner pro-active";
-      faceBanner.innerHTML = "<strong>👑 Đã mở khóa Pro</strong> — Bạn có thể sử dụng đầy đủ <strong>Chấm khuôn mặt</strong> và <strong>Chấm Body</strong>.";
-      faceBanner.style.display = "block";
+      faceBanner.innerHTML = `<span class="pro-banner-head">${icoCrown}<strong>Đã mở khóa Pro</strong></span><span class="pro-banner-desc">Sử dụng đầy đủ Chấm khuôn mặt &amp; Chấm Body.</span>`;
+      faceBanner.style.display = "flex";
       if (faceBtn) faceBtn.disabled = false;
     } else if (remFace > 0) {
       faceBanner.className = "pro-lock-banner pro-credits";
-      faceBanner.innerHTML = `<strong>🎟️ Lượt Chấm khuôn mặt lẻ: còn ${remFace} lượt</strong> — Bạn có thể chấm mặt ngay bằng lượt lẻ. Muốn mở <strong>Chấm Body</strong>, liên hệ Admin để mở khóa Pro.`;
-      faceBanner.style.display = "block";
+      faceBanner.innerHTML = `<span class="pro-banner-head">${icoTicket}<strong>Còn ${remFace} lượt Chấm mặt lẻ</strong></span><span class="pro-banner-desc">Chấm mặt ngay bằng lượt lẻ. Muốn mở Chấm Body, liên hệ Admin để mở khóa Pro.</span>`;
+      faceBanner.style.display = "flex";
       if (faceBtn) faceBtn.disabled = false;
     } else {
       faceBanner.className = "pro-lock-banner";
-      faceBanner.innerHTML = "<strong>🔒 Tính năng đang khóa (Cần Pro hoặc lượt lẻ)</strong> — Liên hệ Admin để <strong>mở khóa Pro</strong> (dùng cả Chấm mặt &amp; Body) hoặc <strong>mua lượt chấm mặt lẻ</strong>.";
-      faceBanner.style.display = "block";
+      faceBanner.innerHTML = `<span class="pro-banner-head">${icoLock}<strong>Tính năng đang khóa</strong></span><span class="pro-banner-desc">Liên hệ Admin để mở khóa Pro (Chấm mặt &amp; Body) hoặc mua lượt chấm mặt lẻ.</span>`;
+      faceBanner.style.display = "flex";
       if (faceBtn) faceBtn.disabled = true;
     }
   }
@@ -108,13 +112,13 @@ function updateProAccessBanners(sess) {
   if (bodyBanner) {
     if (isPro) {
       bodyBanner.className = "pro-lock-banner pro-active";
-      bodyBanner.innerHTML = "<strong>👑 Đã mở khóa Pro</strong> — Bạn có thể phân tích hình thể &amp; lộ trình tập luyện bằng AI.";
-      bodyBanner.style.display = "block";
+      bodyBanner.innerHTML = `<span class="pro-banner-head">${icoCrown}<strong>Đã mở khóa Pro</strong></span><span class="pro-banner-desc">Phân tích hình thể &amp; lộ trình tập luyện bằng AI.</span>`;
+      bodyBanner.style.display = "flex";
       if (bodyBtn) bodyBtn.disabled = false;
     } else {
       bodyBanner.className = "pro-lock-banner";
-      bodyBanner.innerHTML = "<strong>🔒 Chấm Body chỉ dành cho tài khoản Pro</strong> — Liên hệ Admin để nhấn <strong>mở khóa Pro</strong> (sử dụng đầy đủ cả Chấm mặt &amp; Chấm Body).";
-      bodyBanner.style.display = "block";
+      bodyBanner.innerHTML = `<span class="pro-banner-head">${icoLock}<strong>Chấm Body dành cho Pro</strong></span><span class="pro-banner-desc">Liên hệ Admin để mở khóa Pro (dùng cả Chấm mặt &amp; Chấm Body).</span>`;
+      bodyBanner.style.display = "flex";
       if (bodyBtn) bodyBtn.disabled = true;
     }
   }
