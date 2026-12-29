@@ -3634,6 +3634,95 @@ body.winter-theme .btn-primary {
   }
 }
 
+/* iOS 26 Gliding Liquid Glass Droplet Indicator (Spring + Squash & Stretch) */
+.has-lg-pill {
+  position: relative;
+}
+.has-lg-pill > .tab-btn,
+.has-lg-pill > .body-subtab-btn,
+.has-lg-pill > .mindset-subtab-btn,
+.has-lg-pill > .mode-pill-btn,
+.has-lg-pill > .lg-content > .tab-btn,
+.has-lg-pill > .lg-content > .body-subtab-btn,
+.has-lg-pill > .lg-content > .mindset-subtab-btn,
+.has-lg-pill > .lg-content > .mode-pill-btn {
+  position: relative;
+  z-index: 1;
+}
+.lg-nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 14px;
+  opacity: 0;
+  will-change: transform, width, height;
+  transform-origin: center center;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 55%, rgba(165, 215, 255, 0.12) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(200%) brightness(1.12);
+  backdrop-filter: blur(8px) saturate(200%) brightness(1.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1.2px 0.8px -0.3px rgba(255, 255, 255, 0.56),
+    inset 0 -0.8px 0.8px -0.3px rgba(255, 255, 255, 0.18),
+    inset 0.8px 0 0.8px -0.3px rgba(255, 255, 255, 0.26),
+    inset -0.8px 0 0.8px -0.3px rgba(255, 255, 255, 0.16),
+    0 6px 18px rgba(0, 0, 0, 0.26);
+  transition: opacity 0.2s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+.lg-nav-pill.is-moving,
+.lg-nav-pill.is-pressing {
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow:
+    inset 0 1.4px 1px -0.2px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1px -0.2px rgba(255, 255, 255, 0.26),
+    inset 1px 0 1px -0.2px rgba(255, 255, 255, 0.36),
+    inset -1px 0 1px -0.2px rgba(255, 255, 255, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.34);
+}
+.lg-nav-pill.is-deep {
+  background: linear-gradient(155deg, rgba(245, 215, 155, 0.22) 0%, rgba(212, 175, 106, 0.07) 58%, rgba(245, 215, 155, 0.14) 100%);
+  border-color: rgba(235, 205, 145, 0.48);
+  box-shadow:
+    inset 0 1.2px 0.8px -0.3px rgba(255, 244, 220, 0.56),
+    inset 0 -0.8px 0.8px -0.3px rgba(229, 193, 123, 0.2),
+    0 6px 18px rgba(0, 0, 0, 0.26);
+}
+body.winter-theme .lg-nav-pill {
+  background: linear-gradient(155deg, rgba(224, 242, 254, 0.22) 0%, rgba(125, 211, 252, 0.06) 55%, rgba(186, 230, 253, 0.14) 100%);
+  border-color: rgba(224, 242, 254, 0.38);
+}
+/* When gliding droplet is active, make static active-button fill transparent so the droplet shines */
+.has-lg-pill .tab-btn.active,
+.has-lg-pill .tab-btn-body.active,
+.has-lg-pill .tab-btn-mindset.active,
+.has-lg-pill .body-subtab-btn.active,
+.has-lg-pill .mindset-subtab-btn.active,
+.has-lg-pill .mode-pill-btn.active,
+.has-lg-pill .mode-pill-btn.deep.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.has-lg-pill .tab-btn.active .tab-ico,
+.has-lg-pill .tab-btn.active .ui-ico {
+  transform: scale(1.08);
+  transition: transform 0.22s var(--ease-ios);
+}
+.has-lg-pill .tab-btn:not(.active),
+.has-lg-pill .body-subtab-btn:not(.active),
+.has-lg-pill .mindset-subtab-btn:not(.active) {
+  color: rgba(220, 226, 238, 0.72);
+}
+.has-lg-pill .tab-btn.active,
+.has-lg-pill .body-subtab-btn.active,
+.has-lg-pill .mindset-subtab-btn.active {
+  color: #FFFFFF;
+}
+
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,

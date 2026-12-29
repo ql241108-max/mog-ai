@@ -334,10 +334,245 @@
         blur: d.blur !== undefined ? parseFloat(d.blur) : 5,
         saturate: d.saturate !== undefined ? parseFloat(d.saturate) : 1.75,
         brightness: d.brightness !== undefined ? parseFloat(d.brightness) : 1.08,
-        chromatic: d.chromatic !== undefined ? parseFloat(d.chromatic) : (isMobile ? 0.018 : 0.028)
+        chromatic: isMobile ? 0 : (d.chromatic !== undefined ? parseFloat(d.chromatic) : 0.025)
       };
       new LiquidGlass(el, opts);
     });
+    initLiquidNavIndicators();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  iOS 26 Sliding Liquid Glass Droplet Indicator (Spring Physics)    */
+  /*  Inspired by iOS 26 Telegram / X / YouTube / Reddit nav bars:      */
+  /*  glides with damped spring + velocity squash/stretch + drag-scrub  */
+  /* ------------------------------------------------------------------ */
+  function initLiquidNavIndicators() {
+    const configs = [
+      { containerSel: '.tabs', itemSel: '.tab-btn' },
+      { containerSel: '.body-subtabs', itemSel: '.body-subtab-btn, .mindset-subtab-btn' },
+      { containerSel: '.analysis-mode-btns', itemSel: '.mode-pill-btn' }
+    ];
+
+    configs.forEach(function (cfg) {
+      document.querySelectorAll(cfg.containerSel).forEach(function (container) {
+        if (container.dataset.lgPillInit) return;
+        container.dataset.lgPillInit = '1';
+        attachSlidingDroplet(container, cfg.itemSel);
+      });
+    });
+  }
+
+  function attachSlidingDroplet(container, itemSel) {
+    const pill = document.createElement('div');
+    pill.className = 'lg-nav-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    container.classList.add('has-lg-pill');
+    container.appendChild(pill);
+
+    const state = {
+      x: 0, y: 0, w: 0, h: 0,
+      vx: 0, vy: 0, vw: 0, vh: 0,
+      tx: 0, ty: 0, tw: 0, th: 0,
+      initialized: false,
+      raf: 0,
+      lastT: 0,
+      pressing: false,
+      dragging: false
+    };
+
+    const STIFFNESS = 360;
+    const DAMPING = 25;
+
+    function getActiveItem() {
+      const items = container.querySelectorAll(itemSel);
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].classList.contains('active') && items[i].offsetWidth > 0) {
+          return items[i];
+        }
+      }
+      return null;
+    }
+
+    function measureTarget(el) {
+      if (!el) return null;
+      const cr = container.getBoundingClientRect();
+      const ir = el.getBoundingClientRect();
+      if (!cr.width || !ir.width || !ir.height) return null;
+      return {
+        x: ir.left - cr.left + container.scrollLeft,
+        y: ir.top - cr.top + container.scrollTop,
+        w: ir.width,
+        h: ir.height,
+        isDeep: el.classList.contains('deep')
+      };
+    }
+
+    function applyTransform(sx, sy) {
+      pill.style.width = Math.max(12, state.w).toFixed(1) + 'px';
+      pill.style.height = Math.max(12, state.h).toFixed(1) + 'px';
+      pill.style.transform =
+        'translate3d(' + state.x.toFixed(2) + 'px,' + state.y.toFixed(2) + 'px,0) ' +
+        'scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    }
+
+    function syncToActive(instant) {
+      const active = getActiveItem();
+      const rect = measureTarget(active);
+      if (!rect) {
+        pill.style.opacity = '0';
+        return;
+      }
+      pill.style.opacity = '1';
+      pill.classList.toggle('is-deep', Boolean(rect.isDeep));
+      state.tx = rect.x;
+      state.ty = rect.y;
+      state.tw = rect.w;
+      state.th = rect.h;
+
+      if (instant || !state.initialized || reducedMotion) {
+        state.x = rect.x; state.y = rect.y;
+        state.w = rect.w; state.h = rect.h;
+        state.vx = state.vy = state.vw = state.vh = 0;
+        state.initialized = true;
+        pill.classList.remove('is-moving');
+        applyTransform(1, 1);
+        return;
+      }
+      startSpring();
+    }
+
+    function startSpring() {
+      if (state.raf) return;
+      state.lastT = performance.now();
+      pill.classList.add('is-moving');
+
+      function step(now) {
+        const dt = Math.min((now - state.lastT) / 1000, 1 / 30);
+        state.lastT = now;
+
+        const decay = Math.exp(-DAMPING * dt);
+        state.vx = (state.vx + (state.tx - state.x) * STIFFNESS * dt) * decay;
+        state.vy = (state.vy + (state.ty - state.y) * STIFFNESS * dt) * decay;
+        state.vw = (state.vw + (state.tw - state.w) * STIFFNESS * dt) * decay;
+        state.vh = (state.vh + (state.th - state.h) * STIFFNESS * dt) * decay;
+
+        state.x += state.vx * dt;
+        state.y += state.vy * dt;
+        state.w += state.vw * dt;
+        state.h += state.vh * dt;
+
+        // Liquid droplet squash & stretch proportional to glide velocity
+        const absVx = Math.abs(state.vx);
+        const absVy = Math.abs(state.vy);
+        const stretchX = Math.min(absVx / 2100, 0.16);
+        const stretchY = Math.min(absVy / 2100, 0.14);
+        const pressBoost = state.pressing ? 0.045 : 0;
+
+        const sx = 1 + stretchX - stretchY * 0.35 + pressBoost;
+        const sy = 1 + stretchY - stretchX * 0.32 + pressBoost;
+
+        applyTransform(sx, sy);
+
+        const done =
+          !state.pressing &&
+          Math.abs(state.tx - state.x) < 0.35 &&
+          Math.abs(state.ty - state.y) < 0.35 &&
+          Math.abs(state.tw - state.w) < 0.35 &&
+          Math.abs(state.th - state.h) < 0.35 &&
+          Math.hypot(state.vx, state.vy) < 4;
+
+        if (done) {
+          state.x = state.tx; state.y = state.ty;
+          state.w = state.tw; state.h = state.th;
+          state.vx = state.vy = state.vw = state.vh = 0;
+          state.raf = 0;
+          pill.classList.remove('is-moving');
+          applyTransform(1, 1);
+          return;
+        }
+        state.raf = requestAnimationFrame(step);
+      }
+
+      state.raf = requestAnimationFrame(step);
+    }
+
+    // Watch class changes on tab/mode buttons (works with all app.js handlers)
+    const mo = new MutationObserver(function () {
+      if (!state.dragging) syncToActive(false);
+    });
+    container.querySelectorAll(itemSel).forEach(function (btn) {
+      mo.observe(btn, { attributes: true, attributeFilter: ['class'] });
+    });
+
+    // Re-measure when container resizes or becomes visible (e.g. after login / tab switch)
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(function () { syncToActive(true); });
+      ro.observe(container);
+    } else {
+      window.addEventListener('resize', function () { syncToActive(true); });
+    }
+
+    // Tactile liquid press & drag-to-scrub across items (like iOS 26 tab bars)
+    let startX = 0, startY = 0, lastHoverBtn = null;
+
+    container.addEventListener('pointerdown', function (e) {
+      const btn = e.target.closest(itemSel);
+      if (!btn || btn.disabled) return;
+      state.pressing = true;
+      state.dragging = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastHoverBtn = btn;
+      pill.classList.add('is-pressing');
+      const rect = measureTarget(btn);
+      if (rect) {
+        state.tx = rect.x; state.ty = rect.y;
+        state.tw = rect.w; state.th = rect.h;
+        pill.classList.toggle('is-deep', Boolean(rect.isDeep));
+        startSpring();
+      }
+    });
+
+    window.addEventListener('pointermove', function (e) {
+      if (!state.pressing) return;
+      const dx = Math.abs(e.clientX - startX);
+      const dy = Math.abs(e.clientY - startY);
+      if (dx > 8 || dy > 8) state.dragging = true;
+      if (!state.dragging) return;
+
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const btn = hit && hit.closest ? hit.closest(itemSel) : null;
+      if (btn && container.contains(btn) && !btn.disabled && btn !== lastHoverBtn) {
+        lastHoverBtn = btn;
+        const rect = measureTarget(btn);
+        if (rect) {
+          state.tx = rect.x; state.ty = rect.y;
+          state.tw = rect.w; state.th = rect.h;
+          pill.classList.toggle('is-deep', Boolean(rect.isDeep));
+          startSpring();
+        }
+      }
+    }, { passive: true });
+
+    function endPress() {
+      if (!state.pressing) return;
+      const wasDragging = state.dragging;
+      const targetBtn = lastHoverBtn;
+      state.pressing = false;
+      state.dragging = false;
+      pill.classList.remove('is-pressing');
+      if (wasDragging && targetBtn && !targetBtn.classList.contains('active') && !targetBtn.disabled) {
+        targetBtn.click();
+      } else {
+        syncToActive(false);
+      }
+    }
+
+    window.addEventListener('pointerup', endPress, { passive: true });
+    window.addEventListener('pointercancel', endPress, { passive: true });
+
+    // Initial placement
+    requestAnimationFrame(function () { syncToActive(true); });
   }
 
   if (document.readyState === 'loading') {
