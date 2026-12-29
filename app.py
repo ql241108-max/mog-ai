@@ -398,12 +398,33 @@ class _AnthropicProxyModels:
                 mime_type = (getattr(inline, "mime_type", None) or "application/octet-stream").lower()
                 b64 = base64.b64encode(raw_bytes).decode("ascii")
                 if mime_type.startswith("image/"):
+                    send_bytes = raw_bytes
+                    send_mime = mime_type
+                    if len(raw_bytes) > 300_000:
+                        try:
+                            import cv2
+                            import numpy as np
+
+                            arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+                            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                            if img is not None:
+                                h, w = img.shape[:2]
+                                max_dim = max(h, w)
+                                if max_dim > 1024:
+                                    scale = 1024.0 / max_dim
+                                    img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+                                ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
+                                if ok:
+                                    send_bytes = enc.tobytes()
+                                    send_mime = "image/jpeg"
+                        except Exception:
+                            pass
                     blocks.append({
                         "type": "image",
                         "source": {
                             "type": "base64",
-                            "media_type": mime_type,
-                            "data": b64,
+                            "media_type": send_mime,
+                            "data": base64.b64encode(send_bytes).decode("ascii"),
                         },
                     })
                 elif mime_type == "application/pdf":
@@ -461,7 +482,7 @@ class _AnthropicProxyModels:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=38) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")[:400]
@@ -573,9 +594,11 @@ def _parse_ai_json(raw_text: str) -> dict:
 
 
 def _get_analysis_models(client, is_deep: bool) -> list[str]:
+    if isinstance(client, _AnthropicProxyClient):
+        if is_deep:
+            return ["gemini-4-carbon", "gemini-4-hydrogen"]
+        return ["gemini-3.8-flash", "gemini-4-neon"]
     if is_deep:
-        if isinstance(client, _AnthropicProxyClient):
-            return list(DEEP_PROXY_MODELS)
         return list(DEEP_NATIVE_MODELS)
     primary_model = get_model_name()
     return [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
@@ -1584,10 +1607,11 @@ async def analyze_face(
         used_model = candidate_models[0]
 
         for idx, model_name in enumerate(candidate_models):
-            attempts = 2 if idx == 0 else 1
+            attempts = 1 if isinstance(client, _AnthropicProxyClient) else (2 if idx == 0 else 1)
             for attempt in range(attempts):
                 try:
-                    response = client.models.generate_content(
+                    response = await asyncio.to_thread(
+                        client.models.generate_content,
                         model=model_name,
                         contents=parts,
                         config=types.GenerateContentConfig(
@@ -2480,10 +2504,11 @@ async def analyze_body(
         used_model = candidate_models[0]
 
         for idx, model_name in enumerate(candidate_models):
-            attempts = 2 if idx == 0 else 1
+            attempts = 1 if isinstance(client, _AnthropicProxyClient) else (2 if idx == 0 else 1)
             for attempt in range(attempts):
                 try:
-                    response = client.models.generate_content(
+                    response = await asyncio.to_thread(
+                        client.models.generate_content,
                         model=model_name,
                         contents=parts,
                         config=types.GenerateContentConfig(
