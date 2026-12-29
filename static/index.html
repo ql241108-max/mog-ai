@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=41" />
+  <link rel="stylesheet" href="/static/styles.css?v=42" />
 </head>
 <body>
   <div class="ios-wallpaper no-print" aria-hidden="true">
@@ -172,6 +172,17 @@
                 <div class="theme-grid-3" id="themeSelector">
                   <button type="button" class="theme-opt" data-theme="default" role="menuitem">🌙 Mặc định</button>
                   <button type="button" class="theme-opt" data-theme="winter" role="menuitem">❄️ Tuyết rơi</button>
+                </div>
+              </div>
+              <div class="settings-section">
+                <div class="settings-row-head">
+                  <span class="settings-section-title" style="margin:0">Lúc chờ chấm AI</span>
+                  <button type="button" id="previewWaitExpBtn" class="wait-preview-link">Chơi thử</button>
+                </div>
+                <div class="wait-mode-grid-3" id="waitModeSelector">
+                  <button type="button" class="wait-mode-opt" data-wait-mode="game" role="menuitem">🎯 1.618</button>
+                  <button type="button" class="wait-mode-opt" data-wait-mode="breath" role="menuitem">🌬️ Thở 4-4-4</button>
+                  <button type="button" class="wait-mode-opt" data-wait-mode="off" role="menuitem">Tắt</button>
                 </div>
               </div>
               <div class="settings-section settings-footer">
@@ -1325,9 +1336,68 @@
     </div>
   </div>
 
+  <!-- WAITING EXPERIENCE OVERLAY (1.618 GOLDEN TIMING & 4-4-4 CALM BREATH) -->
+  <div id="waitExpModal" class="wait-exp-modal no-print" role="dialog" aria-modal="true" aria-labelledby="waitExpStatusText">
+    <div class="wait-exp-card">
+      <div class="wait-exp-head">
+        <div class="wait-exp-status">
+          <span class="wait-pulse-dot" id="waitPulseDot"></span>
+          <span id="waitExpStatusText">Gemini đang phân tích...</span>
+        </div>
+        <button type="button" id="waitExpCloseBtn" class="wait-exp-close" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="wait-exp-switch" role="tablist">
+        <button type="button" class="wait-tab-btn" data-wait-tab="game">🎯 Canh 1.618</button>
+        <button type="button" class="wait-tab-btn" data-wait-tab="breath">🌬️ Thở 4-4-4</button>
+      </div>
+
+      <!-- MODE 1: GOLDEN RATIO 1.618 TIMING GAME -->
+      <div id="waitGamePane" class="wait-pane">
+        <div class="wait-game-stats">
+          <div class="wait-stat-pill"><span>Điểm</span><strong id="goldenScoreVal">0</strong></div>
+          <div class="wait-stat-pill"><span>Combo</span><strong id="goldenComboVal">x0</strong></div>
+          <div class="wait-stat-pill"><span>Kỷ lục</span><strong id="goldenBestVal">0</strong></div>
+        </div>
+        <div class="golden-track-wrap" id="goldenTrackArea">
+          <div class="golden-track">
+            <div class="golden-zone" id="goldenZoneEl"></div>
+            <div class="golden-center-line"></div>
+            <div class="golden-cursor" id="goldenCursorEl"></div>
+          </div>
+          <div class="golden-label-row">
+            <span>1.00</span>
+            <span class="golden-label-mid">1.618 • GOLDEN</span>
+            <span>2.00</span>
+          </div>
+        </div>
+        <div class="golden-feedback" id="goldenFeedback">Chạm đúng vạch sáng 1.618 để nối combo!</div>
+        <button type="button" id="goldenTapBtn" class="btn-primary wait-tap-btn">CHẠM ĐÚNG 1.618</button>
+      </div>
+
+      <!-- MODE 2: 4-4-4 LIQUID GLASS CALM BREATH -->
+      <div id="waitBreathPane" class="wait-pane" style="display:none">
+        <div class="breath-stage">
+          <div class="breath-ring-outer"></div>
+          <div class="breath-orb" id="breathOrbEl">
+            <span class="breath-phase" id="breathPhaseText">Hít vào</span>
+            <span class="breath-count" id="breathCountText">4</span>
+          </div>
+        </div>
+        <div class="breath-tip" id="breathTipText">Hít chậm bằng mũi — thả lỏng cơ hàm và vai.</div>
+        <div class="breath-cycle-meta" id="breathCycleText">Chu kỳ 1 • Nhịp 4-4-4</div>
+      </div>
+
+      <div id="waitReadyBar" class="wait-ready-bar" style="display:none">
+        <span>✨ AI đã chấm xong!</span>
+        <button type="button" id="waitViewResultBtn" class="btn-primary wait-ready-btn">Xem kết quả ngay</button>
+      </div>
+    </div>
+  </div>
+
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/liquid-glass.js?v=41" defer></script>
-  <script src="/static/app.js?v=41"></script>
+  <script src="/static/liquid-glass.js?v=42" defer></script>
+  <script src="/static/app.js?v=42"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

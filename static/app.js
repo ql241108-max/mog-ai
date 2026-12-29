@@ -746,6 +746,7 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
 
   btn.disabled = true;
   btn.textContent = "Đang đo hình học & phân tích bằng Gemini...";
+  window.MogWaitExp?.start("Gemini đang đo 478 điểm mốc & chấm khuôn mặt...");
 
   try {
     const res = await fetch("/api/analyze", { method: "POST", body: formData });
@@ -761,7 +762,11 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
       updateSessionHeader(currentSession);
     }
     renderResults(data);
+    window.MogWaitExp?.finish(() => {
+      document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   } catch (err) {
+    window.MogWaitExp?.stop();
     errBox.textContent = err.message;
     errBox.style.display = "block";
   } finally {
@@ -2879,6 +2884,7 @@ document.getElementById("bodyAnalyzeForm")?.addEventListener("submit", async (e)
   }
   btn.disabled = true;
   btn.textContent = "Gemini đang phân tích hình thể & tư thế...";
+  window.MogWaitExp?.start("Gemini đang phân tích hình thể & tư thế...");
   try {
     const fd = new FormData();
     fd.append("front_image", bodyFrontFileObj, "body_front.jpg");
@@ -2905,8 +2911,11 @@ document.getElementById("bodyAnalyzeForm")?.addEventListener("submit", async (e)
       updateSessionHeader(currentSession);
     }
     renderBodyResults(data);
-    document.getElementById("bodyResults")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.MogWaitExp?.finish(() => {
+      document.getElementById("bodyResults")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   } catch (err) {
+    window.MogWaitExp?.stop();
     errBox.textContent = err.message;
     errBox.style.display = "block";
   } finally {
@@ -4830,4 +4839,295 @@ function maybeShowWelcomeModal() {
   }
 
   document.querySelector('.tab-btn[data-tab="mindset"]')?.addEventListener("click", refreshMindsetAiQuotaUI);
+})();
+
+// ==================== WAITING EXPERIENCE: 1.618 GOLDEN TIMING & 4-4-4 BREATH ====================
+(function initWaitingExperience() {
+  const MODE_KEY = "mog_wait_exp_mode_v1";
+  const BEST_KEY = "mog_golden_best_v1";
+
+  const modal = document.getElementById("waitExpModal");
+  const statusText = document.getElementById("waitExpStatusText");
+  const pulseDot = document.getElementById("waitPulseDot");
+  const closeBtn = document.getElementById("waitExpCloseBtn");
+  const readyBar = document.getElementById("waitReadyBar");
+  const viewResultBtn = document.getElementById("waitViewResultBtn");
+  const previewBtn = document.getElementById("previewWaitExpBtn");
+  const modeButtons = document.querySelectorAll("#waitModeSelector .wait-mode-opt");
+  const tabButtons = document.querySelectorAll("#waitExpModal .wait-tab-btn");
+
+  const gamePane = document.getElementById("waitGamePane");
+  const breathPane = document.getElementById("waitBreathPane");
+
+  // Game elements
+  const scoreEl = document.getElementById("goldenScoreVal");
+  const comboEl = document.getElementById("goldenComboVal");
+  const bestEl = document.getElementById("goldenBestVal");
+  const zoneEl = document.getElementById("goldenZoneEl");
+  const cursorEl = document.getElementById("goldenCursorEl");
+  const feedbackEl = document.getElementById("goldenFeedback");
+  const tapBtn = document.getElementById("goldenTapBtn");
+  const trackArea = document.getElementById("goldenTrackArea");
+
+  // Breath elements
+  const orbEl = document.getElementById("breathOrbEl");
+  const phaseEl = document.getElementById("breathPhaseText");
+  const countEl = document.getElementById("breathCountText");
+  const tipEl = document.getElementById("breathTipText");
+  const cycleEl = document.getElementById("breathCycleText");
+
+  if (!modal) return;
+
+  let savedMode = "game";
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    if (["game", "breath", "off"].includes(m)) savedMode = m;
+  } catch {}
+
+  let bestScore = 0;
+  try {
+    bestScore = Math.max(0, Number(localStorage.getItem(BEST_KEY) || 0) || 0);
+  } catch {}
+
+  let activeTab = savedMode === "breath" ? "breath" : "game";
+  let isPreview = false;
+  let onResultViewCb = null;
+
+  // Game state
+  let gRaf = null;
+  let gLastTs = 0;
+  let gPos = 15;
+  let gDir = 1;
+  let gScore = 0;
+  let gCombo = 0;
+  let gZoneWidth = 18;
+
+  // Breath state
+  let bTimer = null;
+  let bStepIdx = 0;
+  let bSecLeft = 4;
+  let bCycle = 1;
+  const BREATH_STEPS = [
+    { cls: "inhale", label: "Hít vào", tip: "Hít chậm bằng mũi — thả lỏng cơ hàm và vai." },
+    { cls: "hold", label: "Giữ nhẹ", tip: "Đặt lưỡi áp nhẹ vòm họng, giữ lưng cổ thẳng." },
+    { cls: "exhale", label: "Thở ra", tip: "Thở ra êm qua miệng — xua căng thẳng cơ mặt." },
+  ];
+
+  function syncModeButtons() {
+    modeButtons.forEach((b) => {
+      b.classList.toggle("active", b.dataset.waitMode === savedMode);
+    });
+  }
+
+  function setSavedMode(mode) {
+    if (!["game", "breath", "off"].includes(mode)) return;
+    savedMode = mode;
+    try { localStorage.setItem(MODE_KEY, savedMode); } catch {}
+    syncModeButtons();
+  }
+
+  function stopGameLoop() {
+    if (gRaf) { cancelAnimationFrame(gRaf); gRaf = null; }
+    gLastTs = 0;
+  }
+
+  function stopBreathLoop() {
+    if (bTimer) { clearInterval(bTimer); bTimer = null; }
+  }
+
+  function updateZoneVisual() {
+    if (!zoneEl) return;
+    gZoneWidth = Math.max(9, 18 - Math.min(gCombo, 9) * 0.9);
+    zoneEl.style.width = `${gZoneWidth}%`;
+    zoneEl.style.left = `${50 - gZoneWidth / 2}%`;
+  }
+
+  function renderGameStats() {
+    if (scoreEl) scoreEl.textContent = String(gScore);
+    if (comboEl) comboEl.textContent = `x${gCombo}`;
+    if (bestEl) bestEl.textContent = String(bestScore);
+  }
+
+  function startGameLoop() {
+    stopGameLoop();
+    gScore = 0;
+    gCombo = 0;
+    gPos = 12;
+    gDir = 1;
+    updateZoneVisual();
+    renderGameStats();
+    if (feedbackEl) {
+      feedbackEl.className = "golden-feedback";
+      feedbackEl.textContent = "Chạm đúng vạch sáng 1.618 để nối combo!";
+    }
+    const tick = (ts) => {
+      if (!modal.classList.contains("open") || activeTab !== "game") return;
+      if (!gLastTs) gLastTs = ts;
+      const dt = Math.min(0.05, (ts - gLastTs) / 1000);
+      gLastTs = ts;
+      const speed = 72 + Math.min(gCombo, 12) * 9.5;
+      gPos += gDir * speed * dt;
+      if (gPos >= 96) { gPos = 96; gDir = -1; }
+      else if (gPos <= 4) { gPos = 4; gDir = 1; }
+      if (cursorEl) cursorEl.style.left = `${gPos}%`;
+      gRaf = requestAnimationFrame(tick);
+    };
+    gRaf = requestAnimationFrame(tick);
+  }
+
+  function handleGoldenTap() {
+    if (!modal.classList.contains("open") || activeTab !== "game") return;
+    const dist = Math.abs(gPos - 50);
+    const halfZone = gZoneWidth / 2;
+    if (dist <= 2.6) {
+      gCombo += 1;
+      const pts = 25 + gCombo * 5;
+      gScore += pts;
+      if (feedbackEl) {
+        feedbackEl.className = "golden-feedback perfect";
+        feedbackEl.textContent = `✨ PERFECT 1.618! +${pts} (Combo x${gCombo})`;
+      }
+      try { navigator.vibrate?.(18); } catch {}
+    } else if (dist <= halfZone) {
+      gCombo += 1;
+      const pts = 10 + gCombo * 2;
+      gScore += pts;
+      if (feedbackEl) {
+        feedbackEl.className = "golden-feedback good";
+        feedbackEl.textContent = `Chuẩn tỉ lệ! +${pts} (Combo x${gCombo})`;
+      }
+      try { navigator.vibrate?.(10); } catch {}
+    } else {
+      gCombo = 0;
+      if (feedbackEl) {
+        feedbackEl.className = "golden-feedback miss";
+        feedbackEl.textContent = "Lệch nhẹ rồi — canh lại tâm 1.618!";
+      }
+    }
+    if (gScore > bestScore) {
+      bestScore = gScore;
+      try { localStorage.setItem(BEST_KEY, String(bestScore)); } catch {}
+    }
+    updateZoneVisual();
+    renderGameStats();
+  }
+
+  function applyBreathVisual() {
+    const st = BREATH_STEPS[bStepIdx];
+    if (orbEl) orbEl.className = `breath-orb ${st.cls}`;
+    if (phaseEl) phaseEl.textContent = st.label;
+    if (countEl) countEl.textContent = String(bSecLeft);
+    if (tipEl) tipEl.textContent = st.tip;
+    if (cycleEl) cycleEl.textContent = `Chu kỳ ${bCycle} • Nhịp 4-4-4`;
+  }
+
+  function startBreathLoop() {
+    stopBreathLoop();
+    bStepIdx = 0;
+    bSecLeft = 4;
+    bCycle = 1;
+    if (orbEl) orbEl.className = "breath-orb";
+    requestAnimationFrame(() => applyBreathVisual());
+    bTimer = setInterval(() => {
+      if (!modal.classList.contains("open") || activeTab !== "breath") return;
+      bSecLeft -= 1;
+      if (bSecLeft <= 0) {
+        bStepIdx = (bStepIdx + 1) % BREATH_STEPS.length;
+        if (bStepIdx === 0) bCycle += 1;
+        bSecLeft = 4;
+      }
+      applyBreathVisual();
+    }, 1000);
+  }
+
+  function switchActiveTab(tab) {
+    activeTab = tab === "breath" ? "breath" : "game";
+    tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.waitTab === activeTab));
+    if (gamePane) gamePane.style.display = activeTab === "game" ? "block" : "none";
+    if (breathPane) breathPane.style.display = activeTab === "breath" ? "block" : "none";
+    if (activeTab === "game") { stopBreathLoop(); startGameLoop(); }
+    else { stopGameLoop(); startBreathLoop(); }
+  }
+
+  function closeModal() {
+    stopGameLoop();
+    stopBreathLoop();
+    modal.classList.remove("open");
+    if (readyBar) readyBar.style.display = "none";
+    const cb = onResultViewCb;
+    onResultViewCb = null;
+    if (cb && !isPreview) cb();
+  }
+
+  modeButtons.forEach((b) => {
+    b.addEventListener("click", () => {
+      setSavedMode(b.dataset.waitMode);
+    });
+  });
+
+  tabButtons.forEach((b) => {
+    b.addEventListener("click", () => {
+      const t = b.dataset.waitTab;
+      switchActiveTab(t);
+      if (savedMode !== "off") setSavedMode(t);
+    });
+  });
+
+  previewBtn?.addEventListener("click", () => {
+    const settingsMenu = document.getElementById("settingsPopover");
+    const settingsBtn = document.getElementById("settingsToggleBtn");
+    if (settingsMenu) settingsMenu.classList.remove("open");
+    if (settingsBtn) settingsBtn.setAttribute("aria-expanded", "false");
+    isPreview = true;
+    onResultViewCb = null;
+    if (statusText) statusText.textContent = "Chế độ chơi thử (không tốn lượt)";
+    if (pulseDot) pulseDot.className = "wait-pulse-dot done";
+    if (readyBar) readyBar.style.display = "none";
+    modal.classList.add("open");
+    switchActiveTab(savedMode === "breath" ? "breath" : "game");
+  });
+
+  tapBtn?.addEventListener("click", handleGoldenTap);
+  trackArea?.addEventListener("click", handleGoldenTap);
+  closeBtn?.addEventListener("click", closeModal);
+  viewResultBtn?.addEventListener("click", closeModal);
+
+  document.addEventListener("keydown", (e) => {
+    if (!modal.classList.contains("open")) return;
+    if (e.key === "Escape") closeModal();
+    else if (e.code === "Space" && activeTab === "game") {
+      e.preventDefault();
+      handleGoldenTap();
+    }
+  });
+
+  syncModeButtons();
+  renderGameStats();
+
+  window.MogWaitExp = {
+    start(msg) {
+      if (savedMode === "off") return;
+      isPreview = false;
+      onResultViewCb = null;
+      if (statusText) statusText.textContent = msg || "Gemini đang phân tích...";
+      if (pulseDot) pulseDot.className = "wait-pulse-dot";
+      if (readyBar) readyBar.style.display = "none";
+      modal.classList.add("open");
+      switchActiveTab(savedMode);
+    },
+    finish(onViewCb) {
+      if (!modal.classList.contains("open") || isPreview) {
+        if (typeof onViewCb === "function") onViewCb();
+        return;
+      }
+      onResultViewCb = typeof onViewCb === "function" ? onViewCb : null;
+      if (statusText) statusText.textContent = "Hoàn tất phân tích!";
+      if (pulseDot) pulseDot.className = "wait-pulse-dot done";
+      if (readyBar) readyBar.style.display = "flex";
+    },
+    stop() {
+      onResultViewCb = null;
+      closeModal();
+    },
+  };
 })();
