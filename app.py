@@ -460,7 +460,8 @@ class _AnthropicProxyModels:
 
         payload: dict = {
             "model": mapped_model,
-            "max_tokens": 16384,
+            "max_tokens": 12000,
+            "stream": True,
             "messages": [{"role": "user", "content": blocks}],
         }
         if sys_inst:
@@ -474,6 +475,7 @@ class _AnthropicProxyModels:
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
+                "Accept": "text/event-stream, application/json",
                 "x-api-key": self.api_key,
                 "Authorization": f"Bearer {self.api_key}",
                 "anthropic-version": "2023-06-01",
@@ -481,35 +483,81 @@ class _AnthropicProxyModels:
             },
             method="POST",
         )
+        text_parts: list[str] = []
+        stop_reason = "unknown"
         try:
-            with urllib.request.urlopen(req, timeout=38) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            with urllib.request.urlopen(req, timeout=75) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").lower()
+                if "text/event-stream" in ctype:
+                    for raw_line in resp:
+                        line = raw_line.decode("utf-8", errors="replace").strip()
+                        if not line or not line.startswith("data:"):
+                            continue
+                        data_str = line[5:].strip()
+                        if not data_str or data_str == "[DONE]":
+                            continue
+                        try:
+                            evt = json.loads(data_str)
+                        except json.JSONDecodeError:
+                            continue
+                        if not isinstance(evt, dict):
+                            continue
+                        etype = evt.get("type")
+                        if etype == "error":
+                            raise RuntimeError(f"Proxy stream error ({mapped_model}): {evt.get('error')}")
+                        elif etype == "content_block_delta":
+                            delta = evt.get("delta") or {}
+                            if delta.get("type") == "text_delta" and delta.get("text"):
+                                text_parts.append(str(delta["text"]))
+                        elif etype == "message_delta":
+                            sr = (evt.get("delta") or {}).get("stop_reason")
+                            if sr:
+                                stop_reason = str(sr)
+                        elif evt.get("choices"):
+                            delta_txt = (evt["choices"][0].get("delta") or {}).get("content")
+                            if delta_txt:
+                                text_parts.append(str(delta_txt))
+                else:
+                    body_text = resp.read().decode("utf-8", errors="replace")
+                    if body_text.lstrip().startswith("event:") or body_text.lstrip().startswith("data:"):
+                        for line in body_text.splitlines():
+                            line = line.strip()
+                            if not line.startswith("data:"):
+                                continue
+                            data_str = line[5:].strip()
+                            if not data_str or data_str == "[DONE]":
+                                continue
+                            try:
+                                evt = json.loads(data_str)
+                            except json.JSONDecodeError:
+                                continue
+                            if isinstance(evt, dict) and evt.get("type") == "content_block_delta":
+                                delta = evt.get("delta") or {}
+                                if delta.get("type") == "text_delta" and delta.get("text"):
+                                    text_parts.append(str(delta["text"]))
+                    else:
+                        data = json.loads(body_text)
+                        if isinstance(data, dict) and data.get("error"):
+                            raise RuntimeError(f"Proxy error ({mapped_model}): {data.get('error')}")
+                        stop_reason = str(data.get("stop_reason", "unknown")) if isinstance(data, dict) else "unknown"
+                        content_field = data.get("content") if isinstance(data, dict) else None
+                        if isinstance(content_field, str):
+                            text_parts.append(content_field)
+                        elif isinstance(content_field, list):
+                            for b in content_field:
+                                if isinstance(b, dict) and b.get("type") == "text" and b.get("text"):
+                                    text_parts.append(str(b["text"]))
+                        elif isinstance(data, dict) and data.get("choices"):
+                            text_parts.append(str(data["choices"][0].get("message", {}).get("content", "")))
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")[:400]
             raise RuntimeError(f"Proxy HTTP {exc.code} ({mapped_model}): {err_body}")
         except urllib.error.URLError as exc:
             raise RuntimeError(f"Không kết nối được proxy ({mapped_model}): {exc.reason}")
 
-        if isinstance(data, dict) and data.get("error"):
-            raise RuntimeError(f"Proxy error ({mapped_model}): {data.get('error')}")
-
-        content_field = data.get("content") if isinstance(data, dict) else None
-        if isinstance(content_field, str):
-            out_text = content_field.strip()
-        elif isinstance(content_field, list):
-            text_parts = [
-                b.get("text", "")
-                for b in content_field
-                if isinstance(b, dict) and b.get("type") == "text"
-            ]
-            out_text = "".join(text_parts).strip()
-        elif isinstance(data, dict) and data.get("choices"):
-            out_text = str(data["choices"][0].get("message", {}).get("content", "")).strip()
-        else:
-            out_text = ""
-
+        out_text = "".join(text_parts).strip()
         if not out_text:
-            raise RuntimeError(f"Proxy ({mapped_model}) trả về nội dung rỗng (stop_reason={data.get('stop_reason') if isinstance(data, dict) else 'unknown'}).")
+            raise RuntimeError(f"Proxy ({mapped_model}) trả về nội dung rỗng (stop_reason={stop_reason}).")
         return _ProxyResponse(out_text)
 
 
