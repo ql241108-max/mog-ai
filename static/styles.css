@@ -2855,7 +2855,7 @@ body.winter-theme .ios-orb.orb-ice {
   border-radius: inherit;
   pointer-events: none;
   z-index: -1;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(165, 210, 255, 0.09) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(165, 210, 255, 0.045) 100%);
 }
 .lg-sheen {
   position: absolute;
@@ -3122,7 +3122,7 @@ body.winter-theme .mind-upload-box {
   border-color: rgba(186, 230, 253, 0.2);
 }
 
-/* Inputs & Selects — translucent frosted glass */
+/* Inputs & Selects — crystal-clear liquid glass */
 input[type="number"],
 input[type="text"],
 input[type="password"],
@@ -3130,11 +3130,11 @@ input[type="date"],
 select,
 textarea {
   font-family: var(--font-ios);
-  background: rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(12px) saturate(180%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.26), inset 0 -0.6px 0.6px rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   color: var(--text);
   transition: border-color var(--dur-fast) var(--ease-ios), background-color var(--dur-fast) var(--ease-ios);
@@ -3192,18 +3192,43 @@ textarea:focus {
 .tab-btn.active,
 .tab-btn-body.active,
 .tab-btn-mindset.active {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #F2F4F8;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(180, 215, 255, 0.06) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(10px) saturate(180%) brightness(1.06);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #F5F7FA;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.42), inset 0 -0.6px 0.6px rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.22);
 }
 body.winter-theme .tab-btn.active,
 body.winter-theme .tab-btn-body.active,
 body.winter-theme .tab-btn-mindset.active {
-  background: rgba(186, 230, 253, 0.14);
-  border-color: rgba(224, 242, 254, 0.24);
+  background: linear-gradient(160deg, rgba(224, 242, 254, 0.16) 0%, rgba(125, 211, 252, 0.06) 100%);
+  border-color: rgba(224, 242, 254, 0.3);
   color: #F0F9FF;
+}
+
+/* Sub-tab Selection Bars (Body & Mindset) — Transparent Liquid Glass */
+.body-subtabs {
+  border-radius: 16px;
+  padding: 5px;
+  gap: 4px;
+}
+.body-subtab-btn,
+.mindset-subtab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #D1D5DF;
+}
+.body-subtab-btn.active,
+.mindset-subtab-btn.active {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(180, 215, 255, 0.06) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(10px) saturate(180%) brightness(1.06);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #F5F7FA;
+  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.4), inset 0 -0.6px 0.6px rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 /* Buttons — iOS 26 Soft Sapphire Glass (calm, non-glaring) */
@@ -3244,36 +3269,40 @@ body.winter-theme .btn-primary {
   color: #FFB4AE;
 }
 
-/* Goal Chips & Filter Pills */
+/* Goal Chips & Filter Pills — Transparent Liquid Glass */
 .goal-chip,
 .protocol-chip,
 .mind-aud-btn,
 .chat-suggest-btn {
   font-family: var(--font-ios);
-  background: rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #D1D1D6;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(175%) brightness(1.04);
+  backdrop-filter: blur(10px) saturate(175%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.22), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.08);
+  color: #D5D9E2;
   border-radius: 999px;
   transition: transform var(--dur-fast) var(--ease-ios), border-color var(--dur-fast) var(--ease-ios), background-color var(--dur-fast) var(--ease-ios), color var(--dur-fast) var(--ease-ios);
 }
 .goal-chip.active,
 .protocol-chip.active,
 .mind-aud-btn.active {
-  background: rgba(56, 139, 253, 0.16);
-  border-color: rgba(125, 190, 255, 0.38);
-  color: #EEF4FF;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, rgba(125, 195, 255, 0.18) 0%, rgba(56, 139, 253, 0.07) 100%);
+  border-color: rgba(155, 210, 255, 0.38);
+  color: #F2F7FF;
+  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.36), inset 0 -0.6px 0.6px rgba(125, 195, 255, 0.14);
 }
 
-/* Analysis Mode Selector */
+/* Analysis Mode Selector — Transparent Liquid Glass Pills */
 .mode-pill-btn {
   font-family: var(--font-ios);
   flex-direction: column;
   gap: 3px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%) brightness(1.04);
+  backdrop-filter: blur(10px) saturate(180%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.08);
   color: var(--text);
   border-radius: 15px;
   padding: 10px 10px;
@@ -3298,19 +3327,19 @@ body.winter-theme .btn-primary {
   font-weight: 500;
 }
 .mode-pill-btn.active {
-  background: rgba(56, 139, 253, 0.16);
-  border-color: rgba(125, 190, 255, 0.4);
-  color: #EEF4FF;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(125, 195, 255, 0.07) 100%);
+  border-color: rgba(185, 222, 255, 0.4);
+  color: #F2F7FF;
+  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.4), inset 0 -0.6px 0.6px rgba(125, 195, 255, 0.15), 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 .mode-pill-btn.active small {
-  color: #C9DEF5;
+  color: #D2E5FA;
 }
 .mode-pill-btn.deep.active {
-  background: rgba(212, 175, 106, 0.15);
-  border-color: rgba(229, 193, 123, 0.42);
+  background: linear-gradient(160deg, rgba(245, 215, 155, 0.16) 0%, rgba(212, 175, 106, 0.06) 100%);
+  border-color: rgba(235, 205, 145, 0.42);
   color: #F6EAD2;
-  box-shadow: inset 0 1px 0 rgba(255, 244, 220, 0.22);
+  box-shadow: inset 0 1px 0.6px rgba(255, 244, 220, 0.4), inset 0 -0.6px 0.6px rgba(229, 193, 123, 0.14), 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 .mode-pill-btn.deep.active small {
   color: #E8D5AE;
