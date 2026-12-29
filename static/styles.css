@@ -384,9 +384,7 @@ body.winter-theme .settings-popover {
 h1 {
   margin: 0 0 4px;
   font-size: 1.7rem;
-  background: linear-gradient(90deg, #60a5fa, #22d3ee);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text);
 }
 .subtitle {
   color: var(--muted);
@@ -444,7 +442,7 @@ h1 {
   border-color: transparent;
   color: #06101f;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(34, 211, 238, 0.26);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 .tab-panel { display: none; animation: panelFadeIn 0.18s ease-out; }
 .tab-panel.active { display: block; }
@@ -609,7 +607,6 @@ input[type="number"], input[type="text"], select {
 .rec-goal-card {
   background: var(--card-2);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent-2);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -617,7 +614,7 @@ input[type="number"], input[type="text"], select {
   gap: 8px;
 }
 .rec-goal-card.prio-high {
-  border-left-color: var(--warn);
+  border-color: var(--border-gold);
 }
 .rec-goal-head {
   display: flex;
@@ -746,12 +743,12 @@ input[type="number"], input[type="text"], select {
 .case-card li { margin-bottom: 4px; font-size: 0.92rem; }
 .warn-box {
   margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(245, 158, 11, 0.12);
-  border-left: 3px solid var(--warn);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.32);
   font-size: 0.85rem;
-  color: #fde68a;
+  color: #F3E3BD;
 }
 .sources { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
 
@@ -1332,7 +1329,7 @@ input[type="number"], input[type="text"], select {
   font-weight: 800;
   font-size: 0.94rem;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(34, 211, 238, 0.28), 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1340,7 +1337,7 @@ input[type="number"], input[type="text"], select {
 }
 .quick-chat-fab:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(34, 211, 238, 0.36), 0 6px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 .quick-chat-panel {
   position: fixed;
@@ -1721,10 +1718,7 @@ body.tet-theme h2 {
   letter-spacing: 0.015em;
 }
 body.tet-theme h1 {
-  background: linear-gradient(90deg, #f8e7c2, #e5b96c 55%, #d69e47);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.28));
+  color: #f3dfb8;
 }
 body.tet-theme h2 {
   color: #f3dfb8;
@@ -1868,7 +1862,7 @@ body.winter-theme .winter-banner {
   display: inline-flex;
 }
 body.winter-theme {
-  font-family: "Montserrat", "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   background-color: #060d1a;
   background-image:
     radial-gradient(ellipse 80% 50% at 18% 0%, rgba(56, 189, 248, 0.24), transparent 65%),
@@ -1878,14 +1872,11 @@ body.winter-theme {
 }
 body.winter-theme h1,
 body.winter-theme h2 {
-  font-family: "Montserrat", "Be Vietnam Pro", system-ui, sans-serif;
-  letter-spacing: 0.02em;
+  font-family: var(--font-serif);
+  letter-spacing: 0.01em;
 }
 body.winter-theme h1 {
-  background: linear-gradient(90deg, #f8fafc, #7dd3fc, #c4b5fd);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 12px rgba(125, 211, 252, 0.32));
+  color: #f8fafc;
 }
 body.winter-theme .card,
 body.winter-theme .auth-card,
@@ -3102,6 +3093,10 @@ body {
 .winter-decor-layer {
   display: none !important;
 }
+.tet-banner,
+.winter-banner {
+  box-shadow: none;
+}
 
 /* Editorial Typography */
 h1,
@@ -3219,7 +3214,7 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #71717A;
+  color: #9A9AA3;
 }
 input:focus,
 select:focus,
@@ -3330,8 +3325,9 @@ textarea:focus {
 
 /* Score Hero, Rings & Category Bars — Luxury Personal Report Aesthetic */
 .score-ring {
-  width: 108px;
-  height: 108px;
+  width: 112px;
+  height: 112px;
+  padding: 8px;
   border-width: 2.5px;
   border-color: var(--border-gold);
   background: #0D0D11;
@@ -3349,8 +3345,8 @@ textarea:focus {
   color: #A7F3D0;
 }
 .score-ring .lbl {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 .bar-bg {
