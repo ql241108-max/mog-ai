@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=31" />
+  <link rel="stylesheet" href="/static/styles.css?v=32" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
@@ -260,6 +260,7 @@
     <!-- TAB 1: ANALYZE -->
     <section id="tab-analyze" class="tab-panel active">
       <form id="analyzeForm" class="card">
+        <div id="faceProLockBanner" class="pro-lock-banner" style="display:none"></div>
         <div class="grid-2">
           <!-- FRONT PHOTO -->
           <div class="upload-card">
@@ -408,6 +409,7 @@
       <!-- BODY SUBTAB 1: AI BODY PHOTO ANALYSIS -->
       <div id="body-sub-ai" class="body-subpanel active">
         <form id="bodyAnalyzeForm" class="card">
+          <div id="bodyProLockBanner" class="pro-lock-banner" style="display:none"></div>
           <div class="grid-2">
             <div class="upload-card">
               <div>
@@ -1368,7 +1370,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=31"></script>
+  <script src="/static/app.js?v=32"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

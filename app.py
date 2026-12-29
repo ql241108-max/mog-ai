@@ -189,6 +189,10 @@ def get_current_session(request: Request) -> Optional[dict]:
             "max_scans": None,
             "used_scans": 0,
             "remaining_scans": None,
+            "is_pro": True,
+            "face_credits": None,
+            "used_face_credits": 0,
+            "remaining_face_credits": None,
         }
 
     if role == "guest" and code:
@@ -201,6 +205,7 @@ def get_current_session(request: Request) -> Optional[dict]:
                 "SELECT code, label, max_scans, used_scans, bound_token_hash, is_active FROM invite_codes WHERE code = ?",
                 (code,),
             )
+            pro = _get_guest_pro_access(conn, code) if row else {"is_pro": False, "face_credits": 0, "used_face_credits": 0, "remaining_face_credits": 0}
         if not row or row["is_active"] != 1 or not row["bound_token_hash"]:
             return None
         if not hmac.compare_digest(str(row["bound_token_hash"]), tok_hash):
@@ -214,6 +219,10 @@ def get_current_session(request: Request) -> Optional[dict]:
             "max_scans": max_scans,
             "used_scans": used_scans,
             "remaining_scans": max(0, max_scans - used_scans),
+            "is_pro": pro["is_pro"],
+            "face_credits": pro["face_credits"],
+            "used_face_credits": pro["used_face_credits"],
+            "remaining_face_credits": pro["remaining_face_credits"],
         }
 
     return None
@@ -383,6 +392,61 @@ class UpdateInviteQuotaRequest(BaseModel):
     delta: Optional[int] = Field(default=None, ge=-500, le=500)
     max_scans: Optional[int] = Field(default=None, ge=0, le=5000)
     reset_used: bool = False
+
+
+class ToggleProRequest(BaseModel):
+    is_pro: bool
+
+
+class UpdateFaceCreditsRequest(BaseModel):
+    delta: Optional[int] = Field(default=None, ge=-500, le=500)
+    face_credits: Optional[int] = Field(default=None, ge=0, le=5000)
+    reset_used: bool = False
+
+
+def _get_guest_pro_access(conn, code: str) -> dict:
+    row = conn.fetchone(
+        "SELECT is_pro, face_credits, used_face_credits FROM guest_pro_access WHERE code = ?",
+        (code,),
+    )
+    if not row:
+        return {
+            "is_pro": False,
+            "face_credits": 0,
+            "used_face_credits": 0,
+            "remaining_face_credits": 0,
+        }
+    is_pro = bool(int(row[0] or 0))
+    face_credits = int(row[1] or 0)
+    used_face_credits = int(row[2] or 0)
+    return {
+        "is_pro": is_pro,
+        "face_credits": face_credits,
+        "used_face_credits": used_face_credits,
+        "remaining_face_credits": max(0, face_credits - used_face_credits),
+    }
+
+
+def _upsert_guest_pro_access(conn, code: str, is_pro: bool, face_credits: int, used_face_credits: int) -> None:
+    now_str = datetime.now().isoformat(timespec="seconds")
+    existing = conn.fetchone("SELECT 1 FROM guest_pro_access WHERE code = ?", (code,))
+    if existing:
+        conn.execute(
+            """
+            UPDATE guest_pro_access
+            SET is_pro = ?, face_credits = ?, used_face_credits = ?, updated_at = ?
+            WHERE code = ?
+            """,
+            (1 if is_pro else 0, max(0, int(face_credits)), max(0, int(used_face_credits)), now_str, code),
+        )
+    else:
+        conn.execute(
+            """
+            INSERT INTO guest_pro_access (code, is_pro, face_credits, used_face_credits, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (code, 1 if is_pro else 0, max(0, int(face_credits)), max(0, int(used_face_credits)), now_str),
+        )
 
 
 class ScanChatRequest(BaseModel):
@@ -666,6 +730,10 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
             "max_scans": None,
             "used_scans": 0,
             "remaining_scans": None,
+            "is_pro": True,
+            "face_credits": None,
+            "used_face_credits": 0,
+            "remaining_face_credits": None,
         }
 
     # Also allow entering a guest code manually (or full /k/<code> URL)
@@ -739,6 +807,8 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
 
         max_scans = int(row["max_scans"])
         used_scans = int(row["used_scans"])
+        with get_db(DB_PATH) as conn_pro:
+            pro = _get_guest_pro_access(conn_pro, row["code"])
         return {
             "authenticated": True,
             "role": "guest",
@@ -747,6 +817,10 @@ async def auth_login(payload: LoginRequest, request: Request, response: Response
             "max_scans": max_scans,
             "used_scans": used_scans,
             "remaining_scans": max(0, max_scans - used_scans),
+            "is_pro": pro["is_pro"],
+            "face_credits": pro["face_credits"],
+            "used_face_credits": pro["used_face_credits"],
+            "remaining_face_credits": pro["remaining_face_credits"],
         }
 
 
@@ -766,11 +840,27 @@ async def admin_list_codes(session: dict = Depends(require_admin)):
             ORDER BY created_at DESC
             """
         )
+        pro_rows = conn.fetchall(
+            "SELECT code, is_pro, face_credits, used_face_credits FROM guest_pro_access"
+        )
+    pro_map = {
+        p[0]: {
+            "is_pro": bool(int(p[1] or 0)),
+            "face_credits": int(p[2] or 0),
+            "used_face_credits": int(p[3] or 0),
+            "remaining_face_credits": max(0, int(p[2] or 0) - int(p[3] or 0)),
+        }
+        for p in pro_rows
+    }
     items = []
     for r in rows:
         is_active = bool(r["is_active"])
         is_bound = bool((r["bound_token_hash"] or "").strip())
         status = "revoked" if not is_active else ("bound" if is_bound else "unused")
+        pro = pro_map.get(
+            r["code"],
+            {"is_pro": False, "face_credits": 0, "used_face_credits": 0, "remaining_face_credits": 0},
+        )
         items.append(
             {
                 "code": r["code"],
@@ -783,6 +873,10 @@ async def admin_list_codes(session: dict = Depends(require_admin)):
                 "status": status,
                 "created_at": r["created_at"],
                 "activated_at": r["activated_at"],
+                "is_pro": pro["is_pro"],
+                "face_credits": pro["face_credits"],
+                "used_face_credits": pro["used_face_credits"],
+                "remaining_face_credits": pro["remaining_face_credits"],
             }
         )
     return items
@@ -821,6 +915,10 @@ async def admin_create_code(
         "status": "unused",
         "created_at": now_str,
         "activated_at": None,
+        "is_pro": False,
+        "face_credits": 0,
+        "used_face_credits": 0,
+        "remaining_face_credits": 0,
     }
 
 
@@ -859,6 +957,60 @@ async def admin_update_code_quota(
         "used_scans": new_used,
         "remaining_scans": max(0, new_max - new_used),
     }
+
+
+@app.post("/api/admin/codes/{code}/pro")
+async def admin_toggle_code_pro(
+    code: str,
+    payload: ToggleProRequest,
+    session: dict = Depends(require_admin),
+):
+    with get_db(DB_PATH) as conn:
+        exists = conn.fetchone("SELECT 1 FROM invite_codes WHERE code = ?", (code,))
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
+        pro = _get_guest_pro_access(conn, code)
+        _upsert_guest_pro_access(
+            conn,
+            code,
+            payload.is_pro,
+            pro["face_credits"],
+            pro["used_face_credits"],
+        )
+        conn.commit()
+        updated = _get_guest_pro_access(conn, code)
+    return {"code": code, **updated}
+
+
+@app.patch("/api/admin/codes/{code}/face-credits")
+async def admin_update_face_credits(
+    code: str,
+    payload: UpdateFaceCreditsRequest,
+    session: dict = Depends(require_admin),
+):
+    with get_db(DB_PATH) as conn:
+        exists = conn.fetchone("SELECT 1 FROM invite_codes WHERE code = ?", (code,))
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy đường dẫn khách này.")
+        pro = _get_guest_pro_access(conn, code)
+        new_used = 0 if payload.reset_used else pro["used_face_credits"]
+        if payload.face_credits is not None:
+            new_credits = int(payload.face_credits)
+        elif payload.delta is not None:
+            new_credits = pro["face_credits"] + int(payload.delta)
+        else:
+            new_credits = pro["face_credits"]
+        new_credits = max(new_used, min(5000, new_credits))
+        _upsert_guest_pro_access(
+            conn,
+            code,
+            pro["is_pro"],
+            new_credits,
+            new_used,
+        )
+        conn.commit()
+        updated = _get_guest_pro_access(conn, code)
+    return {"code": code, **updated}
 
 
 @app.post("/api/admin/codes/{code}/revoke")
@@ -909,6 +1061,7 @@ async def admin_delete_code(code: str, session: dict = Depends(require_admin)):
         conn.execute("DELETE FROM habits WHERE owner_code = ?", (code,))
         conn.execute("DELETE FROM scans WHERE owner_code = ?", (code,))
         conn.execute("DELETE FROM body_scans WHERE owner_code = ?", (code,))
+        conn.execute("DELETE FROM guest_pro_access WHERE code = ?", (code,))
         conn.execute("DELETE FROM invite_codes WHERE code = ?", (code,))
         conn.commit()
 
@@ -1106,11 +1259,22 @@ async def analyze_face(
     goal: str = Form("Cải thiện tổng thể khuôn mặt và lộ trình phát triển bền vững"),
     session: dict = Depends(require_session),
 ):
+    use_face_credit_only = False
     if session["role"] == "guest":
-        if session["used_scans"] >= session["max_scans"]:
+        is_pro = bool(session.get("is_pro", False))
+        rem_face = int(session.get("remaining_face_credits", 0))
+        if is_pro:
+            if session["used_scans"] >= session["max_scans"]:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của gói Pro.",
+                )
+        elif rem_face > 0:
+            use_face_credit_only = True
+        else:
             raise HTTPException(
                 status_code=403,
-                detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của đường dẫn này.",
+                detail="Tính năng Chấm khuôn mặt cần mở khóa Pro hoặc mua lượt lẻ. Liên hệ Admin để mở khóa Pro (dùng cả Chấm mặt & Body) hoặc nạp thêm lượt chấm mặt!",
             )
 
     owner_code = session["code"]
@@ -1283,20 +1447,39 @@ async def analyze_face(
                 ),
             )
             if session["role"] == "guest":
-                conn.execute(
-                    "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
-                    (owner_code,),
-                )
-                q_row = conn.fetchone(
-                    "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
-                    (owner_code,),
-                )
-                if q_row:
+                if use_face_credit_only:
+                    pro = _get_guest_pro_access(conn, owner_code)
+                    _upsert_guest_pro_access(
+                        conn,
+                        owner_code,
+                        pro["is_pro"],
+                        pro["face_credits"],
+                        pro["used_face_credits"] + 1,
+                    )
+                    pro_after = _get_guest_pro_access(conn, owner_code)
                     result["quota"] = {
-                        "used_scans": int(q_row[0]),
-                        "max_scans": int(q_row[1]),
-                        "remaining_scans": max(0, int(q_row[1]) - int(q_row[0])),
+                        "used_scans": int(session["used_scans"]),
+                        "max_scans": int(session["max_scans"]),
+                        "remaining_scans": int(session["remaining_scans"]),
+                        **pro_after,
                     }
+                else:
+                    conn.execute(
+                        "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
+                        (owner_code,),
+                    )
+                    q_row = conn.fetchone(
+                        "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
+                        (owner_code,),
+                    )
+                    pro_after = _get_guest_pro_access(conn, owner_code)
+                    if q_row:
+                        result["quota"] = {
+                            "used_scans": int(q_row[0]),
+                            "max_scans": int(q_row[1]),
+                            "remaining_scans": max(0, int(q_row[1]) - int(q_row[0])),
+                            **pro_after,
+                        }
             conn.commit()
 
         return result
@@ -1976,10 +2159,15 @@ async def analyze_body(
     session: dict = Depends(require_session),
 ):
     if session["role"] == "guest":
+        if not bool(session.get("is_pro", False)):
+            raise HTTPException(
+                status_code=403,
+                detail="Tính năng Chấm Body chỉ dành cho tài khoản Pro. Liên hệ Admin để mở khóa Pro (sử dụng đầy đủ Chấm mặt & Body)!",
+            )
         if session["used_scans"] >= session["max_scans"]:
             raise HTTPException(
                 status_code=403,
-                detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của đường dẫn này.",
+                detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của gói Pro.",
             )
 
     owner_code = session["code"]
@@ -2155,11 +2343,13 @@ async def analyze_body(
                     "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
                     (owner_code,),
                 )
+                pro_after = _get_guest_pro_access(conn, owner_code)
                 if q_row:
                     result["quota"] = {
                         "used_scans": int(q_row[0]),
                         "max_scans": int(q_row[1]),
                         "remaining_scans": max(0, int(q_row[1]) - int(q_row[0])),
+                        **pro_after,
                     }
             conn.commit()
 

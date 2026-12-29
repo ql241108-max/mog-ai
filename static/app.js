@@ -39,19 +39,82 @@ function updateSessionHeader(sess) {
   if (!sess || !sess.authenticated) return;
 
   if (sess.role === "admin") {
-    badge.textContent = "Quyền: Admin";
+    badge.textContent = "Quyền: Admin (Pro)";
     badge.className = "pill";
     quotaBadge.style.display = "none";
     if (adminTabBtn) adminTabBtn.style.display = "inline-flex";
   } else {
-    badge.textContent = `Khách: ${sess.label || sess.code}`;
+    const isPro = Boolean(sess.is_pro);
+    const remFace = Number(sess.remaining_face_credits ?? 0);
+    badge.textContent = isPro
+      ? `👑 PRO: ${sess.label || sess.code}`
+      : `Khách: ${sess.label || sess.code}`;
     badge.className = "pill";
     const rem = Number(sess.remaining_scans ?? 0);
     const maxS = Number(sess.max_scans ?? 0);
-    quotaBadge.textContent = `Còn ${rem}/${maxS} lượt chấm`;
-    quotaBadge.className = rem > 0 ? "pill ok" : "pill warn";
+    if (isPro) {
+      quotaBadge.textContent = `PRO • Còn ${rem}/${maxS} lượt`;
+      quotaBadge.className = rem > 0 ? "pill ok" : "pill warn";
+    } else if (remFace > 0) {
+      quotaBadge.textContent = `🎟️ Còn ${remFace} lượt mặt lẻ`;
+      quotaBadge.className = "pill ok";
+    } else {
+      quotaBadge.textContent = `Chưa mở Pro (0 lượt lẻ)`;
+      quotaBadge.className = "pill warn";
+    }
     quotaBadge.style.display = "inline-block";
     if (adminTabBtn) adminTabBtn.style.display = "none";
+  }
+  updateProAccessBanners(sess);
+}
+
+function updateProAccessBanners(sess) {
+  const faceBanner = document.getElementById("faceProLockBanner");
+  const bodyBanner = document.getElementById("bodyProLockBanner");
+  const faceBtn = document.getElementById("submitBtn");
+  const bodyBtn = document.getElementById("bodySubmitBtn");
+  if (!sess || sess.role === "admin") {
+    if (faceBanner) faceBanner.style.display = "none";
+    if (bodyBanner) bodyBanner.style.display = "none";
+    if (faceBtn) faceBtn.disabled = false;
+    if (bodyBtn) bodyBtn.disabled = false;
+    return;
+  }
+
+  const isPro = Boolean(sess.is_pro);
+  const remFace = Number(sess.remaining_face_credits ?? 0);
+
+  if (faceBanner) {
+    if (isPro) {
+      faceBanner.className = "pro-lock-banner pro-active";
+      faceBanner.innerHTML = "<strong>👑 Đã mở khóa Pro</strong> — Bạn có thể sử dụng đầy đủ <strong>Chấm khuôn mặt</strong> và <strong>Chấm Body</strong>.";
+      faceBanner.style.display = "block";
+      if (faceBtn) faceBtn.disabled = false;
+    } else if (remFace > 0) {
+      faceBanner.className = "pro-lock-banner pro-credits";
+      faceBanner.innerHTML = `<strong>🎟️ Lượt Chấm khuôn mặt lẻ: còn ${remFace} lượt</strong> — Bạn có thể chấm mặt ngay bằng lượt lẻ. Muốn mở <strong>Chấm Body</strong>, liên hệ Admin để mở khóa Pro.`;
+      faceBanner.style.display = "block";
+      if (faceBtn) faceBtn.disabled = false;
+    } else {
+      faceBanner.className = "pro-lock-banner";
+      faceBanner.innerHTML = "<strong>🔒 Tính năng đang khóa (Cần Pro hoặc lượt lẻ)</strong> — Liên hệ Admin để <strong>mở khóa Pro</strong> (dùng cả Chấm mặt &amp; Body) hoặc <strong>mua lượt chấm mặt lẻ</strong>.";
+      faceBanner.style.display = "block";
+      if (faceBtn) faceBtn.disabled = true;
+    }
+  }
+
+  if (bodyBanner) {
+    if (isPro) {
+      bodyBanner.className = "pro-lock-banner pro-active";
+      bodyBanner.innerHTML = "<strong>👑 Đã mở khóa Pro</strong> — Bạn có thể phân tích hình thể &amp; lộ trình tập luyện bằng AI.";
+      bodyBanner.style.display = "block";
+      if (bodyBtn) bodyBtn.disabled = false;
+    } else {
+      bodyBanner.className = "pro-lock-banner";
+      bodyBanner.innerHTML = "<strong>🔒 Chấm Body chỉ dành cho tài khoản Pro</strong> — Liên hệ Admin để nhấn <strong>mở khóa Pro</strong> (sử dụng đầy đủ cả Chấm mặt &amp; Chấm Body).";
+      bodyBanner.style.display = "block";
+      if (bodyBtn) bodyBtn.disabled = true;
+    }
   }
 }
 
@@ -617,6 +680,10 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
       currentSession.used_scans = data.quota.used_scans;
       currentSession.max_scans = data.quota.max_scans;
       currentSession.remaining_scans = data.quota.remaining_scans;
+      if (typeof data.quota.is_pro === "boolean") currentSession.is_pro = data.quota.is_pro;
+      if (typeof data.quota.face_credits === "number") currentSession.face_credits = data.quota.face_credits;
+      if (typeof data.quota.used_face_credits === "number") currentSession.used_face_credits = data.quota.used_face_credits;
+      if (typeof data.quota.remaining_face_credits === "number") currentSession.remaining_face_credits = data.quota.remaining_face_credits;
       updateSessionHeader(currentSession);
     }
     renderResults(data);
@@ -1401,6 +1468,10 @@ async function loadAdminCodes() {
       const st = statusMap[it.status] || statusMap.unused;
 
       const remaining = Math.max(0, Number(it.max_scans) - Number(it.used_scans));
+      const isPro = Boolean(it.is_pro);
+      const faceCredits = Number(it.face_credits ?? 0);
+      const usedFaceCredits = Number(it.used_face_credits ?? 0);
+      const remFaceCredits = Math.max(0, faceCredits - usedFaceCredits);
       const row = document.createElement("div");
       row.className = "admin-link-row";
       row.innerHTML = `
@@ -1408,11 +1479,13 @@ async function loadAdminCodes() {
           <div>
             <strong>${it.label || it.code}</strong>
             <span class="badge ${st.cls}">${st.text}</span>
-            <span class="pill" style="margin-left:6px">Đã dùng: ${it.used_scans} / ${it.max_scans} (Còn ${remaining})</span>
+            <span class="pro-badge ${isPro ? "is-pro" : "is-free"}">${isPro ? "👑 PRO" : "🔒 Chưa Pro"}</span>
+            <span class="pill" style="margin-left:6px">Lượt Pro: ${it.used_scans}/${it.max_scans} (Còn ${remaining})</span>
+            <span class="pill" style="margin-left:4px">Lượt mặt lẻ: còn ${remFaceCredits} (${usedFaceCredits}/${faceCredits})</span>
           </div>
           <code class="admin-url-code">${fullUrl}</code>
           <div class="admin-quota-bar">
-            <span class="admin-quota-label">Chỉnh lượt:</span>
+            <span class="admin-quota-label">Chỉnh lượt Pro:</span>
             <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="-1" title="Giảm 1 lượt">-1</button>
             <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="1" title="Thêm 1 lượt">+1</button>
             <button type="button" class="btn-sec btn-xs quota-delta-btn" data-delta="5" title="Thêm 5 lượt">+5</button>
@@ -1420,11 +1493,20 @@ async function loadAdminCodes() {
             <button type="button" class="btn-sec btn-xs quota-set-btn">Lưu</button>
             ${it.used_scans > 0 ? `<button type="button" class="btn-sec btn-xs quota-reset-btn" title="Đặt số lượt đã dùng về 0">Reset đã dùng</button>` : ""}
           </div>
+          <div class="admin-quota-bar">
+            <span class="admin-quota-label">Lượt mặt lẻ:</span>
+            <button type="button" class="btn-sec btn-xs face-credit-delta-btn" data-delta="-1" title="Giảm 1 lượt mặt lẻ">-1</button>
+            <button type="button" class="btn-sec btn-xs face-credit-delta-btn" data-delta="1" title="Cộng 1 lượt mặt lẻ">+1</button>
+            <button type="button" class="btn-sec btn-xs face-credit-delta-btn" data-delta="3" title="Cộng 3 lượt mặt lẻ">+3</button>
+            <button type="button" class="btn-sec btn-xs face-credit-delta-btn" data-delta="5" title="Cộng 5 lượt mặt lẻ">+5</button>
+            ${usedFaceCredits > 0 ? `<button type="button" class="btn-sec btn-xs face-credit-reset-btn" title="Reset lượt mặt lẻ đã dùng về 0">Reset lẻ</button>` : ""}
+          </div>
           <div style="font-size:0.78rem;color:var(--muted);margin-top:4px">
             Tạo lúc: ${(it.created_at || "").replace("T", " ")}${it.activated_at ? ` • Mở lần đầu: ${it.activated_at.replace("T", " ")}` : ""}
           </div>
         </div>
         <div class="admin-actions-group">
+          <button type="button" class="btn-sec btn-pro-toggle ${isPro ? "active" : ""}">${isPro ? "🔒 Tắt Pro" : "👑 Mở Pro"}</button>
           <button type="button" class="btn-sec copy-btn">Copy link</button>
           <button type="button" class="btn-sec unlock-btn">Mở khóa thiết bị / Reset</button>
           <button type="button" class="btn-sec revoke-btn" ${it.is_active ? "" : "disabled"}>${it.is_active ? "Khóa link" : "Đã khóa"}</button>
@@ -1432,6 +1514,54 @@ async function loadAdminCodes() {
         </div>
       `;
       row.querySelector(".copy-btn").addEventListener("click", (ev) => copyInviteUrl(fullUrl, ev.currentTarget));
+
+      const proToggleBtn = row.querySelector(".btn-pro-toggle");
+      proToggleBtn.addEventListener("click", async () => {
+        proToggleBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/codes/${it.code}/pro`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_pro: !isPro }),
+          });
+          await parseApiResponse(r, "Không thể cập nhật trạng thái Pro");
+          loadAdminCodes();
+        } catch (err) {
+          proToggleBtn.disabled = false;
+          alert(err.message);
+        }
+      });
+
+      const updateFaceCredits = async (body, triggerBtn) => {
+        if (triggerBtn) triggerBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/admin/codes/${it.code}/face-credits`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          await parseApiResponse(r, "Không thể cập nhật lượt chấm mặt lẻ");
+          loadAdminCodes();
+        } catch (err) {
+          if (triggerBtn) triggerBtn.disabled = false;
+          alert(err.message);
+        }
+      };
+
+      row.querySelectorAll(".face-credit-delta-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const delta = Number(btn.dataset.delta || 0);
+          updateFaceCredits({ delta }, btn);
+        });
+      });
+
+      const faceCreditResetBtn = row.querySelector(".face-credit-reset-btn");
+      if (faceCreditResetBtn) {
+        faceCreditResetBtn.addEventListener("click", () => {
+          if (!confirm(`Đặt lại số lượt mặt lẻ đã dùng của "${it.label || it.code}" về 0/${faceCredits}?`)) return;
+          updateFaceCredits({ reset_used: true }, faceCreditResetBtn);
+        });
+      }
 
       const updateQuota = async (body, triggerBtn) => {
         if (triggerBtn) triggerBtn.disabled = true;
@@ -2723,6 +2853,10 @@ document.getElementById("bodyAnalyzeForm")?.addEventListener("submit", async (e)
       currentSession.used_scans = data.quota.used_scans;
       currentSession.max_scans = data.quota.max_scans;
       currentSession.remaining_scans = data.quota.remaining_scans;
+      if (typeof data.quota.is_pro === "boolean") currentSession.is_pro = data.quota.is_pro;
+      if (typeof data.quota.face_credits === "number") currentSession.face_credits = data.quota.face_credits;
+      if (typeof data.quota.used_face_credits === "number") currentSession.used_face_credits = data.quota.used_face_credits;
+      if (typeof data.quota.remaining_face_credits === "number") currentSession.remaining_face_credits = data.quota.remaining_face_credits;
       updateSessionHeader(currentSession);
     }
     renderBodyResults(data);

@@ -270,6 +270,17 @@ def init_database(sqlite_path: Path) -> str:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS guest_pro_access (
+                    code TEXT PRIMARY KEY,
+                    is_pro INTEGER NOT NULL DEFAULT 0,
+                    face_credits INTEGER NOT NULL DEFAULT 0,
+                    used_face_credits INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT
+                )
+                """
+            )
             conn.commit()
             return "postgresql"
 
@@ -384,6 +395,17 @@ def init_database(sqlite_path: Path) -> str:
                 action_type TEXT NOT NULL,
                 usage_date TEXT NOT NULL,
                 created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS guest_pro_access (
+                code TEXT PRIMARY KEY,
+                is_pro INTEGER NOT NULL DEFAULT 0,
+                face_credits INTEGER NOT NULL DEFAULT 0,
+                used_face_credits INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT
             )
             """
         )
