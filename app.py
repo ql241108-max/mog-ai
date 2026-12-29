@@ -68,6 +68,18 @@ CHAT_FALLBACK_MODELS = [
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
 ]
+DEEP_PROXY_MODELS = [
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-4-argon",
+    "gemini-3.8-flash",
+]
+DEEP_NATIVE_MODELS = [
+    "gemini-2.5-pro",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
+]
+DEEP_ANALYSIS_COST = max(2, int(os.getenv("DEEP_ANALYSIS_COST", "2")))
 MAX_GUEST_CHAT_PER_SCAN = 8
 
 app = FastAPI(title="Mog Face Analyzer & Roadmap Server", version="2.0.0")
@@ -502,6 +514,15 @@ def get_gemini_client():
             base_url=base_url or "https://1gw.gwai.cloud",
         )
     return genai.Client(api_key=api_key)
+
+
+def _get_analysis_models(client, is_deep: bool) -> list[str]:
+    if is_deep:
+        if isinstance(client, _AnthropicProxyClient):
+            return list(DEEP_PROXY_MODELS)
+        return list(DEEP_NATIVE_MODELS)
+    primary_model = get_model_name()
+    return [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
 
 
 def compute_habit_streak(conn: DBConn, habit_id: int) -> int:
@@ -1409,14 +1430,29 @@ async def analyze_face(
     age: int = Form(19, ge=10, le=90),
     gender: str = Form("nam"),
     goal: str = Form("Cải thiện tổng thể khuôn mặt và lộ trình phát triển bền vững"),
+    analysis_mode: str = Form("standard"),
     session: dict = Depends(require_session),
 ):
+    is_deep = analysis_mode.strip().lower() == "deep"
+    scan_cost = DEEP_ANALYSIS_COST if is_deep else 1
     use_face_credit_only = False
     if session["role"] == "guest":
         is_pro = bool(session.get("is_pro", False))
+        rem_pro = int(session.get("remaining_scans", 0))
         rem_face = int(session.get("remaining_face_credits", 0))
-        if is_pro:
-            if session["used_scans"] >= session["max_scans"]:
+        if is_deep:
+            if not is_pro:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Chế độ Phân tích Chuyên sâu (tốn {DEEP_ANALYSIS_COST} lượt) chỉ dành cho tài khoản Pro. Hãy chọn Tiêu chuẩn (1 lượt) hoặc liên hệ Admin mở khóa Pro!",
+                )
+            if rem_pro < scan_cost:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Chế độ Chuyên sâu cần {scan_cost} lượt, bạn hiện còn {rem_pro} lượt. Hãy chuyển sang Tiêu chuẩn (1 lượt) hoặc liên hệ Admin nạp thêm lượt!",
+                )
+        elif is_pro:
+            if rem_pro < 1:
                 raise HTTPException(
                     status_code=403,
                     detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của gói Pro.",
@@ -1477,16 +1513,19 @@ async def analyze_face(
             "6. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
             "7. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
         )
+        if is_deep:
+            user_context += (
+                "\n8. CHẾ ĐỘ PHÂN TÍCH CHUYÊN SÂU (PRO DEEP): Phân tích chi tiết hơn từng tỉ lệ khung xương, mô mềm, độ đối xứng, góc nghiêng/tư thế cổ và giải thích cơ chế cải thiện cụ thể, rõ bước thực hiện cho từng nhóm vấn đề."
+            )
         parts.append(user_context)
 
         client = get_gemini_client()
-        primary_model = get_model_name()
-        candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+        candidate_models = _get_analysis_models(client, is_deep)
         system_instruction = load_system_instruction()
 
         last_error = None
         result = None
-        used_model = primary_model
+        used_model = candidate_models[0]
 
         for idx, model_name in enumerate(candidate_models):
             attempts = 2 if idx == 0 else 1
@@ -1617,8 +1656,8 @@ async def analyze_face(
                     }
                 else:
                     conn.execute(
-                        "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
-                        (owner_code,),
+                        "UPDATE invite_codes SET used_scans = used_scans + ? WHERE code = ?",
+                        (scan_cost, owner_code),
                     )
                     q_row = conn.fetchone(
                         "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
@@ -1634,6 +1673,8 @@ async def analyze_face(
                         }
             conn.commit()
 
+        result["analysis_mode"] = "deep" if is_deep else "standard"
+        result["scan_cost"] = scan_cost
         return result
     except HTTPException:
         raise
@@ -2308,15 +2349,24 @@ async def analyze_body(
     training_env: str = Form("gym"),
     days_per_week: int = Form(4, ge=2, le=6),
     goal: str = Form("Tăng cơ V-taper & giữ mức mỡ gọn 10–12%"),
+    analysis_mode: str = Form("standard"),
     session: dict = Depends(require_session),
 ):
+    is_deep = analysis_mode.strip().lower() == "deep"
+    scan_cost = DEEP_ANALYSIS_COST if is_deep else 1
     if session["role"] == "guest":
         if not bool(session.get("is_pro", False)):
             raise HTTPException(
                 status_code=403,
                 detail="Tính năng Chấm Body chỉ dành cho tài khoản Pro. Liên hệ Admin để mở khóa Pro (sử dụng đầy đủ Chấm mặt & Body)!",
             )
-        if session["used_scans"] >= session["max_scans"]:
+        rem_pro = int(session.get("remaining_scans", 0))
+        if rem_pro < scan_cost:
+            if is_deep and rem_pro >= 1:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Chế độ Chuyên sâu cần {scan_cost} lượt, bạn hiện còn {rem_pro} lượt. Hãy chuyển sang Tiêu chuẩn (1 lượt) hoặc liên hệ Admin nạp thêm lượt!",
+                )
             raise HTTPException(
                 status_code=403,
                 detail=f"Bạn đã sử dụng hết {session['used_scans']}/{session['max_scans']} lượt chấm của gói Pro.",
@@ -2358,16 +2408,19 @@ async def analyze_body(
             "chỉ rõ 3–4 nhóm cơ yếu cần ưu tiên tập và đưa lộ trình 8–12 tuần cụ thể phù hợp môi trường tập & độ tuổi. "
             "Trả về DUY NHẤT JSON hợp lệ."
         )
+        if is_deep:
+            user_context += (
+                "\n- CHẾ ĐỘ PHÂN TÍCH CHUYÊN SÂU (PRO DEEP): Phân tích sâu từng nhóm cơ mạnh/yếu, tỉ lệ vai-eo, tư thế cột sống/khung chậu và viết giáo án + dinh dưỡng chi tiết hơn theo thể trạng thực tế."
+            )
         parts.append(user_context)
 
         client = get_gemini_client()
-        primary_model = get_model_name()
-        candidate_models = [primary_model] + [m for m in FALLBACK_MODELS if m != primary_model]
+        candidate_models = _get_analysis_models(client, is_deep)
         system_instruction = _build_body_system_prompt()
 
         last_error = None
         result = None
-        used_model = primary_model
+        used_model = candidate_models[0]
 
         for idx, model_name in enumerate(candidate_models):
             attempts = 2 if idx == 0 else 1
@@ -2488,8 +2541,8 @@ async def analyze_body(
             )
             if session["role"] == "guest":
                 conn.execute(
-                    "UPDATE invite_codes SET used_scans = used_scans + 1 WHERE code = ?",
-                    (owner_code,),
+                    "UPDATE invite_codes SET used_scans = used_scans + ? WHERE code = ?",
+                    (scan_cost, owner_code),
                 )
                 q_row = conn.fetchone(
                     "SELECT used_scans, max_scans FROM invite_codes WHERE code = ?",
@@ -2505,6 +2558,8 @@ async def analyze_body(
                     }
             conn.commit()
 
+        result["analysis_mode"] = "deep" if is_deep else "standard"
+        result["scan_cost"] = scan_cost
         return result
     except HTTPException:
         raise

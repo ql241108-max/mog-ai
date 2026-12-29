@@ -28,6 +28,8 @@ let lightTimer = null;
 let videoLibraryCache = [];
 let activeVideoGroup = "Tất cả";
 let currentSession = null;
+let faceAnalysisMode = "standard";
+let bodyAnalysisMode = "standard";
 
 // ==================== AUTH & SESSION MANAGEMENT ====================
 function updateSessionHeader(sess) {
@@ -116,7 +118,74 @@ function updateProAccessBanners(sess) {
       if (bodyBtn) bodyBtn.disabled = true;
     }
   }
+  syncAnalysisModePickers(sess);
 }
+
+function syncAnalysisModePickers(sess) {
+  const isAdmin = sess && sess.role === "admin";
+  const isPro = isAdmin || Boolean(sess && sess.is_pro);
+  const remPro = isAdmin ? 9999 : Number(sess?.remaining_scans ?? 0);
+  const canDeep = isPro && remPro >= 2;
+
+  [
+    { id: "faceModePicker", hintId: "faceModeHint", get: () => faceAnalysisMode, set: (v) => { faceAnalysisMode = v; } },
+    { id: "bodyModePicker", hintId: "bodyModeHint", get: () => bodyAnalysisMode, set: (v) => { bodyAnalysisMode = v; } },
+  ].forEach(({ id, hintId, get, set }) => {
+    const wrap = document.getElementById(id);
+    if (!wrap) return;
+    const deepBtn = wrap.querySelector('.mode-pill-btn[data-mode="deep"]');
+    const stdBtn = wrap.querySelector('.mode-pill-btn[data-mode="standard"]');
+    const hintEl = document.getElementById(hintId);
+    if (deepBtn) deepBtn.classList.toggle("locked", !canDeep);
+    if (!canDeep && get() === "deep") {
+      set("standard");
+    }
+    if (stdBtn) stdBtn.classList.toggle("active", get() === "standard");
+    if (deepBtn) deepBtn.classList.toggle("active", get() === "deep");
+    if (hintEl) {
+      if (get() === "deep") {
+        hintEl.textContent = "Dùng mô hình AI chuyên sâu (phân tích chi tiết tỉ lệ & lộ trình) — tốn 2 lượt mỗi lần chấm.";
+      } else if (!isPro) {
+        hintEl.textContent = "Nhanh, tiết kiệm — tốn 1 lượt. Chế độ Chuyên sâu (2 lượt) chỉ mở cho tài khoản Pro.";
+      } else if (remPro < 2) {
+        hintEl.textContent = "Nhanh, tiết kiệm — tốn 1 lượt. Cần tối thiểu 2 lượt còn lại để bật Chuyên sâu.";
+      } else {
+        hintEl.textContent = "Nhanh, cân bằng chi phí — tốn 1 lượt mỗi lần chấm.";
+      }
+    }
+  });
+}
+
+function initAnalysisModePickers() {
+  [
+    { id: "faceModePicker", hintId: "faceModeHint", set: (v) => { faceAnalysisMode = v; } },
+    { id: "bodyModePicker", hintId: "bodyModeHint", set: (v) => { bodyAnalysisMode = v; } },
+  ].forEach(({ id, hintId, set }) => {
+    const wrap = document.getElementById(id);
+    if (!wrap) return;
+    wrap.querySelectorAll(".mode-pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.mode === "deep" ? "deep" : "standard";
+        const isAdmin = currentSession && currentSession.role === "admin";
+        const isPro = isAdmin || Boolean(currentSession && currentSession.is_pro);
+        const remPro = isAdmin ? 9999 : Number(currentSession?.remaining_scans ?? 0);
+        if (mode === "deep" && !isPro) {
+          const hintEl = document.getElementById(hintId);
+          if (hintEl) hintEl.textContent = "🔒 Chế độ Chuyên sâu (2 lượt) chỉ dành cho tài khoản Pro. Liên hệ Admin để mở khóa Pro!";
+          return;
+        }
+        if (mode === "deep" && remPro < 2) {
+          const hintEl = document.getElementById(hintId);
+          if (hintEl) hintEl.textContent = "⚠️ Bạn chỉ còn " + remPro + " lượt, cần ít nhất 2 lượt để dùng Chuyên sâu (hoặc chọn Tiêu chuẩn 1 lượt).";
+          return;
+        }
+        set(mode);
+        syncAnalysisModePickers(currentSession);
+      });
+    });
+  });
+}
+initAnalysisModePickers();
 
 function showAuthenticatedApp(sess) {
   document.getElementById("authGate").style.display = "none";
@@ -669,6 +738,7 @@ document.getElementById("analyzeForm").addEventListener("submit", async (e) => {
   formData.append("age", document.getElementById("ageInput").value);
   formData.append("gender", document.getElementById("genderInput").value);
   formData.append("goal", document.getElementById("goalInput").value);
+  formData.append("analysis_mode", faceAnalysisMode);
 
   btn.disabled = true;
   btn.textContent = "Đang đo hình học & phân tích bằng Gemini...";
@@ -2846,6 +2916,7 @@ document.getElementById("bodyAnalyzeForm")?.addEventListener("submit", async (e)
     fd.append("training_env", document.getElementById("bodyEnvInput").value || "gym");
     fd.append("days_per_week", document.getElementById("bodyDaysInput").value || "4");
     fd.append("goal", document.getElementById("bodyGoalInput").value.trim() || "Tăng cơ V-taper");
+    fd.append("analysis_mode", bodyAnalysisMode);
 
     const res = await fetch("/api/body/analyze", { method: "POST", body: fd });
     const data = await parseApiResponse(res, "Không thể phân tích ảnh Body");

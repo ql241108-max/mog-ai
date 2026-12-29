@@ -1,9 +1,9 @@
-const CACHE_NAME = "mog-ai-shell-v32";
+const CACHE_NAME = "mog-ai-shell-v33";
 const SHELL_ASSETS = [
   "/",
   "/manifest.json",
-  "/static/styles.css?v=32",
-  "/static/app.js?v=32",
+  "/static/styles.css?v=33",
+  "/static/app.js?v=33",
   "/static/icon-192.png",
   "/static/icon-512.png",
 ];

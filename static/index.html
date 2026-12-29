@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=32" />
+  <link rel="stylesheet" href="/static/styles.css?v=33" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
@@ -330,6 +330,15 @@
           </div>
         </div>
 
+        <div class="analysis-mode-wrap" id="faceModePicker">
+          <span class="analysis-mode-label">Chế độ phân tích AI:</span>
+          <div class="analysis-mode-btns">
+            <button type="button" class="mode-pill-btn active" data-mode="standard">⚡ Tiêu chuẩn <small>(1 lượt)</small></button>
+            <button type="button" class="mode-pill-btn deep" data-mode="deep">👑 Chuyên sâu <small>(2 lượt • Pro)</small></button>
+          </div>
+          <div class="analysis-mode-hint" id="faceModeHint">Nhanh, cân bằng chi phí — tốn 1 lượt mỗi lần chấm.</div>
+        </div>
+
         <button id="submitBtn" class="btn-primary" type="submit">Phân tích & Chấm điểm bằng Gemini</button>
         <div id="errorBox" class="error"></div>
       </form>
@@ -489,6 +498,15 @@
               <button type="button" class="goal-chip" data-bgoal="Sửa tư thế APT / vai gù / cổ rùa">Sửa tư thế APT & vai gù</button>
               <button type="button" class="goal-chip" data-bgoal="Tăng cân sạch & dày cơ thân trên">Tăng cân sạch</button>
             </div>
+          </div>
+
+          <div class="analysis-mode-wrap" id="bodyModePicker">
+            <span class="analysis-mode-label">Chế độ phân tích AI:</span>
+            <div class="analysis-mode-btns">
+              <button type="button" class="mode-pill-btn active" data-mode="standard">⚡ Tiêu chuẩn <small>(1 lượt)</small></button>
+              <button type="button" class="mode-pill-btn deep" data-mode="deep">👑 Chuyên sâu <small>(2 lượt • Pro)</small></button>
+            </div>
+            <div class="analysis-mode-hint" id="bodyModeHint">Nhanh, cân bằng chi phí — tốn 1 lượt mỗi lần chấm.</div>
           </div>
 
           <div class="body-privacy-note">🔒 Quyền riêng tư: Ảnh Body của khách chỉ gửi qua Gemini phân tích và xóa ngay khỏi RAM, không lưu trữ ảnh trên máy chủ.</div>
@@ -1370,7 +1388,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=32"></script>
+  <script src="/static/app.js?v=33"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

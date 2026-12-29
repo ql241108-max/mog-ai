@@ -167,6 +167,60 @@ header {
   border-color: rgba(52, 211, 153, 0.55) !important;
   color: #a7f3d0 !important;
 }
+.analysis-mode-wrap {
+  margin: 14px 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.analysis-mode-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.analysis-mode-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mode-pill-btn {
+  flex: 1;
+  min-width: 155px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.65);
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.mode-pill-btn small {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.mode-pill-btn.active {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(14, 165, 233, 0.2);
+  color: #e0f2fe;
+}
+.mode-pill-btn.deep.active {
+  border-color: rgba(251, 191, 36, 0.75);
+  background: rgba(245, 158, 11, 0.22);
+  color: #fef3c7;
+}
+.mode-pill-btn.locked {
+  opacity: 0.55;
+}
+.analysis-mode-hint {
+  margin-top: 7px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
 .admin-quota-label {
   font-size: 0.8rem;
   color: var(--muted);
