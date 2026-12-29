@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import string
 import time
@@ -433,12 +434,12 @@ class _AnthropicProxyModels:
         temperature = getattr(config, "temperature", None) if config else None
 
         if want_json:
-            json_rule = "QUAN TRỌNG: Chỉ trả về DUY NHẤT JSON hợp lệ (raw JSON), KHÔNG bọc markdown ```json và KHÔNG thêm giải thích ngoài JSON."
+            json_rule = "QUAN TRỌNG: Chỉ trả về DUY NHẤT 1 đối tượng JSON hợp lệ (bắt đầu bằng { và kết thúc bằng }), KHÔNG bọc markdown ```json, KHÔNG thêm chữ giải thích trước/sau JSON và escape đúng mọi dấu ngoặc kép/xuống dòng trong chuỗi."
             sys_inst = f"{sys_inst}\n\n{json_rule}" if sys_inst else json_rule
 
         payload: dict = {
             "model": mapped_model,
-            "max_tokens": 8192,
+            "max_tokens": 16384,
             "messages": [{"role": "user", "content": blocks}],
         }
         if sys_inst:
@@ -455,7 +456,7 @@ class _AnthropicProxyModels:
                 "x-api-key": self.api_key,
                 "Authorization": f"Bearer {self.api_key}",
                 "anthropic-version": "2023-06-01",
-                "User-Agent": "MOG-AI/2.0",
+                "User-Agent": "claude-cli/1.0.40 (external, cli)",
             },
             method="POST",
         )
@@ -468,25 +469,26 @@ class _AnthropicProxyModels:
         except urllib.error.URLError as exc:
             raise RuntimeError(f"Không kết nối được proxy ({mapped_model}): {exc.reason}")
 
-        text_parts = [
-            b.get("text", "")
-            for b in data.get("content", [])
-            if isinstance(b, dict) and b.get("type") == "text"
-        ]
-        out_text = "".join(text_parts).strip()
-        if want_json:
-            if out_text.startswith("```"):
-                lines = out_text.splitlines()
-                if lines and lines[0].startswith("```"):
-                    lines = lines[1:]
-                if lines and lines[-1].strip() == "```":
-                    lines = lines[:-1]
-                out_text = "\n".join(lines).strip()
-            if not out_text.startswith("{"):
-                first_brace = out_text.find("{")
-                last_brace = out_text.rfind("}")
-                if first_brace != -1 and last_brace > first_brace:
-                    out_text = out_text[first_brace : last_brace + 1]
+        if isinstance(data, dict) and data.get("error"):
+            raise RuntimeError(f"Proxy error ({mapped_model}): {data.get('error')}")
+
+        content_field = data.get("content") if isinstance(data, dict) else None
+        if isinstance(content_field, str):
+            out_text = content_field.strip()
+        elif isinstance(content_field, list):
+            text_parts = [
+                b.get("text", "")
+                for b in content_field
+                if isinstance(b, dict) and b.get("type") == "text"
+            ]
+            out_text = "".join(text_parts).strip()
+        elif isinstance(data, dict) and data.get("choices"):
+            out_text = str(data["choices"][0].get("message", {}).get("content", "")).strip()
+        else:
+            out_text = ""
+
+        if not out_text:
+            raise RuntimeError(f"Proxy ({mapped_model}) trả về nội dung rỗng (stop_reason={data.get('stop_reason') if isinstance(data, dict) else 'unknown'}).")
         return _ProxyResponse(out_text)
 
 
@@ -514,6 +516,60 @@ def get_gemini_client():
             base_url=base_url or "https://1gw.gwai.cloud",
         )
     return genai.Client(api_key=api_key)
+
+
+def _extract_balanced_json_object(text: str) -> str:
+    start = text.find("{")
+    if start == -1:
+        return text
+    depth = 0
+    in_str = False
+    escape = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_str:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : i + 1]
+    end = text.rfind("}")
+    if end > start:
+        return text[start : end + 1]
+    return text[start:]
+
+
+def _parse_ai_json(raw_text: str) -> dict:
+    cleaned = (raw_text or "").strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].strip().startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    candidate = _extract_balanced_json_object(cleaned)
+    no_trailing_commas = re.sub(r",\s*([}\]])", r"\1", candidate)
+    for s in (candidate, no_trailing_commas):
+        for strict_flag in (True, False):
+            try:
+                parsed = json.loads(s, strict=strict_flag)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                continue
+    preview = cleaned[:180].replace("\n", " ")
+    raise json.JSONDecodeError(f"Không đọc được JSON (preview: {preview})", candidate, 0)
 
 
 def _get_analysis_models(client, is_deep: bool) -> list[str]:
@@ -1541,14 +1597,15 @@ async def analyze_face(
                         ),
                     )
                     raw_text = (response.text or "").strip()
-                    result = json.loads(raw_text)
+                    result = _parse_ai_json(raw_text)
                     used_model = model_name
                     break
                 except json.JSONDecodeError as exc:
-                    raise HTTPException(
-                        status_code=502,
-                        detail=f"Gemini ({model_name}) trả về dữ liệu không phải JSON hợp lệ: {exc}",
-                    )
+                    last_error = f"{model_name} JSON lỗi: {exc}"
+                    if attempt + 1 < attempts:
+                        await asyncio.sleep(1.0)
+                        continue
+                    break
                 except Exception as exc:
                     last_error = exc
                     err_str = str(exc)
@@ -2436,14 +2493,15 @@ async def analyze_body(
                         ),
                     )
                     raw_text = (response.text or "").strip()
-                    result = json.loads(raw_text)
+                    result = _parse_ai_json(raw_text)
                     used_model = model_name
                     break
                 except json.JSONDecodeError as exc:
-                    raise HTTPException(
-                        status_code=502,
-                        detail=f"Gemini ({model_name}) trả về JSON không hợp lệ: {exc}",
-                    )
+                    last_error = f"{model_name} JSON lỗi: {exc}"
+                    if attempt + 1 < attempts:
+                        await asyncio.sleep(1.0)
+                        continue
+                    break
                 except Exception as exc:
                     last_error = exc
                     err_str = str(exc)
