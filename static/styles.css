@@ -1,15 +1,21 @@
 :root {
-  --bg: #0b0f17;
-  --card: #131a26;
-  --card-2: #1a2333;
-  --border: #263248;
-  --text: #e6edf7;
-  --muted: #93a4be;
-  --accent: #3b82f6;
-  --accent-2: #22d3ee;
-  --ok: #22c55e;
-  --warn: #f59e0b;
-  --danger: #ef4444;
+  --bg: #09090B;
+  --card: #111114;
+  --card-2: #16161B;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-gold: rgba(212, 175, 55, 0.35);
+  --text: #F4F4F6;
+  --muted: #9A9AA3;
+  --accent: #C9A86A;
+  --accent-2: #D4AF37;
+  --ok: #34D399;
+  --warn: #D4AF37;
+  --danger: #F87171;
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 210ms;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -3058,6 +3064,494 @@ body.tet-theme .quiz-q-card {
 @media (max-width: 640px) {
   .quiz-opts {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   DARK LUXURY EDITORIAL DESIGN SYSTEM (v34)
+   Obsidian (#09090B) • Matte Graphite (#111114 / #16161B) • Champagne Gold (#C9A86A / #D4AF37)
+   Motion: cubic-bezier(0.22, 1, 0.36, 1), 160–220ms, transform/opacity only
+   ========================================================================== */
+
+/* Browser surfaces & focus polish */
+::selection {
+  background: rgba(212, 175, 55, 0.28);
+  color: #F4F4F6;
+}
+html {
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.16) #09090B;
+  scrollbar-width: thin;
+}
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  caret-color: var(--accent-2);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+:focus-visible {
+  outline: 2px solid rgba(212, 175, 55, 0.72);
+  outline-offset: 2px;
+}
+
+/* Suppress distracting particle/snow/blossom overlays for clean studio readability */
+.tet-canvas,
+.tet-decor-layer,
+.winter-decor-layer {
+  display: none !important;
+}
+
+/* Editorial Typography */
+h1,
+.auth-card h1 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  background: none;
+  -webkit-background-clip: initial;
+  -webkit-text-fill-color: var(--text);
+  color: var(--text);
+}
+h2,
+h3,
+.welcome-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.subtitle,
+.cat-desc,
+.rec-goal-reason,
+.analysis-mode-hint,
+.sources {
+  color: var(--muted);
+}
+
+/* Tabular numerals for every score, metric, timer, and numeric counter */
+.score-ring .num,
+.pill,
+.cat-head,
+.streak-badge,
+.delta-pos,
+.delta-neg,
+.pro-badge,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Generous whitespace & safe bottom clearance above floating FABs */
+.container {
+  max-width: 1060px;
+  padding: 28px 20px calc(152px + env(safe-area-inset-bottom, 0px));
+}
+header {
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+/* Surfaces: Matte Obsidian Cards & Crisp 1px Hairline Borders (no heavy shadows) */
+.card,
+.auth-card,
+.modal,
+.welcome-modal,
+.quick-chat-panel,
+.community-chat-panel,
+.settings-popover {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+}
+.card {
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.upload-card,
+.cat-item,
+.case-card,
+.plan-col,
+.rec-goal-card,
+.history-row,
+.habit-item,
+.video-lib-card,
+.admin-link-row,
+.exam-plan-card,
+.eisen-quad,
+.quiz-q-card,
+.protocol-box,
+.analysis-mode-wrap,
+.light-status {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.upload-card {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.14);
+  padding: 18px;
+}
+.rec-goal-card {
+  border-left: 1px solid var(--border);
+  border-color: var(--border);
+}
+.rec-goal-card.prio-high {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.06), rgba(22, 22, 27, 0.96));
+}
+
+/* Inputs & Selects */
+input[type="number"],
+input[type="text"],
+input[type="password"],
+input[type="date"],
+select,
+textarea {
+  font-family: var(--font-sans);
+  background: #0D0D11;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 12px;
+  color: var(--text);
+  transition: border-color var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury);
+}
+input::placeholder,
+textarea::placeholder {
+  color: #71717A;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--border-gold);
+  background: #101015;
+  outline: none;
+}
+
+/* Navigation Tabs & Face/Body Module Switcher */
+.tabs {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 5px;
+  gap: 6px;
+}
+.tab-btn {
+  font-family: var(--font-sans);
+  color: var(--muted);
+  border-radius: 10px;
+  transition: background-color var(--dur-fast) var(--ease-luxury), color var(--dur-fast) var(--ease-luxury), transform var(--dur-fast) var(--ease-luxury);
+}
+.tab-btn.active {
+  background: linear-gradient(180deg, #D9BC7E, #C9A86A);
+  color: #09090B;
+  font-weight: 700;
+}
+
+/* Primary & Secondary Buttons — tactile press feedback */
+.btn-primary {
+  font-family: var(--font-sans);
+  background: linear-gradient(180deg, #D9BC7E, #C9A86A);
+  color: #09090B;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  transition: transform var(--dur-fast) var(--ease-luxury), opacity var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury);
+}
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-sec {
+  font-family: var(--font-sans);
+  background: #16161B;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: var(--text);
+  border-radius: 10px;
+  transition: transform var(--dur-fast) var(--ease-luxury), border-color var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury), color var(--dur-fast) var(--ease-luxury);
+}
+.btn-danger {
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #FCA5A5;
+}
+
+/* Goal Chips & Protocol / Filter Chips */
+.goal-chip,
+.protocol-chip,
+.mind-aud-btn,
+.chat-suggest-btn {
+  font-family: var(--font-sans);
+  background: #131318;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  transition: transform var(--dur-fast) var(--ease-luxury), border-color var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury), color var(--dur-fast) var(--ease-luxury);
+}
+.goal-chip.active,
+.protocol-chip.active,
+.mind-aud-btn.active {
+  background: rgba(212, 175, 55, 0.14);
+  border-color: var(--border-gold);
+  color: #F3E3BD;
+}
+
+/* Standard (1 scan) vs Deep Pro (2 scans • Pro) Mode Selector */
+.analysis-mode-wrap {
+  padding: 14px 16px;
+  background: #111114;
+  border: 1px solid var(--border);
+}
+.analysis-mode-label {
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.mode-pill-btn {
+  font-family: var(--font-sans);
+  background: #16161B;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 11px 14px;
+  transition: transform var(--dur-fast) var(--ease-luxury), border-color var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury), color var(--dur-fast) var(--ease-luxury);
+}
+.mode-pill-btn.active {
+  background: rgba(244, 244, 246, 0.08);
+  border-color: rgba(244, 244, 246, 0.36);
+  color: #F4F4F6;
+}
+.mode-pill-btn.deep.active {
+  background: rgba(212, 175, 55, 0.14);
+  border-color: rgba(212, 175, 55, 0.62);
+  color: #F5E6C4;
+}
+
+/* Score Hero, Rings & Category Bars — Luxury Personal Report Aesthetic */
+.score-ring {
+  width: 108px;
+  height: 108px;
+  border-width: 2.5px;
+  border-color: var(--border-gold);
+  background: #0D0D11;
+}
+.score-ring.potential {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.score-ring .num {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  color: #F5E6C4;
+}
+.score-ring.potential .num {
+  color: #A7F3D0;
+}
+.score-ring .lbl {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.bar-bg {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.bar-fill {
+  background: linear-gradient(90deg, #B89352, #E2C785);
+}
+.plan-col h3,
+.case-videos-title,
+.quick-chat-title,
+.community-chat-title {
+  color: #E2C785;
+}
+
+/* Pills, Pro Badges & Banners */
+.pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: #D4D4D8;
+}
+.pill.ok {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.32);
+  color: #A7F3D0;
+}
+.pill.warn {
+  background: rgba(212, 175, 55, 0.14);
+  border-color: var(--border-gold);
+  color: #F3E3BD;
+}
+.pro-badge.is-pro {
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  color: #F5E6C4;
+}
+.pro-badge.is-free {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.pro-lock-banner {
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid var(--border-gold);
+  color: #F3E3BD;
+}
+.pro-lock-banner.pro-active {
+  background: rgba(52, 211, 153, 0.08);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #A7F3D0;
+}
+.pro-lock-banner.pro-credits {
+  background: rgba(212, 175, 55, 0.1);
+  border-color: var(--border-gold);
+  color: #F5E6C4;
+}
+.error {
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.38);
+  color: #FECACA;
+}
+.admin-url-code {
+  background: #09090B;
+  border: 1px solid var(--border);
+  color: #E2C785;
+}
+.mind-upload-box {
+  background: rgba(212, 175, 55, 0.05);
+  border: 1px dashed rgba(212, 175, 55, 0.35);
+}
+.quiz-summary-bar {
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid var(--border-gold);
+}
+
+/* Floating Action Buttons (Community + Quick AI) — Sleek Dark Studio Pills */
+.quick-chat-fab {
+  background: linear-gradient(180deg, #D9BC7E, #C9A86A);
+  color: #09090B;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  transition: transform var(--dur-fast) var(--ease-luxury), opacity var(--dur-fast) var(--ease-luxury);
+}
+.community-chat-fab {
+  background: #16161B;
+  color: #F4F4F6;
+  border: 1px solid var(--border-gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  transition: transform var(--dur-fast) var(--ease-luxury), border-color var(--dur-fast) var(--ease-luxury), background-color var(--dur-fast) var(--ease-luxury);
+}
+.chat-thread,
+.community-chat-thread {
+  background: #09090B;
+  border: 1px solid var(--border);
+}
+.chat-msg.user {
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #F4F4F6;
+}
+.chat-msg.assistant {
+  background: #16161B;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* Tactile Press Feedback (160ms, scale 0.98) */
+.btn-primary:active:not(:disabled),
+.btn-sec:active:not(:disabled),
+.tab-btn:active,
+.goal-chip:active,
+.protocol-chip:active,
+.mode-pill-btn:active:not(:disabled),
+.mind-aud-btn:active,
+.quick-chat-fab:active,
+.community-chat-fab:active {
+  transform: scale(0.98);
+}
+
+/* Hover Gating: fine pointer devices only (prevents sticky hover on touch phones) */
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    opacity: 0.92;
+  }
+  .btn-sec:hover:not(:disabled) {
+    border-color: var(--border-gold);
+    color: #F5E6C4;
+    background: #1B1B22;
+  }
+  .goal-chip:hover,
+  .protocol-chip:hover,
+  .mind-aud-btn:hover,
+  .chat-suggest-btn:hover {
+    border-color: var(--border-gold);
+    color: var(--text);
+  }
+  .mode-pill-btn:hover:not(:disabled) {
+    border-color: rgba(212, 175, 55, 0.45);
+  }
+  .quick-chat-fab:hover,
+  .community-chat-fab:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Subtle Entrance Motion (fade-up 210ms, transform + opacity only) */
+@keyframes luxuryFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.tab-panel.active,
+#results[style*="block"],
+#bodyResults[style*="block"],
+.quick-chat-panel.open,
+.community-chat-panel.open {
+  animation: luxuryFadeUp var(--dur-base) var(--ease-luxury) both;
+}
+
+/* Mobile Bottom Clearance Audit (<= 768px): guarantee zero FAB overlap */
+@media (max-width: 768px) {
+  .container {
+    padding: 16px 14px calc(164px + env(safe-area-inset-bottom, 0px));
+  }
+  .card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .score-ring {
+    width: 92px;
+    height: 92px;
+  }
+  .score-ring .num {
+    font-size: 1.65rem;
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-primary:active,
+  .btn-sec:active,
+  .tab-btn:active,
+  .goal-chip:active,
+  .mode-pill-btn:active,
+  .quick-chat-fab:active,
+  .community-chat-fab:active {
+    transform: none !important;
   }
 }
 

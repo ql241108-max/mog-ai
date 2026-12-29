@@ -2494,13 +2494,18 @@ document.getElementById("logoutBtn")?.addEventListener("click", () => {
   const themeBtns = Array.from(document.querySelectorAll("#themeSelector .theme-opt"));
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let currentTheme = "tet";
+  let currentTheme = "default";
   try {
-    const saved = localStorage.getItem(KEY_THEME);
-    if (["default", "tet", "winter"].includes(saved)) {
-      currentTheme = saved;
-    } else if (localStorage.getItem(LEGACY_KEY_TET) === "0") {
+    const migrated = localStorage.getItem("mog_theme_v34_luxury");
+    if (!migrated) {
       currentTheme = "default";
+      localStorage.setItem(KEY_THEME, "default");
+      localStorage.setItem("mog_theme_v34_luxury", "1");
+    } else {
+      const saved = localStorage.getItem(KEY_THEME);
+      if (["default", "tet", "winter"].includes(saved)) {
+        currentTheme = saved;
+      }
     }
   } catch {}
 
