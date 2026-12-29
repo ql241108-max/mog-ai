@@ -9,6 +9,8 @@ import os
 import secrets
 import string
 import time
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -342,12 +344,162 @@ def attach_videos_to_cases(result: dict, overwrite: bool = True) -> dict:
     return result
 
 
-def get_gemini_client() -> genai.Client:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+_PROXY_MODEL_MAP = {
+    "gemini-3.5-flash": "gemini-3.8-flash",
+    "gemini-3.5-flash-lite": "gemini-3.8-flash",
+    "gemini-3-flash-preview": "gemini-4-neon",
+    "gemini-2.5-flash-lite": "gemini-4-argon",
+    "gemini-2.5-pro": "gemini-4-hydrogen",
+}
+
+
+class _ProxyResponse:
+    def __init__(self, text: str):
+        self.text = text
+
+
+class _AnthropicProxyModels:
+    def __init__(self, api_key: str, base_url: str):
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+
+    def _map_model(self, model: str) -> str:
+        override = os.getenv("PROXY_MODEL", "").strip()
+        if override:
+            return override
+        if model.startswith("gemini-4-") or model.startswith("gemini-3.8-"):
+            return model
+        return _PROXY_MODEL_MAP.get(model, "gemini-3.8-flash")
+
+    def _convert_contents(self, contents) -> list[dict]:
+        items = contents if isinstance(contents, list) else [contents]
+        blocks: list[dict] = []
+        for item in items:
+            if isinstance(item, str):
+                if item.strip():
+                    blocks.append({"type": "text", "text": item})
+                continue
+            inline = getattr(item, "inline_data", None)
+            if inline is not None and getattr(inline, "data", None):
+                raw_bytes = inline.data
+                mime_type = (getattr(inline, "mime_type", None) or "application/octet-stream").lower()
+                b64 = base64.b64encode(raw_bytes).decode("ascii")
+                if mime_type.startswith("image/"):
+                    blocks.append({
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": mime_type,
+                            "data": b64,
+                        },
+                    })
+                elif mime_type == "application/pdf":
+                    blocks.append({
+                        "type": "document",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "application/pdf",
+                            "data": b64,
+                        },
+                    })
+                else:
+                    try:
+                        blocks.append({"type": "text", "text": raw_bytes.decode("utf-8", errors="replace")})
+                    except Exception:
+                        pass
+                continue
+            txt = getattr(item, "text", None)
+            if isinstance(txt, str) and txt.strip():
+                blocks.append({"type": "text", "text": txt})
+        return blocks or [{"type": "text", "text": "Xin chào"}]
+
+    def generate_content(self, model: str, contents, config=None) -> _ProxyResponse:
+        mapped_model = self._map_model(model)
+        blocks = self._convert_contents(contents)
+        sys_inst = getattr(config, "system_instruction", None) if config else None
+        want_json = bool(config and getattr(config, "response_mime_type", None) == "application/json")
+        temperature = getattr(config, "temperature", None) if config else None
+
+        if want_json:
+            json_rule = "QUAN TRỌNG: Chỉ trả về DUY NHẤT JSON hợp lệ (raw JSON), KHÔNG bọc markdown ```json và KHÔNG thêm giải thích ngoài JSON."
+            sys_inst = f"{sys_inst}\n\n{json_rule}" if sys_inst else json_rule
+
+        payload: dict = {
+            "model": mapped_model,
+            "max_tokens": 8192,
+            "messages": [{"role": "user", "content": blocks}],
+        }
+        if sys_inst:
+            payload["system"] = str(sys_inst)
+        if temperature is not None:
+            payload["temperature"] = float(temperature)
+
+        endpoint = f"{self.base_url}/v1/messages"
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": self.api_key,
+                "Authorization": f"Bearer {self.api_key}",
+                "anthropic-version": "2023-06-01",
+                "User-Agent": "MOG-AI/2.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"Proxy HTTP {exc.code} ({mapped_model}): {err_body}")
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Không kết nối được proxy ({mapped_model}): {exc.reason}")
+
+        text_parts = [
+            b.get("text", "")
+            for b in data.get("content", [])
+            if isinstance(b, dict) and b.get("type") == "text"
+        ]
+        out_text = "".join(text_parts).strip()
+        if want_json:
+            if out_text.startswith("```"):
+                lines = out_text.splitlines()
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].strip() == "```":
+                    lines = lines[:-1]
+                out_text = "\n".join(lines).strip()
+            if not out_text.startswith("{"):
+                first_brace = out_text.find("{")
+                last_brace = out_text.rfind("}")
+                if first_brace != -1 and last_brace > first_brace:
+                    out_text = out_text[first_brace : last_brace + 1]
+        return _ProxyResponse(out_text)
+
+
+class _AnthropicProxyClient:
+    def __init__(self, api_key: str, base_url: str):
+        self.models = _AnthropicProxyModels(api_key=api_key, base_url=base_url)
+
+
+def get_gemini_client():
+    base_url = (os.getenv("ANTHROPIC_BASE_URL") or os.getenv("AI_BASE_URL") or "").strip()
+    api_key = (
+        os.getenv("ANTHROPIC_AUTH_TOKEN")
+        or os.getenv("AI_API_KEY")
+        or os.getenv("GEMINI_API_KEY")
+        or ""
+    ).strip()
     if not api_key or api_key == "your_gemini_api_key_here":
         raise HTTPException(
             status_code=500,
-            detail="Chưa cấu hình GEMINI_API_KEY trong file .env.",
+            detail="Chưa cấu hình GEMINI_API_KEY (hoặc ANTHROPIC_AUTH_TOKEN) trong file .env.",
+        )
+    if base_url or api_key.startswith("sk-"):
+        return _AnthropicProxyClient(
+            api_key=api_key,
+            base_url=base_url or "https://1gw.gwai.cloud",
         )
     return genai.Client(api_key=api_key)
 
