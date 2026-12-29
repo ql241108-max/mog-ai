@@ -2761,86 +2761,83 @@ body {
   outline-offset: 2px;
 }
 
-/* 1. iOS 26 Dark Wallpaper Backdrop (rich sapphire / indigo / ice light bands
-   so SVG feDisplacementMap refraction bends real color & light at every rim) */
+/* 1. Sculptural iOS 26 Dark Silk-Wave Wallpaper
+   Sharp curved luminous silk ridges + deep obsidian valleys so crystal-clear
+   Liquid Glass bends real light contours at every bezel & pill edge */
+:root {
+  --wp-bg-1: #04070f;
+  --wp-bg-2: #081224;
+  --wp-bg-3: #04060d;
+  --wp-c1: #7dd3fc;
+  --wp-c2: #1e40af;
+  --wp-c3: #090d16;
+  --wp-c4: #94a3b8;
+  --wp-c5: #1e3a8a;
+  --wp-ridge: #dbeafe;
+}
 .ios-wallpaper {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: linear-gradient(155deg, #071126 0%, #0A1530 42%, #0C1024 72%, #070C1A 100%);
+  background: #030712;
 }
-.ios-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(54px);
-  will-change: transform;
-  transform: translateZ(0);
-}
-.ios-orb.orb-sapphire {
-  width: 68vmax;
-  height: 52vmax;
-  left: -14%;
-  top: -12%;
-  background: radial-gradient(circle at 38% 38%, rgba(56, 189, 248, 0.56), rgba(37, 99, 235, 0.42) 48%, transparent 72%);
-}
-.ios-orb.orb-indigo {
-  width: 62vmax;
-  height: 54vmax;
-  right: -16%;
-  top: 10%;
-  background: radial-gradient(circle at 50% 42%, rgba(139, 92, 246, 0.48), rgba(79, 70, 229, 0.34) 50%, transparent 74%);
-}
-.ios-orb.orb-ice {
-  width: 72vmax;
-  height: 52vmax;
-  left: 10%;
-  bottom: -12%;
-  background: radial-gradient(circle at 50% 48%, rgba(56, 189, 248, 0.52), rgba(59, 130, 246, 0.36) 52%, transparent 74%);
-}
-.ios-orb.orb-ribbon {
-  width: 88vmax;
-  height: 28vmax;
-  left: -8%;
-  top: 44%;
-  border-radius: 999px;
-  transform: rotate(-14deg) translateZ(0);
-  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.38) 26%, rgba(167, 139, 250, 0.34) 56%, rgba(103, 232, 249, 0.36) 80%, transparent);
-  filter: blur(42px);
+.ios-wallpaper-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 body.winter-theme {
-  background-color: #050E20;
+  background-color: #040d1e;
   background-image: none;
-}
-body.winter-theme .ios-wallpaper {
-  background: linear-gradient(155deg, #061830 0%, #0A2548 44%, #0B1B38 76%, #061022 100%);
-}
-body.winter-theme .ios-orb.orb-sapphire {
-  background: radial-gradient(circle at 38% 38%, rgba(125, 211, 252, 0.62), rgba(14, 165, 233, 0.44) 48%, transparent 72%);
-}
-body.winter-theme .ios-orb.orb-indigo {
-  background: radial-gradient(circle at 50% 42%, rgba(186, 230, 253, 0.46), rgba(56, 189, 248, 0.34) 50%, transparent 74%);
-}
-body.winter-theme .ios-orb.orb-ice {
-  background: radial-gradient(circle at 50% 50%, rgba(224, 242, 254, 0.42), rgba(59, 130, 246, 0.3) 52%, transparent 72%);
+  --wp-bg-1: #041022;
+  --wp-bg-2: #0a2548;
+  --wp-bg-3: #051126;
+  --wp-c1: #7dd3fc;
+  --wp-c2: #0284c7;
+  --wp-c3: #082f49;
+  --wp-c4: #bae6fd;
+  --wp-c5: #38bdf8;
+  --wp-ridge: #e0f2fe;
 }
 
-/* Real iOS 26 Liquid Glass Engine Internals (Pi-zzy SVG feDisplacementMap + Archisvaze Specular Rim) */
+/* Real Apple iOS 26 Crystal Liquid Glass (SVG Refraction + Directional Specular Rim Mask) */
 .liquid-glass {
   position: relative !important;
   isolation: isolate;
   background: transparent !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   box-shadow:
-    inset 0 1px 0.6px -0.3px rgba(255, 255, 255, 0.38),
-    inset 0 -0.8px 0.6px -0.3px rgba(255, 255, 255, 0.14),
-    inset 0.8px 0 0.6px -0.3px rgba(255, 255, 255, 0.2),
-    inset -0.8px 0 0.6px -0.3px rgba(255, 255, 255, 0.14),
-    inset 0 0 18px -6px rgba(255, 255, 255, 0.08),
-    0 14px 34px -10px rgba(0, 0, 0, 0.45) !important;
+    inset 0 1px 0.8px -0.2px rgba(255, 255, 255, 0.56),
+    inset 0 -0.8px 0.8px -0.2px rgba(255, 255, 255, 0.16),
+    inset 0.8px 0 0.8px -0.2px rgba(255, 255, 255, 0.24),
+    inset -0.8px 0 0.8px -0.2px rgba(255, 255, 255, 0.16),
+    0 18px 42px -12px rgba(0, 0, 0, 0.58) !important;
+}
+/* Directional Apple specular bezel (catches studio light at top-left & bottom-right corners) */
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(255, 255, 255, 0.2) 26%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(165, 218, 255, 0.18) 76%,
+    rgba(255, 255, 255, 0.54) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 .lg-backdrop {
   position: absolute;
@@ -2855,7 +2852,9 @@ body.winter-theme .ios-orb.orb-ice {
   border-radius: inherit;
   pointer-events: none;
   z-index: -1;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(165, 210, 255, 0.045) 100%);
+  /* Ultra-clear optical glass — almost zero milky haze! */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.015) 28%, rgba(255, 255, 255, 0.008) 70%, rgba(165, 218, 255, 0.05) 100%);
 }
 .lg-sheen {
   position: absolute;
@@ -2867,8 +2866,8 @@ body.winter-theme .ios-orb.orb-ice {
   transition: opacity 0.28s ease;
   background: radial-gradient(
     360px circle at var(--lg-mx, 50%) var(--lg-my, 25%),
-    rgba(255, 255, 255, 0.26),
-    rgba(255, 255, 255, 0.06) 44%,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.05) 44%,
     transparent 70%
   );
 }
@@ -2885,27 +2884,27 @@ body.winter-theme .ios-orb.orb-ice {
   pointer-events: none;
 }
 .no-svg-backdrop-filter .lg-backdrop {
-  -webkit-backdrop-filter: blur(18px) saturate(1.8) brightness(1.08) !important;
-  backdrop-filter: blur(18px) saturate(1.8) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.9) brightness(1.1) !important;
+  backdrop-filter: blur(12px) saturate(1.9) brightness(1.1) !important;
 }
-body.winter-theme .liquid-glass {
-  border-color: rgba(224, 242, 254, 0.34) !important;
-  box-shadow:
-    inset 0 1.2px 0.8px -0.3px rgba(240, 249, 255, 0.72),
-    inset 0 -0.9px 0.8px -0.3px rgba(186, 230, 253, 0.28),
-    inset 0.9px 0 0.8px -0.3px rgba(224, 242, 254, 0.38),
-    inset -0.9px 0 0.8px -0.3px rgba(186, 230, 253, 0.24),
-    inset 0 0 24px -6px rgba(186, 230, 253, 0.16),
-    0 16px 38px -10px rgba(2, 12, 28, 0.5) !important;
+body.winter-theme .liquid-glass::before {
+  background: linear-gradient(
+    135deg,
+    rgba(240, 249, 255, 0.84) 0%,
+    rgba(186, 230, 253, 0.24) 28%,
+    rgba(255, 255, 255, 0.05) 52%,
+    rgba(125, 211, 252, 0.22) 78%,
+    rgba(224, 242, 254, 0.62) 100%
+  );
 }
 body.winter-theme .lg-tint {
-  background: linear-gradient(155deg, rgba(224, 242, 254, 0.14) 0%, rgba(186, 230, 253, 0.05) 55%, rgba(125, 211, 252, 0.11) 100%);
+  background: linear-gradient(180deg, rgba(224, 242, 254, 0.13) 0%, rgba(186, 230, 253, 0.02) 34%, rgba(125, 211, 252, 0.06) 100%);
 }
 .fab-dock .quick-chat-fab.liquid-glass > .lg-tint {
-  background: linear-gradient(155deg, rgba(68, 152, 232, 0.22) 0%, rgba(28, 92, 184, 0.14) 100%);
+  background: linear-gradient(160deg, rgba(120, 195, 255, 0.16) 0%, rgba(30, 96, 196, 0.07) 100%);
 }
 .fab-dock .community-chat-fab.liquid-glass > .lg-tint {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 100%);
 }
 
 /* Snowfall Canvas: OFF in Default, smooth ON in Winter */
@@ -3155,12 +3154,12 @@ textarea:focus {
   outline: none;
 }
 
-/* 4. Navigation Tabs — iOS Segmented Glass Control (zero clipping on mobile) */
+/* 4. Navigation Tabs — iOS 26 Capsule Liquid Glass Control */
 .tabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  border-radius: 18px;
+  border-radius: 999px;
   padding: 5px;
   gap: 4px;
   overflow: visible;
@@ -3176,8 +3175,9 @@ textarea:focus {
   font-family: var(--font-ios);
   background: transparent;
   border: 1px solid transparent;
-  color: #D1D1D6;
-  border-radius: 13px;
+  color: rgba(235, 240, 248, 0.78);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
   padding: 9px 12px;
   font-size: 0.84rem;
   font-weight: 600;
@@ -3609,6 +3609,7 @@ body.winter-theme .btn-primary {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 5px;
+    border-radius: 22px;
     overflow: visible;
   }
   .tab-btn,
@@ -3617,10 +3618,14 @@ body.winter-theme .btn-primary {
     flex-direction: column;
     gap: 3px;
     padding: 8px 4px;
+    border-radius: 16px;
     font-size: 0.74rem;
     min-height: 50px;
     white-space: nowrap;
     text-align: center;
+  }
+  .tabs .lg-nav-pill {
+    border-radius: 16px;
   }
   .upload-card {
     padding: 15px;
@@ -3655,43 +3660,88 @@ body.winter-theme .btn-primary {
   left: 0;
   z-index: 0;
   pointer-events: none;
-  border-radius: 14px;
+  border-radius: 999px;
   opacity: 0;
   will-change: transform, width, height;
   transform-origin: center center;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 55%, rgba(165, 215, 255, 0.12) 100%);
-  -webkit-backdrop-filter: blur(8px) saturate(200%) brightness(1.12);
-  backdrop-filter: blur(8px) saturate(200%) brightness(1.12);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  /* Crystal-clear optical liquid droplet (almost zero haze, high brilliance) */
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.025) 48%, rgba(165, 218, 255, 0.09) 100%);
+  -webkit-backdrop-filter: blur(4px) saturate(210%) brightness(1.16);
+  backdrop-filter: blur(4px) saturate(210%) brightness(1.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
-    inset 0 1.2px 0.8px -0.3px rgba(255, 255, 255, 0.56),
-    inset 0 -0.8px 0.8px -0.3px rgba(255, 255, 255, 0.18),
-    inset 0.8px 0 0.8px -0.3px rgba(255, 255, 255, 0.26),
-    inset -0.8px 0 0.8px -0.3px rgba(255, 255, 255, 0.16),
-    0 6px 18px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0.8px -0.2px rgba(255, 255, 255, 0.72),
+    inset 0 -0.8px 0.8px -0.2px rgba(255, 255, 255, 0.22),
+    inset 0.8px 0 0.8px -0.2px rgba(255, 255, 255, 0.34),
+    inset -0.8px 0 0.8px -0.2px rgba(255, 255, 255, 0.22),
+    0 6px 20px rgba(0, 0, 0, 0.3);
   transition: opacity 0.2s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+.analysis-mode-btns .lg-nav-pill {
+  border-radius: 15px;
+}
+.body-subtabs .lg-nav-pill {
+  border-radius: 12px;
+}
+/* Directional crystal rim on the gliding droplet */
+.lg-nav-pill::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.22) 28%,
+    rgba(255, 255, 255, 0.05) 52%,
+    rgba(165, 218, 255, 0.28) 78%,
+    rgba(255, 255, 255, 0.7) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+/* Glossy curved upper meniscus highlight inside the droplet (seamless on narrow & wide pills) */
+.lg-nav-pill::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 1px;
+  height: 46%;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.03) 58%, transparent 100%);
+  filter: blur(0.8px);
 }
 .lg-nav-pill.is-moving,
 .lg-nav-pill.is-pressing {
-  border-color: rgba(255, 255, 255, 0.48);
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(165, 218, 255, 0.14) 100%);
   box-shadow:
-    inset 0 1.4px 1px -0.2px rgba(255, 255, 255, 0.72),
-    inset 0 -1px 1px -0.2px rgba(255, 255, 255, 0.26),
-    inset 1px 0 1px -0.2px rgba(255, 255, 255, 0.36),
-    inset -1px 0 1px -0.2px rgba(255, 255, 255, 0.22),
-    0 10px 26px rgba(0, 0, 0, 0.34);
+    inset 0 1.4px 1px -0.2px rgba(255, 255, 255, 0.88),
+    inset 0 -1px 1px -0.2px rgba(255, 255, 255, 0.3),
+    inset 1px 0 1px -0.2px rgba(255, 255, 255, 0.44),
+    inset -1px 0 1px -0.2px rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(0, 0, 0, 0.4);
 }
 .lg-nav-pill.is-deep {
-  background: linear-gradient(155deg, rgba(245, 215, 155, 0.22) 0%, rgba(212, 175, 106, 0.07) 58%, rgba(245, 215, 155, 0.14) 100%);
-  border-color: rgba(235, 205, 145, 0.48);
-  box-shadow:
-    inset 0 1.2px 0.8px -0.3px rgba(255, 244, 220, 0.56),
-    inset 0 -0.8px 0.8px -0.3px rgba(229, 193, 123, 0.2),
-    0 6px 18px rgba(0, 0, 0, 0.26);
+  background: linear-gradient(170deg, rgba(250, 224, 168, 0.2) 0%, rgba(212, 175, 106, 0.04) 52%, rgba(245, 215, 155, 0.13) 100%);
+  border-color: rgba(245, 215, 155, 0.34);
+}
+.lg-nav-pill.is-deep::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 245, 220, 0.88) 0%,
+    rgba(235, 200, 130, 0.25) 30%,
+    rgba(255, 255, 255, 0.06) 54%,
+    rgba(245, 215, 155, 0.65) 100%
+  );
 }
 body.winter-theme .lg-nav-pill {
-  background: linear-gradient(155deg, rgba(224, 242, 254, 0.22) 0%, rgba(125, 211, 252, 0.06) 55%, rgba(186, 230, 253, 0.14) 100%);
-  border-color: rgba(224, 242, 254, 0.38);
+  background: linear-gradient(170deg, rgba(224, 242, 254, 0.18) 0%, rgba(125, 211, 252, 0.03) 50%, rgba(186, 230, 253, 0.12) 100%);
 }
 /* When gliding droplet is active, make static active-button fill transparent so the droplet shines */
 .has-lg-pill .tab-btn.active,

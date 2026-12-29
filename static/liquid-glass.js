@@ -369,6 +369,40 @@
     container.classList.add('has-lg-pill');
     container.appendChild(pill);
 
+    // Mount a real SVG convex-lens refraction filter onto the gliding droplet itself!
+    let pillSvg = null;
+    let pillFilterId = 'lg-pill-' + (++uid);
+    let lastFilterSize = { w: 0, h: 0 };
+
+    function ensurePillOptics(w, h) {
+      if (!supportsSvgBackdrop || w < 16 || h < 16) return;
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      if (Math.abs(rw - lastFilterSize.w) < 6 && Math.abs(rh - lastFilterSize.h) < 6 && pillSvg) return;
+      lastFilterSize = { w: rw, h: rh };
+      if (pillSvg && pillSvg.parentNode) pillSvg.remove();
+      const radius = Math.min(rw, rh) / 2;
+      const map = generateDisplacementMap(rw, rh, radius, Math.min(18, Math.round(Math.min(rw, rh) * 0.36)));
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'lg-svg-defs');
+      svg.setAttribute('width', '0');
+      svg.setAttribute('height', '0');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.position = 'absolute';
+      const defs = document.createElementNS(SVG_NS, 'defs');
+      const f = createFilterDef(pillFilterId, map.toDataURL('image/png'), rw, rh, {
+        refraction: 24,
+        chromatic: window.innerWidth <= 640 ? 0 : 0.025
+      });
+      defs.appendChild(f);
+      svg.appendChild(defs);
+      document.body.appendChild(svg);
+      pillSvg = svg;
+      const bf = 'url(#' + pillFilterId + ') blur(1.2px) saturate(1.45) brightness(1.12)';
+      pill.style.backdropFilter = bf;
+      pill.style.webkitBackdropFilter = bf;
+    }
+
     const state = {
       x: 0, y: 0, w: 0, h: 0,
       vx: 0, vy: 0, vw: 0, vh: 0,
@@ -424,6 +458,7 @@
       }
       pill.style.opacity = '1';
       pill.classList.toggle('is-deep', Boolean(rect.isDeep));
+      ensurePillOptics(rect.w, rect.h);
       state.tx = rect.x;
       state.ty = rect.y;
       state.tw = rect.w;
