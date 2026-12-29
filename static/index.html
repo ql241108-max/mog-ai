@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#09090B" />
+  <meta name="theme-color" content="#07080C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,129 +14,11 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=34" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=35" />
 </head>
 <body>
   <canvas id="tetBlossomCanvas" class="tet-canvas no-print" aria-hidden="true"></canvas>
-  <!-- TET 2027 PEACH BLOSSOM BRANCHES -->
-  <div class="tet-decor-layer no-print" aria-hidden="true">
-    <svg class="tet-branch tet-branch-left" viewBox="0 0 360 230" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <radialGradient id="petalGradL" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#fff1f2"/>
-          <stop offset="55%" stop-color="#fda4af"/>
-          <stop offset="100%" stop-color="#e11d48"/>
-        </radialGradient>
-        <linearGradient id="lanternGradL" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#fb7185"/>
-          <stop offset="50%" stop-color="#dc2626"/>
-          <stop offset="100%" stop-color="#991b1b"/>
-        </linearGradient>
-      </defs>
-      <!-- Main curved branch -->
-      <path d="M-10 18 C52 26, 108 58, 178 66 C236 72, 286 52, 336 28" stroke="#5c3024" stroke-width="6.5" stroke-linecap="round"/>
-      <path d="M68 38 C98 76, 128 110, 172 132" stroke="#6b382a" stroke-width="4" stroke-linecap="round"/>
-      <path d="M164 64 C200 94, 234 114, 274 118" stroke="#6b382a" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M234 62 C256 38, 282 22, 308 12" stroke="#6b382a" stroke-width="2.6" stroke-linecap="round"/>
-      <!-- Young leaves -->
-      <ellipse cx="136" cy="54" rx="9" ry="3.5" transform="rotate(-28 136 54)" fill="#4ade80" opacity="0.78"/>
-      <ellipse cx="216" cy="78" rx="8" ry="3" transform="rotate(24 216 78)" fill="#4ade80" opacity="0.72"/>
-      <ellipse cx="288" cy="42" rx="7.5" ry="2.8" transform="rotate(-35 288 42)" fill="#4ade80" opacity="0.72"/>
-      <!-- Hanging red lantern -->
-      <g class="tet-lantern" transform="translate(114 86)">
-        <line x1="0" y1="0" x2="0" y2="22" stroke="#fbbf24" stroke-width="1.6"/>
-        <rect x="-8" y="20" width="16" height="4" rx="1.5" fill="#fbbf24"/>
-        <ellipse cx="0" cy="38" rx="15" ry="17" fill="url(#lanternGradL)" stroke="#fbbf24" stroke-width="1.2"/>
-        <path d="M-6 23 C-10 34, -10 43, -6 53 M6 23 C10 34, 10 43, 6 53" stroke="#fde68a" stroke-width="0.9" opacity="0.7"/>
-        <rect x="-7" y="52" width="14" height="4" rx="1.5" fill="#fbbf24"/>
-        <line x1="0" y1="56" x2="0" y2="74" stroke="#f59e0b" stroke-width="2"/>
-        <line x1="-3" y1="58" x2="-4" y2="71" stroke="#ef4444" stroke-width="1.4"/>
-        <line x1="3" y1="58" x2="4" y2="71" stroke="#ef4444" stroke-width="1.4"/>
-      </g>
-      <!-- 5-petal peach blossoms -->
-      <g transform="translate(68 38)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="4" fill="#fde047"/>
-      </g>
-      <g transform="translate(174 64) scale(1.12)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="4" fill="#fde047"/>
-      </g>
-      <g transform="translate(166 128) scale(0.9)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="3.8" fill="#fde047"/>
-      </g>
-      <g transform="translate(254 54) scale(0.95)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="3.8" fill="#fde047"/>
-      </g>
-      <g transform="translate(268 115) scale(0.82)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="3.5" fill="#fde047"/>
-      </g>
-      <g transform="translate(328 29) scale(0.72)">
-        <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradL)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradL)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradL)"/>
-        <circle cx="0" cy="0" r="3.5" fill="#fde047"/>
-      </g>
-      <!-- Pink buds -->
-      <circle cx="32" cy="24" r="5" fill="#fb7185"/><circle cx="138" cy="106" r="4.5" fill="#fda4af"/><circle cx="224" cy="96" r="4.5" fill="#fb7185"/><circle cx="304" cy="15" r="4" fill="#fda4af"/>
-    </svg>
-
-    <svg class="tet-branch tet-branch-right" viewBox="0 0 360 230" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <radialGradient id="petalGradR" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#fff1f2"/>
-          <stop offset="55%" stop-color="#fda4af"/>
-          <stop offset="100%" stop-color="#e11d48"/>
-        </radialGradient>
-        <linearGradient id="lanternGradR" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#fb7185"/>
-          <stop offset="50%" stop-color="#dc2626"/>
-          <stop offset="100%" stop-color="#991b1b"/>
-        </linearGradient>
-      </defs>
-      <g transform="translate(360 0) scale(-1 1)">
-        <path d="M-10 18 C52 26, 108 58, 178 66 C236 72, 286 52, 336 28" stroke="#5c3024" stroke-width="6.5" stroke-linecap="round"/>
-        <path d="M68 38 C98 76, 128 110, 172 132" stroke="#6b382a" stroke-width="4" stroke-linecap="round"/>
-        <path d="M164 64 C200 94, 234 114, 274 118" stroke="#6b382a" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M234 62 C256 38, 282 22, 308 12" stroke="#6b382a" stroke-width="2.6" stroke-linecap="round"/>
-        <ellipse cx="136" cy="54" rx="9" ry="3.5" transform="rotate(-28 136 54)" fill="#4ade80" opacity="0.78"/>
-        <ellipse cx="216" cy="78" rx="8" ry="3" transform="rotate(24 216 78)" fill="#4ade80" opacity="0.72"/>
-        <g class="tet-lantern tet-lantern-delay" transform="translate(114 86)">
-          <line x1="0" y1="0" x2="0" y2="22" stroke="#fbbf24" stroke-width="1.6"/>
-          <rect x="-8" y="20" width="16" height="4" rx="1.5" fill="#fbbf24"/>
-          <ellipse cx="0" cy="38" rx="15" ry="17" fill="url(#lanternGradR)" stroke="#fbbf24" stroke-width="1.2"/>
-          <path d="M-6 23 C-10 34, -10 43, -6 53 M6 23 C10 34, 10 43, 6 53" stroke="#fde68a" stroke-width="0.9" opacity="0.7"/>
-          <rect x="-7" y="52" width="14" height="4" rx="1.5" fill="#fbbf24"/>
-          <line x1="0" y1="56" x2="0" y2="74" stroke="#f59e0b" stroke-width="2"/>
-          <line x1="-3" y1="58" x2="-4" y2="71" stroke="#ef4444" stroke-width="1.4"/>
-          <line x1="3" y1="58" x2="4" y2="71" stroke="#ef4444" stroke-width="1.4"/>
-        </g>
-        <g transform="translate(68 38)">
-          <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradR)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/>
-          <circle cx="0" cy="0" r="4" fill="#fde047"/>
-        </g>
-        <g transform="translate(174 64) scale(1.12)">
-          <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradR)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/>
-          <circle cx="0" cy="0" r="4" fill="#fde047"/>
-        </g>
-        <g transform="translate(166 128) scale(0.9)">
-          <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradR)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/>
-          <circle cx="0" cy="0" r="3.8" fill="#fde047"/>
-        </g>
-        <g transform="translate(254 54) scale(0.95)">
-          <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradR)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/>
-          <circle cx="0" cy="0" r="3.8" fill="#fde047"/>
-        </g>
-        <g transform="translate(268 115) scale(0.82)">
-          <circle cx="0" cy="-11" r="7.5" fill="url(#petalGradR)"/><circle cx="10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/><circle cx="6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-6.5" cy="9" r="7.5" fill="url(#petalGradR)"/><circle cx="-10.5" cy="-3.4" r="7.5" fill="url(#petalGradR)"/>
-          <circle cx="0" cy="0" r="3.5" fill="#fde047"/>
-        </g>
-        <circle cx="32" cy="24" r="5" fill="#fb7185"/><circle cx="138" cy="106" r="4.5" fill="#fda4af"/><circle cx="224" cy="96" r="4.5" fill="#fb7185"/><circle cx="304" cy="15" r="4" fill="#fda4af"/>
-      </g>
-    </svg>
-  </div>
   <!-- WINTER SNOWMAN DECOR -->
   <div class="winter-decor-layer no-print" aria-hidden="true">
     <svg class="winter-snowman" viewBox="0 0 210 220" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -186,7 +68,6 @@
   <!-- AUTH LOGIN SCREEN -->
   <div id="authGate" class="auth-gate" style="display:none">
     <div class="auth-card">
-      <div class="tet-banner no-print">🏮 Chúc Mừng Năm Mới 2027 🌸</div>
       <div class="winter-banner no-print">❄️ Mùa Đông An Lành ⛄</div>
       <h1>MOG AI</h1>
       <p class="subtitle" style="margin-bottom:18px">Nhập mã quản trị (Admin) hoặc dán mã / đường dẫn khách để truy cập hệ thống.</p>
@@ -203,7 +84,6 @@
     <header>
       <div class="header-top">
         <div class="header-brand">
-          <div class="tet-banner no-print">🏮 Chúc Mừng Năm Mới 2027 • An Khang Thịnh Vượng 🌸</div>
           <div class="winter-banner no-print">❄️ Mùa Đông An Lành • Winter Edition ⛄</div>
           <h1>MOG AI — Khuôn mặt & Hình thể</h1>
           <p class="subtitle">Phân tích 478 điểm mốc khuôn mặt, chấm Body AI & lộ trình phát triển cá nhân hóa.</p>
@@ -232,9 +112,8 @@
               <div class="settings-section">
                 <div class="settings-section-title">Giao diện</div>
                 <div class="theme-grid-3" id="themeSelector">
-                  <button type="button" class="theme-opt" data-theme="default" role="menuitem">🌙 Gốc</button>
-                  <button type="button" class="theme-opt" data-theme="tet" role="menuitem">🌸 Tết</button>
-                  <button type="button" class="theme-opt" data-theme="winter" role="menuitem">❄️ Tuyết</button>
+                  <button type="button" class="theme-opt" data-theme="default" role="menuitem">🌙 Mặc định</button>
+                  <button type="button" class="theme-opt" data-theme="winter" role="menuitem">❄️ Tuyết rơi</button>
                 </div>
               </div>
               <div class="settings-section settings-footer">
@@ -1388,7 +1267,7 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/app.js?v=34"></script>
+  <script src="/static/app.js?v=35"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
