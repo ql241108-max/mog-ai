@@ -3968,6 +3968,7 @@ function renderFlashcardStage() {
           <div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:10px;margin-top:4px">
             <div class="flashcard-a">✅ ${_escHtml(card.back)}</div>
             ${card.note_detail ? `<div class="flashcard-detail" style="margin-top:6px">💡 ${_escHtml(card.note_detail)}</div>` : ""}
+            ${docObj?.imageDataUrl ? `<img src="${docObj.imageDataUrl}" alt="Ảnh tài liệu" style="margin-top:8px;max-height:220px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain" />` : ""}
             <div class="flashcard-src" style="margin-top:6px">📄 Nguồn: ${_escHtml(docObj?.title || "Ghi chú cá nhân")}</div>
           </div>
         ` : `<div style="font-size:0.8rem;color:#93C5FD;margin-top:6px">👆 Bấm vào thẻ để lật xem đáp án &amp; giải thích</div>`}
@@ -4070,6 +4071,7 @@ function renderDocsAndNotes() {
         </div>
       </div>
       <div class="doc-notes-body" style="display:${isOpen ? "flex" : "none"}">
+        ${doc.imageDataUrl ? `<img src="${doc.imageDataUrl}" alt="Ảnh tài liệu" style="max-height:240px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain;align-self:flex-start" />` : ""}
         ${docNotes.length ? docNotes.map((n) => `
           <div class="doc-note-item">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
@@ -4164,74 +4166,97 @@ document.getElementById("cancelDocsUploadBtn")?.addEventListener("click", () => 
   if (upWrap) upWrap.style.display = "none";
 });
 
+function _compressImageToDataUrl(file, maxDim = 760, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Không đọc được tệp ảnh."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Định dạng ảnh không hợp lệ."));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fileEl = document.getElementById("docsUploadFile");
+  const titleEl = document.getElementById("docsUploadTitle");
   const subjEl = document.getElementById("docsUploadSubject");
   const noteEl = document.getElementById("docsUploadNote");
   const statusEl = document.getElementById("docsUploadStatus");
   const btnEl = document.getElementById("docsUploadSubmitBtn");
-  if (!fileEl || !fileEl.files || !fileEl.files[0]) {
-    alert("Vui lòng chọn ảnh, PDF hoặc file ghi chú để tải lên.");
-    return;
-  }
-  const fd = new FormData();
-  fd.append("file", fileEl.files[0]);
-  fd.append("subject_hint", subjEl ? subjEl.value.trim() : "");
-  fd.append("note", noteEl ? noteEl.value.trim() : "");
+
+  const file = fileEl?.files?.[0] || null;
+  const docTitle = (titleEl?.value || "").trim() || (file ? file.name : "Tài liệu ôn tập");
+  const docSubj = (subjEl?.value || "").trim() || "Tổng hợp";
+  const reminderNote = (noteEl?.value || "").trim();
 
   btnEl.disabled = true;
-  btnEl.textContent = "Đang đọc tệp...";
-  if (statusEl) statusEl.textContent = "AI đang đọc ảnh/tài liệu & tạo bộ Note (Ý chính / Công thức / Lỗi sai)...";
+  btnEl.textContent = "Đang lưu...";
   try {
-    const res = await fetch("/api/mindset/extract-notes", { method: "POST", body: fd });
-    const data = await parseApiResponse(res, "Không trích xuất được Note từ tệp");
-    const list = Array.isArray(data.notes) ? data.notes : [];
-    if (!list.length) {
-      if (statusEl) statusEl.textContent = "Không trích xuất được Note rõ ràng từ tệp này. Hãy thử ảnh rõ nét hơn.";
-    } else {
-      const today = _todayISO();
-      const docs = _loadJsonLS(MIND_DOCS_KEY, []);
-      const notes = _loadJsonLS(MIND_NOTES_KEY, []);
-      const docId = "doc_" + Date.now().toString(36);
-      const docTitle = data.doc_title || (fileEl.files[0]?.name || "Tài liệu học tập");
-      const docSubj = data.subject || subjEl?.value.trim() || "Kỹ năng / Khác";
-      docs.unshift({
-        id: docId,
-        title: docTitle,
-        subject: docSubj,
-        summary: data.summary || "",
-        createdDate: today,
-      });
-      list.slice().reverse().forEach((n, idx) => {
-        notes.unshift({
-          id: "note_" + Date.now().toString(36) + "_" + idx,
-          docId,
-          type: ["key_point", "formula", "mistake"].includes(n.type) ? n.type : "key_point",
-          subject: n.subject || docSubj,
-          topic: n.topic || "Tổng hợp",
-          front: n.front || "",
-          back: n.back || "",
-          note_detail: n.note_detail || "",
-          createdDate: today,
-          doneSteps: [],
-          nextReviewDate: today,
-        });
-      });
-      _saveJsonLS(MIND_DOCS_KEY, docs);
-      _saveJsonLS(MIND_NOTES_KEY, notes);
-      _expandedDocId = docId;
-      renderNotesModule();
-      renderDocsAndNotes();
-      e.target.reset();
-      const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay` : "";
-      if (statusEl) statusEl.textContent = `✅ Đã lưu ${list.length} Note vào tài liệu "${docTitle}"!${qTxt}`;
+    let imageDataUrl = "";
+    let fileSummary = reminderNote;
+    if (file && file.type && file.type.startsWith("image/")) {
+      imageDataUrl = await _compressImageToDataUrl(file, 760, 0.72);
+    } else if (file && /\.(txt|md)$/i.test(file.name)) {
+      const txt = (await file.text()).trim();
+      if (!fileSummary && txt) fileSummary = txt.slice(0, 260);
+    } else if (file && !fileSummary) {
+      fileSummary = `Tệp đính kèm: ${file.name}`;
     }
+
+    const today = _todayISO();
+    const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+    const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+    const docId = "doc_local_" + Date.now().toString(36);
+
+    docs.unshift({
+      id: docId,
+      title: docTitle,
+      subject: docSubj,
+      summary: fileSummary || "Tài liệu lưu cục bộ để nhắc ôn cách quãng 1-3-7-14 ngày.",
+      imageDataUrl,
+      createdDate: today,
+    });
+
+    notes.unshift({
+      id: "note_local_" + Date.now().toString(36),
+      docId,
+      type: "key_point",
+      subject: docSubj,
+      topic: "Nhắc ôn tài liệu",
+      front: `Ôn tập tài liệu: ${docTitle}`,
+      back: reminderNote || (imageDataUrl ? "Mở ảnh tài liệu bên dưới để tự kiểm tra lại kiến thức." : "Xem lại nội dung trọng tâm của tài liệu này."),
+      note_detail: file ? `Tệp gốc: ${file.name}` : "",
+      createdDate: today,
+      doneSteps: [],
+      nextReviewDate: today,
+    });
+
+    _saveJsonLS(MIND_DOCS_KEY, docs);
+    _saveJsonLS(MIND_NOTES_KEY, notes);
+    _expandedDocId = docId;
+    renderNotesModule();
+    renderDocsAndNotes();
+    e.target.reset();
+    if (statusEl) statusEl.textContent = `✅ Đã lưu "${docTitle}" & đặt lịch nhắc ôn 1-3-7-14 ngày (0 tốn AI)!`;
   } catch (err) {
     if (statusEl) statusEl.textContent = `❌ ${err.message}`;
   } finally {
     btnEl.disabled = false;
-    btnEl.textContent = "✨ Tạo Tài liệu & Note";
+    btnEl.textContent = "+ Lưu & Đặt lịch nhắc ôn";
   }
 });
 
