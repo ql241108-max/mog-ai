@@ -2136,14 +2136,19 @@ async def post_quick_chat(
         else _build_general_chat_system_prompt()
     )
 
+    is_proxy = isinstance(client, _AnthropicProxyClient)
+    chat_models = ["gemini-3.8-flash", "gemini-4-neon"] if is_proxy else CHAT_FALLBACK_MODELS
+
     reply_text = None
-    used_model = CHAT_FALLBACK_MODELS[0]
+    used_model = chat_models[0]
     last_error = None
-    for idx, model_name in enumerate(CHAT_FALLBACK_MODELS):
-        attempts = 2 if idx == 0 else 1
+    rate_limited_hit = False
+    for idx, model_name in enumerate(chat_models):
+        attempts = 1 if is_proxy else (2 if idx == 0 else 1)
         for attempt in range(attempts):
             try:
-                resp = client.models.generate_content(
+                resp = await asyncio.to_thread(
+                    client.models.generate_content,
                     model=model_name,
                     contents=[prompt_text],
                     config=types.GenerateContentConfig(
@@ -2159,16 +2164,25 @@ async def post_quick_chat(
             except Exception as exc:
                 last_error = exc
                 err_str = str(exc)
+                err_low = err_str.lower()
+                if is_proxy and ("429" in err_str or "1015" in err_str or "rate_limited" in err_low or "rate limit" in err_low):
+                    rate_limited_hit = True
+                    break
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     break
                 if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
-                    await asyncio.sleep(1.2)
+                    await asyncio.sleep(1.5)
                     continue
                 break
-        if reply_text is not None:
+        if reply_text is not None or rate_limited_hit:
             break
 
     if reply_text is None:
+        if rate_limited_hit:
+            raise HTTPException(
+                status_code=429,
+                detail="Cổng AI proxy đang tạm giới hạn tốc độ (Cloudflare 429/1015). Vui lòng đợi khoảng 1–2 phút rồi gửi lại 1 lần nhé.",
+            )
         raise HTTPException(
             status_code=503,
             detail=f"AI đang bận tạm thời, bạn thử gửi lại sau vài giây nhé. ({last_error})",
