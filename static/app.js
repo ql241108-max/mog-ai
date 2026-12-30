@@ -3968,7 +3968,10 @@ function renderFlashcardStage() {
           <div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:10px;margin-top:4px">
             <div class="flashcard-a">✅ ${_escHtml(card.back)}</div>
             ${card.note_detail ? `<div class="flashcard-detail" style="margin-top:6px">💡 ${_escHtml(card.note_detail)}</div>` : ""}
-            ${docObj?.imageDataUrl ? `<img src="${docObj.imageDataUrl}" alt="Ảnh tài liệu" style="margin-top:8px;max-height:220px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain" />` : ""}
+            ${(() => {
+              const imgs = Array.isArray(docObj?.images) && docObj.images.length ? docObj.images : (docObj?.imageDataUrl ? [docObj.imageDataUrl] : []);
+              return imgs.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${imgs.map((src) => `<img src="${src}" alt="Ảnh tài liệu" style="max-height:200px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain" />`).join("")}</div>` : "";
+            })()}
             <div class="flashcard-src" style="margin-top:6px">📄 Nguồn: ${_escHtml(docObj?.title || "Ghi chú cá nhân")}</div>
           </div>
         ` : `<div style="font-size:0.8rem;color:#93C5FD;margin-top:6px">👆 Bấm vào thẻ để lật xem đáp án &amp; giải thích</div>`}
@@ -4071,7 +4074,10 @@ function renderDocsAndNotes() {
         </div>
       </div>
       <div class="doc-notes-body" style="display:${isOpen ? "flex" : "none"}">
-        ${doc.imageDataUrl ? `<img src="${doc.imageDataUrl}" alt="Ảnh tài liệu" style="max-height:240px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain;align-self:flex-start" />` : ""}
+        ${(() => {
+          const imgs = Array.isArray(doc.images) && doc.images.length ? doc.images : (doc.imageDataUrl ? [doc.imageDataUrl] : []);
+          return imgs.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${imgs.map((src) => `<img src="${src}" alt="Ảnh tài liệu" style="max-height:220px;max-width:100%;border-radius:10px;border:1px solid rgba(255,255,255,0.14);object-fit:contain" />`).join("")}</div>` : "";
+        })()}
         ${docNotes.length ? docNotes.map((n) => `
           <div class="doc-note-item">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
@@ -4198,23 +4204,31 @@ document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async
   const statusEl = document.getElementById("docsUploadStatus");
   const btnEl = document.getElementById("docsUploadSubmitBtn");
 
-  const file = fileEl?.files?.[0] || null;
-  const docTitle = (titleEl?.value || "").trim() || (file ? file.name : "Tài liệu ôn tập");
+  const files = Array.from(fileEl?.files || []);
+  const firstFile = files[0] || null;
+  const docTitle = (titleEl?.value || "").trim() || (firstFile ? firstFile.name : "Tài liệu ôn tập");
   const docSubj = (subjEl?.value || "").trim() || "Tổng hợp";
   const reminderNote = (noteEl?.value || "").trim();
 
   btnEl.disabled = true;
   btnEl.textContent = "Đang lưu...";
   try {
-    let imageDataUrl = "";
+    const images = [];
+    const fileNames = [];
     let fileSummary = reminderNote;
-    if (file && file.type && file.type.startsWith("image/")) {
-      imageDataUrl = await _compressImageToDataUrl(file, 760, 0.72);
-    } else if (file && /\.(txt|md)$/i.test(file.name)) {
-      const txt = (await file.text()).trim();
-      if (!fileSummary && txt) fileSummary = txt.slice(0, 260);
-    } else if (file && !fileSummary) {
-      fileSummary = `Tệp đính kèm: ${file.name}`;
+
+    for (const f of files.slice(0, 10)) {
+      fileNames.push(f.name);
+      if (f.type && f.type.startsWith("image/")) {
+        const dataUrl = await _compressImageToDataUrl(f, 720, 0.68);
+        images.push(dataUrl);
+      } else if (/\.(txt|md)$/i.test(f.name)) {
+        const txt = (await f.text()).trim();
+        if (!fileSummary && txt) fileSummary = txt.slice(0, 260);
+      }
+    }
+    if (!fileSummary && fileNames.length) {
+      fileSummary = `Đã đính kèm ${fileNames.length} tệp: ${fileNames.join(", ")}`;
     }
 
     const today = _todayISO();
@@ -4227,7 +4241,8 @@ document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async
       title: docTitle,
       subject: docSubj,
       summary: fileSummary || "Tài liệu lưu cục bộ để nhắc ôn cách quãng 1-3-7-14 ngày.",
-      imageDataUrl,
+      images,
+      imageDataUrl: images[0] || "",
       createdDate: today,
     });
 
@@ -4238,8 +4253,8 @@ document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async
       subject: docSubj,
       topic: "Nhắc ôn tài liệu",
       front: `Ôn tập tài liệu: ${docTitle}`,
-      back: reminderNote || (imageDataUrl ? "Mở ảnh tài liệu bên dưới để tự kiểm tra lại kiến thức." : "Xem lại nội dung trọng tâm của tài liệu này."),
-      note_detail: file ? `Tệp gốc: ${file.name}` : "",
+      back: reminderNote || (images.length ? `Mở ${images.length} ảnh tài liệu bên dưới để tự kiểm tra lại kiến thức.` : "Xem lại nội dung trọng tâm của tài liệu này."),
+      note_detail: fileNames.length ? `Tệp: ${fileNames.join(", ")}` : "",
       createdDate: today,
       doneSteps: [],
       nextReviewDate: today,
@@ -4251,7 +4266,7 @@ document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async
     renderNotesModule();
     renderDocsAndNotes();
     e.target.reset();
-    if (statusEl) statusEl.textContent = `✅ Đã lưu "${docTitle}" & đặt lịch nhắc ôn 1-3-7-14 ngày (0 tốn AI)!`;
+    if (statusEl) statusEl.textContent = `✅ Đã lưu "${docTitle}" (${images.length} ảnh) & đặt lịch nhắc ôn 1-3-7-14 ngày!`;
   } catch (err) {
     if (statusEl) statusEl.textContent = `❌ ${err.message}`;
   } finally {
