@@ -3269,28 +3269,54 @@ body.winter-theme .btn-primary {
   color: #FFB4AE;
 }
 
-/* Goal Chips & Filter Pills — Transparent Liquid Glass */
+/* Goal Chips & Filter Pills — High-Contrast Crisp Glass */
+.goal-chips-label {
+  color: #CBD5E1;
+  font-weight: 600;
+}
 .goal-chip,
 .protocol-chip,
 .mind-aud-btn,
 .chat-suggest-btn {
   font-family: var(--font-ios);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%);
-  -webkit-backdrop-filter: blur(10px) saturate(175%) brightness(1.04);
-  backdrop-filter: blur(10px) saturate(175%) brightness(1.04);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.22), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.08);
-  color: #D5D9E2;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.86) 0%, rgba(15, 23, 42, 0.9) 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1.25px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+  color: #F1F5F9;
+  font-weight: 600;
   border-radius: 999px;
-  transition: transform var(--dur-fast) var(--ease-ios), border-color var(--dur-fast) var(--ease-ios), background-color var(--dur-fast) var(--ease-ios), color var(--dur-fast) var(--ease-ios);
+  letter-spacing: 0.01em;
+  transition: transform var(--dur-fast) var(--ease-ios), border-color var(--dur-fast) var(--ease-ios), background-color var(--dur-fast) var(--ease-ios), color var(--dur-fast) var(--ease-ios), box-shadow var(--dur-fast) var(--ease-ios);
+}
+.chat-suggest-btn {
+  border-color: rgba(125, 211, 252, 0.42);
+  color: #E0F2FE;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+}
+.goal-chip:hover,
+.protocol-chip:hover,
+.mind-aud-btn:hover,
+.chat-suggest-btn:hover {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.24) 0%, rgba(14, 165, 233, 0.16) 100%);
+  border-color: #7DD3FC;
+  color: #FFFFFF;
 }
 .goal-chip.active,
 .protocol-chip.active,
 .mind-aud-btn.active {
-  background: linear-gradient(160deg, rgba(125, 195, 255, 0.18) 0%, rgba(56, 139, 253, 0.07) 100%);
-  border-color: rgba(155, 210, 255, 0.38);
-  color: #F2F7FF;
-  box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.36), inset 0 -0.6px 0.6px rgba(125, 195, 255, 0.14);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.36) 0%, rgba(14, 165, 233, 0.24) 100%);
+  border: 1.5px solid #38BDF8;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 0 0 1px rgba(56, 189, 248, 0.3),
+    0 4px 14px rgba(14, 165, 233, 0.28);
 }
 
 /* Analysis Mode Selector — Transparent Liquid Glass Pills */
