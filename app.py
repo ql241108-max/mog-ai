@@ -56,29 +56,23 @@ RATE_LIMIT_MAX_ATTEMPTS = 12
 _FAILED_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 
 FALLBACK_MODELS = [
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
+    "gemini-3-flash-preview",
 ]
 CHAT_FALLBACK_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
 ]
 DEEP_PROXY_MODELS = [
-    "gemini-4-carbon",
-    "gemini-4-hydrogen",
     "gemini-4-argon",
     "gemini-3.8-flash",
 ]
 DEEP_NATIVE_MODELS = [
     "gemini-2.5-pro",
-    "gemini-3.5-flash",
-    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
 ]
 DEEP_ANALYSIS_COST = max(2, int(os.getenv("DEEP_ANALYSIS_COST", "2")))
 MAX_GUEST_CHAT_PER_SCAN = 8
@@ -661,8 +655,8 @@ def _parse_ai_json(raw_text: str) -> dict:
 def _get_analysis_models(client, is_deep: bool) -> list[str]:
     if isinstance(client, _AnthropicProxyClient):
         if is_deep:
-            return ["gemini-4-carbon", "gemini-4-hydrogen"]
-        return ["gemini-3.8-flash", "gemini-4-neon"]
+            return ["gemini-4-argon", "gemini-3.8-flash"]
+        return ["gemini-3.8-flash", "gemini-4-argon"]
     if is_deep:
         return list(DEEP_NATIVE_MODELS)
     primary_model = get_model_name()
@@ -2174,6 +2168,7 @@ async def post_quick_chat(
     prompt_text = "\n".join(transcript_lines)
 
     client = get_gemini_client()
+    native_client = get_native_gemini_client()
     system_instruction = (
         _build_scan_chat_system_prompt(scan_row)
         if scan_row is not None
@@ -2181,18 +2176,20 @@ async def post_quick_chat(
     )
 
     is_proxy = isinstance(client, _AnthropicProxyClient)
-    chat_models = ["gemini-3.8-flash", "gemini-4-neon"] if is_proxy else CHAT_FALLBACK_MODELS
+    proxy_chat_models = ["gemini-3.8-flash", "gemini-4-argon"]
 
     reply_text = None
-    used_model = chat_models[0]
-    last_error = None
-    rate_limited_hit = False
-    for idx, model_name in enumerate(chat_models):
-        attempts = 1 if is_proxy else (2 if idx == 0 else 1)
-        for attempt in range(attempts):
+    used_model = CHAT_FALLBACK_MODELS[0]
+    native_error = None
+    proxy_error = None
+    proxy_rate_limited = False
+
+    # 1. Ưu tiên Google AI Studio gốc (GEMINI_NATIVE_KEY) cho Hỏi nhanh AI để tránh Cloudflare 429/1015 của proxy
+    if native_client is not None:
+        for model_name in CHAT_FALLBACK_MODELS:
             try:
                 resp = await asyncio.to_thread(
-                    client.models.generate_content,
+                    native_client.models.generate_content,
                     model=model_name,
                     contents=[prompt_text],
                     config=types.GenerateContentConfig(
@@ -2206,27 +2203,18 @@ async def post_quick_chat(
                     used_model = model_name
                     break
             except Exception as exc:
-                last_error = exc
-                err_str = str(exc)
-                if is_proxy and _is_proxy_rate_limit(exc):
-                    rate_limited_hit = True
-                    break
-                if "404" in err_str or "NOT_FOUND" in err_str:
-                    break
-                if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
-                    await asyncio.sleep(1.5)
-                    continue
-                break
-        if reply_text is not None or rate_limited_hit:
-            break
+                native_error = exc
+                continue
 
-    if reply_text is None and is_proxy:
-        native_client = get_native_gemini_client()
-        if native_client is not None:
-            for model_name in CHAT_FALLBACK_MODELS:
+    # 2. Fallback sang client chính (proxy hoặc native GEMINI_API_KEY) nếu bước 1 chưa trả lời được
+    if reply_text is None:
+        fallback_models = proxy_chat_models if is_proxy else CHAT_FALLBACK_MODELS
+        for idx, model_name in enumerate(fallback_models):
+            attempts = 1 if is_proxy else (2 if idx == 0 else 1)
+            for attempt in range(attempts):
                 try:
                     resp = await asyncio.to_thread(
-                        native_client.models.generate_content,
+                        client.models.generate_content,
                         model=model_name,
                         contents=[prompt_text],
                         config=types.GenerateContentConfig(
@@ -2238,21 +2226,34 @@ async def post_quick_chat(
                     if text:
                         reply_text = text
                         used_model = model_name
-                        rate_limited_hit = False
                         break
                 except Exception as exc:
-                    last_error = exc
-                    continue
+                    proxy_error = exc
+                    err_str = str(exc)
+                    if is_proxy and _is_proxy_rate_limit(exc):
+                        proxy_rate_limited = True
+                        break
+                    if "404" in err_str or "NOT_FOUND" in err_str:
+                        break
+                    if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                        await asyncio.sleep(1.5)
+                        continue
+                    break
+            if reply_text is not None or proxy_rate_limited:
+                break
 
     if reply_text is None:
-        if rate_limited_hit:
-            raise HTTPException(
-                status_code=429,
-                detail="Cổng AI proxy đang tạm giới hạn tốc độ (Cloudflare 429/1015). Vui lòng đợi khoảng 1–2 phút rồi gửi lại 1 lần nhé.",
-            )
+        err_parts = []
+        if native_error is not None:
+            err_parts.append(f"Key gốc: {native_error}")
+        if proxy_rate_limited:
+            err_parts.append("Proxy: Cloudflare 429/1015 (giới hạn tốc độ)")
+        elif proxy_error is not None:
+            err_parts.append(f"Proxy: {proxy_error}")
+        err_detail = " | ".join(err_parts) if err_parts else "Không rõ nguyên nhân"
         raise HTTPException(
-            status_code=503,
-            detail=f"AI đang bận tạm thời, bạn thử gửi lại sau vài giây nhé. ({last_error})",
+            status_code=429 if (proxy_rate_limited and native_error is None) else 503,
+            detail=f"AI tạm thời chưa trả lời được. Chi tiết: {err_detail}",
         )
 
     now_str = datetime.now().isoformat(timespec="seconds")
