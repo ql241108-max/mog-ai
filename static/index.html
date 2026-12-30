@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=44" />
+  <link rel="stylesheet" href="/static/styles.css?v=45" />
 </head>
 <body>
   <div class="ios-wallpaper no-print" aria-hidden="true">
@@ -683,6 +683,7 @@
         <div class="body-subtabs mind-tool-subtabs no-print" role="tablist" aria-label="Công cụ học tập" data-liquid-glass data-refraction="22" data-edge-width="18" data-blur="2" data-saturate="1.6" data-chromatic="0.02">
           <button type="button" class="mindset-subtab-btn active" data-mind-subtab="notes">🗂️ Ôn tập &amp; Note tài liệu</button>
           <button type="button" class="mindset-subtab-btn" data-mind-subtab="session">⏱️ Đồng hồ 70 phút</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="expenses">💰 Chi tiêu</button>
           <button type="button" class="mindset-subtab-btn" data-mind-subtab="exams">📅 Lịch thi &amp; Deadline</button>
         </div>
 
@@ -953,6 +954,111 @@
               </div>
             </form>
             <div id="mindEisenhowerGrid" class="eisenhower-grid" style="margin-top:14px"></div>
+          </div>
+        </div>
+
+        <!-- TOOL 4: PERSONAL EXPENSE TRACKER (1-HANDED MOBILE LIQUID GLASS) -->
+        <div id="mind-sub-expenses" class="mind-subpanel">
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.14rem">Quản lý Chi tiêu &amp; Ngân sách tháng</h2>
+                <p class="subtitle">Theo dõi thu/chi cá nhân lưu cục bộ trên máy, cảnh báo ngưỡng ngân sách &amp; sao lưu CSV/JSON bất cứ lúc nào.</p>
+              </div>
+              <div class="exp-month-wrap">
+                <label for="expMonthInput" style="margin:0;font-size:0.78rem">Tháng</label>
+                <input id="expMonthInput" type="month" class="exp-month-input" />
+              </div>
+            </div>
+
+            <div class="exp-kpi-grid">
+              <div class="exp-kpi-card">
+                <span class="exp-kpi-lbl">Đã chi</span>
+                <strong id="expTotalSpent" class="exp-kpi-val num-tab is-spent">0 đ</strong>
+              </div>
+              <div class="exp-kpi-card">
+                <span class="exp-kpi-lbl">Thu nhập</span>
+                <strong id="expTotalIncome" class="exp-kpi-val num-tab is-income">0 đ</strong>
+              </div>
+              <div class="exp-kpi-card">
+                <span class="exp-kpi-lbl">Còn lại ngân sách</span>
+                <strong id="expBudgetRemain" class="exp-kpi-val num-tab">0 đ</strong>
+              </div>
+            </div>
+
+            <div class="exp-budget-box">
+              <div class="exp-budget-top">
+                <span id="expDailyQuotaText" class="exp-daily-hint">Đặt ngân sách tháng để xem định mức/ngày.</span>
+                <span id="expBudgetPctText" class="exp-budget-pct num-tab">0%</span>
+              </div>
+              <div class="exp-progress-track">
+                <div id="expBudgetBar" class="exp-progress-fill tone-ok" style="width:0%"></div>
+              </div>
+              <form id="expBudgetForm" class="exp-budget-form">
+                <input id="expBudgetInput" type="number" min="0" step="50000" placeholder="Ngân sách tháng (VD: 3000000)" />
+                <button type="submit" class="btn-sec btn-xs">Lưu ngân sách</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="body-panel-head" style="margin-bottom:10px">
+              <h2 style="margin:0;font-size:1.1rem">Nhập nhanh Thu / Chi</h2>
+              <div class="exp-type-switch" role="group" aria-label="Loại giao dịch">
+                <button type="button" class="exp-type-btn active" data-tx-type="expense">Chi tiêu</button>
+                <button type="button" class="exp-type-btn" data-tx-type="income">Thu nhập</button>
+              </div>
+            </div>
+
+            <form id="expTxForm">
+              <div>
+                <label for="expAmountInput">Số tiền (VNĐ)</label>
+                <input id="expAmountInput" type="number" min="1000" step="1000" placeholder="Nhập số tiền hoặc bấm cộng nhanh..." class="num-tab" required />
+                <div class="exp-quick-amounts">
+                  <button type="button" class="btn-sec btn-xs exp-quick-amt-btn" data-add="10000">+10k</button>
+                  <button type="button" class="btn-sec btn-xs exp-quick-amt-btn" data-add="20000">+20k</button>
+                  <button type="button" class="btn-sec btn-xs exp-quick-amt-btn" data-add="50000">+50k</button>
+                  <button type="button" class="btn-sec btn-xs exp-quick-amt-btn" data-add="100000">+100k</button>
+                </div>
+              </div>
+
+              <div style="margin-top:12px">
+                <label>Danh mục</label>
+                <div id="expCategoryChips" class="goal-chips" style="margin-top:6px"></div>
+              </div>
+
+              <div class="grid-2" style="margin-top:12px">
+                <div>
+                  <label for="expNoteInput">Ghi chú ngắn (tùy chọn)</label>
+                  <input id="expNoteInput" type="text" maxlength="120" placeholder="Vd: Cơm trưa, whey, gửi xe..." />
+                </div>
+                <div>
+                  <label for="expDateInput">Ngày giao dịch</label>
+                  <input id="expDateInput" type="date" required />
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary" style="margin-top:14px">+ Lưu giao dịch</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="body-panel-head">
+              <h2 style="margin:0;font-size:1.1rem">Thống kê theo Danh mục</h2>
+            </div>
+            <div id="expCategoryStats" style="margin-top:12px"></div>
+          </div>
+
+          <div class="card">
+            <div class="body-panel-head">
+              <h2 style="margin:0;font-size:1.1rem">Lịch sử giao dịch trong tháng</h2>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="btn-sec btn-xs" id="expExportCsvBtn">📄 Xuất CSV</button>
+                <button type="button" class="btn-sec btn-xs" id="expExportJsonBtn">📤 Sao lưu JSON</button>
+                <label class="btn-sec btn-xs" style="cursor:pointer;margin:0;display:inline-flex;align-items:center">📥 Nhập JSON<input id="expImportJsonInput" type="file" accept=".json" style="display:none" /></label>
+              </div>
+            </div>
+            <div id="expTxList" style="margin-top:12px"></div>
           </div>
         </div>
       </div>
@@ -1430,8 +1536,8 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/liquid-glass.js?v=44" defer></script>
-  <script src="/static/app.js?v=44"></script>
+  <script src="/static/liquid-glass.js?v=45" defer></script>
+  <script src="/static/app.js?v=45"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

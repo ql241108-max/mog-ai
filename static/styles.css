@@ -4039,6 +4039,196 @@ body.winter-theme .lg-nav-pill {
   }
 }
 
+/* ==================== EXPENSE TRACKER V45 (1-HANDED MOBILE LIQUID GLASS) ==================== */
+.num-tab {
+  font-variant-numeric: tabular-nums;
+}
+.exp-month-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.exp-month-input {
+  width: auto !important;
+  padding: 7px 11px !important;
+  font-size: 0.84rem !important;
+  border-radius: 12px !important;
+}
+.exp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.exp-kpi-card {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.exp-kpi-lbl {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.exp-kpi-val {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #F8FAFC;
+  word-break: break-word;
+}
+.exp-kpi-val.is-spent {
+  color: #FCA5A5;
+}
+.exp-kpi-val.is-income {
+  color: #86EFAC;
+}
+.exp-budget-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(9, 13, 24, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.exp-budget-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.exp-daily-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.exp-budget-pct {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #F8FAFC;
+}
+.exp-progress-track {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.exp-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s var(--ease-ios), background 0.2s ease;
+}
+.exp-progress-fill.tone-ok {
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+}
+.exp-progress-fill.tone-warn {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+.exp-progress-fill.tone-danger {
+  background: linear-gradient(90deg, #ef4444, #fb7185);
+}
+.exp-budget-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+.exp-budget-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 0.84rem;
+}
+.exp-type-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  gap: 4px;
+}
+.exp-type-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.exp-type-btn.active[data-tx-type="expense"] {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.5);
+  color: #FFE4E6;
+}
+.exp-type-btn.active[data-tx-type="income"] {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #DCFCE7;
+}
+.exp-quick-amounts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.exp-quick-amt-btn {
+  min-height: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.exp-cat-stat-row {
+  margin-bottom: 10px;
+}
+.exp-cat-stat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  margin-bottom: 4px;
+}
+.exp-tx-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  margin-bottom: 8px;
+}
+.exp-tx-main {
+  min-width: 0;
+  flex: 1;
+}
+.exp-tx-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.exp-tx-amt {
+  font-weight: 800;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.exp-tx-amt.expense {
+  color: #FCA5A5;
+}
+.exp-tx-amt.income {
+  color: #86EFAC;
+}
+@media (max-width: 600px) {
+  .exp-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,

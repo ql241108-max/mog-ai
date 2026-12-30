@@ -4574,6 +4574,7 @@ function initMindsetTabOnOpen() {
   renderMindErrors();
   renderMindExams();
   renderMindDeadlines();
+  renderExpenseTracker();
   renderMindMethodsAndSubjects();
   renderLifeSkillsSection();
 }
@@ -5519,3 +5520,299 @@ function maybeShowWelcomeModal() {
     },
   };
 })();
+
+// ==================== PERSONAL EXPENSE TRACKER (MINDSET -> CÔNG CỤ) ====================
+const EXP_TX_KEY = "mog_expenses_tx_v1";
+const EXP_BUDGET_KEY = "mog_expenses_budget_v1";
+const EXP_CATS = {
+  expense: ["Ăn uống", "Gym & Chăm sóc", "Học tập", "Đi lại", "Giải trí", "Khác"],
+  income: ["Trợ cấp / Lương", "Làm thêm", "Thưởng / Khác"],
+};
+
+let _expMonth = _todayISO().slice(0, 7);
+let _expTxType = "expense";
+let _expCategory = EXP_CATS.expense[0];
+
+function _fmtVnd(n) {
+  const val = Math.round(Number(n) || 0);
+  return val.toLocaleString("vi-VN") + " đ";
+}
+
+function _renderExpCategoryChips() {
+  const box = document.getElementById("expCategoryChips");
+  if (!box) return;
+  const list = EXP_CATS[_expTxType] || EXP_CATS.expense;
+  if (!list.includes(_expCategory)) _expCategory = list[0];
+  box.innerHTML = list.map((c) => `
+    <button type="button" class="goal-chip exp-cat-chip ${c === _expCategory ? "active" : ""}" data-ecat="${_escHtml(c)}">${_escHtml(c)}</button>
+  `).join("");
+  box.querySelectorAll(".exp-cat-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      _expCategory = btn.dataset.ecat;
+      _renderExpCategoryChips();
+    });
+  });
+}
+
+function renderExpenseTracker() {
+  const monthInput = document.getElementById("expMonthInput");
+  if (monthInput && !monthInput.value) monthInput.value = _expMonth;
+  const curMonth = (monthInput?.value || _expMonth || _todayISO().slice(0, 7)).slice(0, 7);
+  _expMonth = curMonth;
+
+  const dateInput = document.getElementById("expDateInput");
+  if (dateInput && !dateInput.value) dateInput.value = _todayISO();
+
+  const allTx = _loadJsonLS(EXP_TX_KEY, []);
+  const budgets = _loadJsonLS(EXP_BUDGET_KEY, {});
+  const budget = Number(budgets[curMonth] ?? budgets._default ?? 0) || 0;
+
+  const budgetInput = document.getElementById("expBudgetInput");
+  if (budgetInput && document.activeElement !== budgetInput) {
+    budgetInput.value = budget > 0 ? String(budget) : "";
+  }
+
+  const monthTx = allTx
+    .filter((t) => (t.date || "").slice(0, 7) === curMonth)
+    .sort((a, b) => (b.date + (b.createdAt || "")).localeCompare(a.date + (a.createdAt || "")));
+
+  let spent = 0;
+  let income = 0;
+  const byCat = {};
+  monthTx.forEach((t) => {
+    const amt = Number(t.amount) || 0;
+    if (t.type === "income") {
+      income += amt;
+    } else {
+      spent += amt;
+      const cat = t.category || "Khác";
+      byCat[cat] = (byCat[cat] || 0) + amt;
+    }
+  });
+
+  const spentEl = document.getElementById("expTotalSpent");
+  const incEl = document.getElementById("expTotalIncome");
+  const remEl = document.getElementById("expBudgetRemain");
+  const pctEl = document.getElementById("expBudgetPctText");
+  const barEl = document.getElementById("expBudgetBar");
+  const dailyEl = document.getElementById("expDailyQuotaText");
+
+  if (spentEl) spentEl.textContent = _fmtVnd(spent);
+  if (incEl) incEl.textContent = _fmtVnd(income);
+
+  const remain = budget > 0 ? budget - spent : (income - spent);
+  if (remEl) {
+    remEl.textContent = budget > 0 ? _fmtVnd(remain) : "Chưa đặt";
+    remEl.style.color = budget > 0 ? (remain < 0 ? "#FCA5A5" : "#86EFAC") : "var(--muted)";
+  }
+
+  const pct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+  if (pctEl) pctEl.textContent = budget > 0 ? `${pct}%` : "—";
+  if (barEl) {
+    barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    barEl.className = "exp-progress-fill " + (pct > 90 ? "tone-danger" : (pct >= 70 ? "tone-warn" : "tone-ok"));
+  }
+
+  if (dailyEl) {
+    if (budget <= 0) {
+      dailyEl.textContent = "Đặt ngân sách tháng để xem định mức/ngày.";
+    } else {
+      const [yy, mm] = curMonth.split("-").map(Number);
+      const daysInMonth = new Date(yy, mm, 0).getDate();
+      const todayIso = _todayISO();
+      let daysLeft = daysInMonth;
+      if (todayIso.slice(0, 7) === curMonth) {
+        daysLeft = Math.max(1, daysInMonth - Number(todayIso.slice(8, 10)) + 1);
+      } else if (todayIso.slice(0, 7) > curMonth) {
+        daysLeft = 1;
+      }
+      const perDay = Math.max(0, remain / daysLeft);
+      dailyEl.textContent = remain >= 0
+        ? `Định mức còn lại: ${_fmtVnd(perDay)} / ngày (${daysLeft} ngày)`
+        : `Đã vượt ngân sách ${_fmtVnd(Math.abs(remain))}!`;
+    }
+  }
+
+  // Category breakdown
+  const statsBox = document.getElementById("expCategoryStats");
+  if (statsBox) {
+    const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) {
+      statsBox.innerHTML = `<p style="color:var(--muted);margin:0;font-size:0.85rem">Chưa có khoản chi nào trong tháng ${curMonth}.</p>`;
+    } else {
+      statsBox.innerHTML = entries.map(([cat, amt]) => {
+        const p = spent > 0 ? Math.round((amt / spent) * 100) : 0;
+        return `
+          <div class="exp-cat-stat-row">
+            <div class="exp-cat-stat-head">
+              <strong>${_escHtml(cat)}</strong>
+              <span class="num-tab">${_fmtVnd(amt)} <span style="color:var(--muted)">(${p}%)</span></span>
+            </div>
+            <div class="exp-progress-track" style="height:7px">
+              <div class="exp-progress-fill tone-ok" style="width:${p}%;background:linear-gradient(90deg,#38bdf8,#818cf8)"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  // Transaction list
+  const listBox = document.getElementById("expTxList");
+  if (listBox) {
+    if (!monthTx.length) {
+      listBox.innerHTML = `<p style="color:var(--muted);margin:0;font-size:0.85rem">Chưa có giao dịch nào trong tháng ${curMonth}.</p>`;
+    } else {
+      listBox.innerHTML = monthTx.map((t) => `
+        <div class="exp-tx-row">
+          <div class="exp-tx-main">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="pill">${_escHtml(t.category || "Khác")}</span>
+              <span style="font-size:0.76rem;color:var(--muted)">${_escHtml(t.date || "")}</span>
+            </div>
+            ${t.note ? `<div style="font-size:0.84rem;color:var(--text);margin-top:3px">${_escHtml(t.note)}</div>` : ""}
+          </div>
+          <div class="exp-tx-right">
+            <span class="exp-tx-amt ${t.type === "income" ? "income" : "expense"}">${t.type === "income" ? "+" : "-"}${_fmtVnd(t.amount)}</span>
+            <button type="button" class="btn-sec btn-xs btn-danger del-exp-tx-btn" data-txid="${_escHtml(t.id)}">Xóa</button>
+          </div>
+        </div>
+      `).join("");
+      listBox.querySelectorAll(".del-exp-tx-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = _loadJsonLS(EXP_TX_KEY, []).filter((x) => x.id !== btn.dataset.txid);
+          _saveJsonLS(EXP_TX_KEY, next);
+          renderExpenseTracker();
+        });
+      });
+    }
+  }
+  _renderExpCategoryChips();
+}
+
+document.getElementById("expMonthInput")?.addEventListener("change", (e) => {
+  _expMonth = (e.target.value || _todayISO().slice(0, 7)).slice(0, 7);
+  renderExpenseTracker();
+});
+
+document.getElementById("expBudgetForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const val = Math.max(0, Number(document.getElementById("expBudgetInput")?.value || 0) || 0);
+  const budgets = _loadJsonLS(EXP_BUDGET_KEY, {});
+  budgets[_expMonth] = val;
+  budgets._default = val;
+  _saveJsonLS(EXP_BUDGET_KEY, budgets);
+  renderExpenseTracker();
+});
+
+document.querySelectorAll(".exp-type-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    _expTxType = btn.dataset.txType === "income" ? "income" : "expense";
+    document.querySelectorAll(".exp-type-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    _renderExpCategoryChips();
+  });
+});
+
+document.querySelectorAll(".exp-quick-amt-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const inp = document.getElementById("expAmountInput");
+    if (!inp) return;
+    const cur = Math.max(0, Number(inp.value || 0) || 0);
+    inp.value = String(cur + Number(btn.dataset.add || 0));
+  });
+});
+
+document.getElementById("expTxForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const amount = Math.max(0, Number(document.getElementById("expAmountInput")?.value || 0) || 0);
+  if (!amount) return;
+  const note = (document.getElementById("expNoteInput")?.value || "").trim();
+  const date = document.getElementById("expDateInput")?.value || _todayISO();
+  const all = _loadJsonLS(EXP_TX_KEY, []);
+  all.unshift({
+    id: "tx_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    type: _expTxType,
+    amount,
+    category: _expCategory,
+    note,
+    date,
+    createdAt: new Date().toISOString(),
+  });
+  _saveJsonLS(EXP_TX_KEY, all);
+  document.getElementById("expAmountInput").value = "";
+  document.getElementById("expNoteInput").value = "";
+  _expMonth = date.slice(0, 7);
+  const mInp = document.getElementById("expMonthInput");
+  if (mInp) mInp.value = _expMonth;
+  renderExpenseTracker();
+});
+
+document.getElementById("expExportCsvBtn")?.addEventListener("click", () => {
+  const all = _loadJsonLS(EXP_TX_KEY, []);
+  const monthTx = all.filter((t) => (t.date || "").slice(0, 7) === _expMonth);
+  if (!monthTx.length) { alert("Không có giao dịch nào trong tháng để xuất CSV."); return; }
+  const rows = ["date,type,category,amount,note"];
+  monthTx.forEach((t) => {
+    const safeNote = String(t.note || "").replace(/"/g, '""');
+    rows.push(`${t.date},${t.type},"${t.category}",${t.amount},"${safeNote}"`);
+  });
+  const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mog-chi-tieu-${_expMonth}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById("expExportJsonBtn")?.addEventListener("click", () => {
+  const transactions = _loadJsonLS(EXP_TX_KEY, []);
+  const budgets = _loadJsonLS(EXP_BUDGET_KEY, {});
+  if (!transactions.length) { alert("Chưa có giao dịch nào để sao lưu."); return; }
+  const blob = new Blob([JSON.stringify({ transactions, budgets }, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mog-chi-tieu-backup-${_todayISO()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById("expImportJsonInput")?.addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.transactions) ? parsed.transactions : []);
+    const all = _loadJsonLS(EXP_TX_KEY, []);
+    const ids = new Set(all.map((x) => x.id));
+    let added = 0;
+    incoming.forEach((t, idx) => {
+      if (!t || !t.amount) return;
+      const tid = t.id || ("tx_imp_" + Date.now().toString(36) + "_" + idx);
+      if (ids.has(tid)) return;
+      all.push({
+        id: tid,
+        type: t.type === "income" ? "income" : "expense",
+        amount: Number(t.amount) || 0,
+        category: String(t.category || "Khác"),
+        note: String(t.note || ""),
+        date: String(t.date || _todayISO()),
+        createdAt: t.createdAt || new Date().toISOString(),
+      });
+      ids.add(tid);
+      added++;
+    });
+    if (parsed && parsed.budgets && typeof parsed.budgets === "object") {
+      const b = Object.assign({}, parsed.budgets, _loadJsonLS(EXP_BUDGET_KEY, {}));
+      _saveJsonLS(EXP_BUDGET_KEY, b);
+    }
+    _saveJsonLS(EXP_TX_KEY, all);
+    renderExpenseTracker();
+    alert(`Đã nhập thành công ${added} giao dịch!`);
+  } catch (err) {
+    alert("Không đọc được tệp JSON: " + err.message);
+  } finally {
+    e.target.value = "";
+  }
+});
