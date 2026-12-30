@@ -587,6 +587,23 @@ def get_gemini_client():
     return genai.Client(api_key=api_key)
 
 
+def get_native_gemini_client():
+    native_key = (
+        os.getenv("GEMINI_NATIVE_KEY")
+        or os.getenv("GOOGLE_API_KEY")
+        or ""
+    ).strip()
+    if not native_key or native_key == "your_gemini_api_key_here" or native_key.startswith("sk-"):
+        return None
+    return genai.Client(api_key=native_key)
+
+
+def _is_proxy_rate_limit(exc: Exception) -> bool:
+    err_str = str(exc)
+    err_low = err_str.lower()
+    return "429" in err_str or "1015" in err_str or "rate_limited" in err_low or "rate limit" in err_low
+
+
 def _extract_balanced_json_object(text: str) -> str:
     start = text.find("{")
     if start == -1:
@@ -1654,8 +1671,9 @@ async def analyze_face(
         result = None
         used_model = candidate_models[0]
 
+        is_proxy = isinstance(client, _AnthropicProxyClient)
         for idx, model_name in enumerate(candidate_models):
-            attempts = 1 if isinstance(client, _AnthropicProxyClient) else (2 if idx == 0 else 1)
+            attempts = 1 if is_proxy else (2 if idx == 0 else 1)
             for attempt in range(attempts):
                 try:
                     response = await asyncio.to_thread(
@@ -1681,14 +1699,40 @@ async def analyze_face(
                 except Exception as exc:
                     last_error = exc
                     err_str = str(exc)
+                    if is_proxy and _is_proxy_rate_limit(exc):
+                        break
                     if "404" in err_str or "NOT_FOUND" in err_str:
                         break
                     if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
                         await asyncio.sleep(1.5)
                         continue
                     break
-            if result is not None:
+            if result is not None or (is_proxy and last_error is not None and isinstance(last_error, Exception) and _is_proxy_rate_limit(last_error)):
                 break
+
+        if result is None and is_proxy:
+            native_client = get_native_gemini_client()
+            if native_client is not None:
+                native_models = _get_analysis_models(native_client, is_deep)
+                for model_name in native_models:
+                    try:
+                        response = await asyncio.to_thread(
+                            native_client.models.generate_content,
+                            model=model_name,
+                            contents=parts,
+                            config=types.GenerateContentConfig(
+                                system_instruction=system_instruction,
+                                response_mime_type="application/json",
+                                temperature=0.15,
+                            ),
+                        )
+                        raw_text = (response.text or "").strip()
+                        result = _parse_ai_json(raw_text)
+                        used_model = model_name
+                        break
+                    except Exception as exc:
+                        last_error = exc
+                        continue
 
         if result is None:
             raise HTTPException(
@@ -2164,8 +2208,7 @@ async def post_quick_chat(
             except Exception as exc:
                 last_error = exc
                 err_str = str(exc)
-                err_low = err_str.lower()
-                if is_proxy and ("429" in err_str or "1015" in err_str or "rate_limited" in err_low or "rate limit" in err_low):
+                if is_proxy and _is_proxy_rate_limit(exc):
                     rate_limited_hit = True
                     break
                 if "404" in err_str or "NOT_FOUND" in err_str:
@@ -2176,6 +2219,30 @@ async def post_quick_chat(
                 break
         if reply_text is not None or rate_limited_hit:
             break
+
+    if reply_text is None and is_proxy:
+        native_client = get_native_gemini_client()
+        if native_client is not None:
+            for model_name in CHAT_FALLBACK_MODELS:
+                try:
+                    resp = await asyncio.to_thread(
+                        native_client.models.generate_content,
+                        model=model_name,
+                        contents=[prompt_text],
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            temperature=0.35,
+                        ),
+                    )
+                    text = (resp.text or "").strip()
+                    if text:
+                        reply_text = text
+                        used_model = model_name
+                        rate_limited_hit = False
+                        break
+                except Exception as exc:
+                    last_error = exc
+                    continue
 
     if reply_text is None:
         if rate_limited_hit:
@@ -2565,8 +2632,9 @@ async def analyze_body(
         result = None
         used_model = candidate_models[0]
 
+        is_proxy = isinstance(client, _AnthropicProxyClient)
         for idx, model_name in enumerate(candidate_models):
-            attempts = 1 if isinstance(client, _AnthropicProxyClient) else (2 if idx == 0 else 1)
+            attempts = 1 if is_proxy else (2 if idx == 0 else 1)
             for attempt in range(attempts):
                 try:
                     response = await asyncio.to_thread(
@@ -2592,14 +2660,40 @@ async def analyze_body(
                 except Exception as exc:
                     last_error = exc
                     err_str = str(exc)
+                    if is_proxy and _is_proxy_rate_limit(exc):
+                        break
                     if "404" in err_str or "NOT_FOUND" in err_str:
                         break
                     if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
                         await asyncio.sleep(1.5)
                         continue
                     break
-            if result is not None:
+            if result is not None or (is_proxy and last_error is not None and isinstance(last_error, Exception) and _is_proxy_rate_limit(last_error)):
                 break
+
+        if result is None and is_proxy:
+            native_client = get_native_gemini_client()
+            if native_client is not None:
+                native_models = _get_analysis_models(native_client, is_deep)
+                for model_name in native_models:
+                    try:
+                        response = await asyncio.to_thread(
+                            native_client.models.generate_content,
+                            model=model_name,
+                            contents=parts,
+                            config=types.GenerateContentConfig(
+                                system_instruction=system_instruction,
+                                response_mime_type="application/json",
+                                temperature=0.2,
+                            ),
+                        )
+                        raw_text = (response.text or "").strip()
+                        result = _parse_ai_json(raw_text)
+                        used_model = model_name
+                        break
+                    except Exception as exc:
+                        last_error = exc
+                        continue
 
         if result is None:
             raise HTTPException(
