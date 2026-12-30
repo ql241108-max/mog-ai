@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=43" />
+  <link rel="stylesheet" href="/static/styles.css?v=44" />
 </head>
 <body>
   <div class="ios-wallpaper no-print" aria-hidden="true">
@@ -663,265 +663,302 @@
     <!-- TAB 1.8: MINDSET, STUDY & LIFE SKILLS (FROM DOC #19 + LIFE SKILLS) -->
     <section id="tab-mindset" class="tab-panel">
       <div class="card mindset-hero-card">
-        <div>
-          <div class="mindset-eyebrow">PHÁT TRIỂN TƯ DUY • THPT, ĐẠI HỌC & TỰ HỌC</div>
-          <h2 style="margin:4px 0 4px;font-size:1.22rem">Học sâu, Lập lịch Ôn thi & Rèn Kỹ năng Đại học – Sự nghiệp</h2>
-          <p class="subtitle">Kết hợp <strong>Cách học hiệu quả</strong> (phiên học 70p, 10 phương pháp, ôn 1-3-7-14) với <strong>Chiến lược THPT / Đại học / Tự học</strong>, <strong>Lập lịch ôn thi & Ma trận Deadline Eisenhower</strong> và <strong>Kỹ năng sống – Sự nghiệp</strong> — <strong>0 tốn lượt chấm</strong>.</p>
-        </div>
-        <div class="body-subtabs no-print" role="tablist" aria-label="Chức năng Tư duy & Kỹ năng" data-liquid-glass data-refraction="24" data-edge-width="18" data-blur="2" data-saturate="1.85" data-chromatic="0.025">
-          <button type="button" class="mindset-subtab-btn active" data-mind-subtab="session">⏱️ Phiên học 70p</button>
-          <button type="button" class="mindset-subtab-btn" data-mind-subtab="errors">📒 Sổ Lỗi Sai & Ôn 1-3-7-14</button>
-          <button type="button" class="mindset-subtab-btn" data-mind-subtab="exams">📅 Ôn thi & Deadline</button>
-          <button type="button" class="mindset-subtab-btn" data-mind-subtab="methods">📚 Chiến lược & Môn học</button>
-          <button type="button" class="mindset-subtab-btn" data-mind-subtab="skills">🌱 Tư duy & Kỹ năng</button>
-        </div>
-      </div>
-
-      <!-- MINDSET SUBTAB 1: 70-MIN STUDY SESSION + BLURTING/FEYNMAN -->
-      <div id="mind-sub-session" class="mind-subpanel active">
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.14rem">Đồng hồ Phiên học chuẩn (Cấu trúc 70 phút)</h2>
-              <p class="subtitle">Công thức bền nhất: <strong>Hiểu bài → Tự nhớ lại → Làm bài → Sửa lỗi → Ôn cách quãng</strong>.</p>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" class="btn-sec btn-xs mind-mode-btn active" data-mode="full70">Chuẩn 70p (5 chặng)</button>
-              <button type="button" class="btn-sec btn-xs mind-mode-btn" data-mode="pomo25">Pomodoro 25/5</button>
-            </div>
-          </div>
-
-          <div class="grid-2" style="margin-top:12px">
-            <div>
-              <label for="mindSessionSubject">Môn học / Chủ đề hôm nay</label>
-              <input id="mindSessionSubject" type="text" placeholder="Vd: Toán — Phương trình bậc hai, Tiếng Anh — 20 từ mới..." />
-            </div>
-            <div>
-              <label for="mindSessionGoal">Mục tiêu chốt trong 5 phút đầu</label>
-              <input id="mindSessionGoal" type="text" placeholder="Vd: Hiểu công thức Viète và tự giải 10 bài cơ bản không nhìn lời giải" />
-            </div>
-          </div>
-
-          <div id="mindStagesBar" class="mind-stages-bar"></div>
-
-          <div class="mind-timer-box">
-            <div id="mindStageTitle" class="mind-stage-title">Chặng 1/5: 5 phút đầu — Chốt mục tiêu</div>
-            <div id="mindTimerDisplay" class="mind-timer-display">05:00</div>
-            <div id="mindStageGuide" class="mind-stage-guide">Không mở sách học đại. Viết rõ hôm nay cần nắm phần nào và làm được bao nhiêu câu.</div>
-            <div class="mind-timer-actions">
-              <button type="button" class="btn-primary" id="mindStartBtn" style="margin-top:0;width:auto;padding:10px 22px">▶ Bắt đầu</button>
-              <button type="button" class="btn-sec" id="mindResetBtn">↺ Đặt lại chặng</button>
-              <button type="button" class="btn-sec" id="mindNextStageBtn">⏭ Chặng tiếp</button>
-            </div>
+        <div class="body-panel-head" style="margin-bottom:10px">
+          <div>
+            <div class="mindset-eyebrow">PHÁT TRIỂN TƯ DUY • ÔN TẬP &amp; KỸ NĂNG</div>
+            <h2 style="margin:4px 0 4px;font-size:1.22rem">Ôn tập Chủ động, Tập trung 70p &amp; Tư duy Thực chiến</h2>
+            <p class="subtitle">Chưng cất tài liệu thành Flashcard 1-3-7-14, giữ nhịp tập trung 70 phút và tra cứu trọn bộ 10 phương pháp học + kỹ năng 10-10-10.</p>
           </div>
         </div>
 
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.12rem">Giấy nháp Blurting & Feynman (Active Recall)</h2>
-              <p class="subtitle">Gấp sách lại — viết hết những gì bạn nhớ (Blurting) hoặc giải thích lại bằng lời đơn giản nhất như đang giảng cho người chưa biết gì (Feynman), rồi mới mở sách kiểm tra chỗ thiếu.</p>
-            </div>
-            <button type="button" class="btn-sec btn-xs" id="mindSaveRecallBtn">💾 Lưu ghi chú nhanh</button>
-          </div>
-          <textarea id="mindRecallPad" rows="5" style="margin-top:10px;width:100%;resize:vertical" placeholder="Viết lại ý chính, công thức, ví dụ bằng lời của riêng bạn mà không nhìn tài liệu..."></textarea>
-          <div id="mindRecallSavedList" style="margin-top:10px"></div>
-        </div>
-
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.12rem">📝 Kiểm tra kiến thức từ Ảnh vở / Slide PDF / Tài liệu</h2>
-              <p class="subtitle">Tải lên ảnh trang vở, giáo trình, PDF hoặc file ghi chú (<code>.txt/.md</code>) — AI sẽ tự tạo câu hỏi trắc nghiệm kiểm tra hiểu sâu và cho phép đẩy thẳng câu sai vào <strong>Sổ Lỗi Sai 1-3-7-14</strong>.</p>
-            </div>
-          </div>
-          <form id="mindQuizUploadForm" class="mind-upload-box" style="margin-top:12px">
-            <div class="grid-3">
-              <div>
-                <label for="quizUploadFile">Chọn ảnh vở / PDF / file ghi chú (tối đa 10MB)</label>
-                <input id="quizUploadFile" type="file" accept="image/*,.pdf,.txt,.md" required />
-              </div>
-              <div>
-                <label for="quizSubjectHint">Môn học / Chủ đề (tùy chọn)</label>
-                <input id="quizSubjectHint" type="text" placeholder="Vd: Đại số tuyến tính, OOP, IELTS..." />
-              </div>
-              <div>
-                <label for="quizNumSelect">Số câu hỏi kiểm tra</label>
-                <select id="quizNumSelect">
-                  <option value="3">3 câu (Nhanh)</option>
-                  <option value="5" selected>5 câu (Chuẩn)</option>
-                  <option value="8">8 câu (Chuyên sâu)</option>
-                </select>
-              </div>
-            </div>
-            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span id="quizUploadStatus" style="font-size:0.82rem;color:var(--muted)">Tệp chỉ đọc tạm trong RAM, không lưu lên máy chủ.</span>
-              <button type="submit" id="quizUploadBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">⚡ Tạo bài kiểm tra ngay</button>
-            </div>
-          </form>
-          <div id="mindQuizContainer" style="margin-top:14px"></div>
+        <!-- TOP-LEVEL 2-SECTION SWITCHER: CÔNG CỤ vs LỜI KHUYÊN -->
+        <div class="mind-top-switch no-print" role="tablist" aria-label="Phân khu Tư duy" data-liquid-glass data-refraction="24" data-edge-width="18" data-blur="2" data-saturate="1.6" data-chromatic="0.02">
+          <button type="button" class="mind-top-btn active" data-mind-top="tools">🛠️ Công cụ</button>
+          <button type="button" class="mind-top-btn" data-mind-top="advice">💡 Lời khuyên</button>
         </div>
       </div>
 
-      <!-- MINDSET SUBTAB 2: ERROR LOG & SPACED REPETITION 1-3-7-14 -->
-      <div id="mind-sub-errors" class="mind-subpanel">
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.14rem">Sổ Lỗi Sai & Lịch Ôn Cách Quãng (1 – 3 – 7 – 14 ngày)</h2>
-              <p class="subtitle">Dùng cho 10 phút cuối buổi học hoặc sau khi làm Past Paper / đề cũ. Tự động lên lịch nhắc ôn đúng mốc +1, +3, +7, +14 ngày.</p>
-            </div>
-            <span id="mindDueBadge" class="pill warn">0 mục cần ôn hôm nay</span>
-          </div>
-
-          <form id="errUploadForm" class="mind-upload-box" style="margin-top:12px">
-            <div style="font-weight:700;font-size:0.9rem;margin-bottom:6px">📸 Tải lên Ảnh bài làm sai / Đề thi / PDF / File note để AI tự trích xuất</div>
-            <div class="grid-2">
-              <div>
-                <label for="errUploadFile">Chọn ảnh bài làm, PDF hoặc file note (tối đa 10MB)</label>
-                <input id="errUploadFile" type="file" accept="image/*,.pdf,.txt,.md,.csv" required />
-              </div>
-              <div>
-                <label for="errUploadNote">Ghi chú thêm cho AI (tùy chọn)</label>
-                <input id="errUploadNote" type="text" placeholder="Vd: Chỉ lọc câu 2 và câu 5 bị gạch đỏ, môn Giải tích..." />
-              </div>
-            </div>
-            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span id="errUploadStatus" style="font-size:0.81rem;color:var(--muted)">Hoặc nhập thủ công ở biểu mẫu bên dưới.</span>
-              <button type="submit" id="errUploadBtn" class="btn-primary" style="margin-top:0;width:auto;padding:9px 16px">✨ AI đọc &amp; thêm vào Sổ Lỗi Sai</button>
-            </div>
-          </form>
-
-          <form id="mindErrorForm" style="margin-top:14px">
-            <div class="grid-3">
-              <div>
-                <label for="errSubject">Môn học / Kỹ năng</label>
-                <select id="errSubject">
-                  <option value="Toán">Toán</option>
-                  <option value="Vật Lý">Vật Lý</option>
-                  <option value="Hóa Học">Hóa Học</option>
-                  <option value="Ngữ Văn">Ngữ Văn</option>
-                  <option value="Lịch Sử">Lịch Sử</option>
-                  <option value="Địa Lý">Địa Lý</option>
-                  <option value="Sinh Học">Sinh Học</option>
-                  <option value="Tiếng Anh">Tiếng Anh</option>
-                  <option value="Tin học">Tin học</option>
-                  <option value="Toán cao cấp / Kỹ thuật">Toán cao cấp / Kỹ thuật</option>
-                  <option value="Lập trình & CNTT">Lập trình &amp; CNTT</option>
-                  <option value="Kinh tế / Luật / Xã hội">Kinh tế / Luật / Xã hội</option>
-                  <option value="Ngoại ngữ học thuật">Ngoại ngữ học thuật</option>
-                  <option value="Kỹ năng / Khác">Kỹ năng / Khác</option>
-                </select>
-              </div>
-              <div>
-                <label for="errTopic">Phần đã học</label>
-                <input id="errTopic" type="text" placeholder="Vd: Hình học không gian, Thì HTHT, ADN..." required />
-              </div>
-              <div>
-                <label for="errMistake">Câu làm sai / Chỗ hay quên</label>
-                <input id="errMistake" type="text" placeholder="Vd: Quên vẽ đường phụ / Quên cân bằng PT" required />
-              </div>
-            </div>
-            <div class="grid-2" style="margin-top:10px">
-              <div>
-                <label for="errReason">Lý do sai</label>
-                <input id="errReason" type="text" placeholder="Vd: Đọc vội giả thiết, nhầm dấu, chưa hiểu bản chất..." required />
-              </div>
-              <div>
-                <label for="errFix">Cách sửa cho lần sau</label>
-                <input id="errFix" type="text" placeholder="Vd: Tóm tắt giả thiết trước, thử kẻ đường phụ..." required />
-              </div>
-            </div>
-            <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn-sec" id="syncDueErrorsBtn">+ Đưa mục cần ôn hôm nay vào Checklist</button>
-              <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 20px">+ Lưu vào Sổ Lỗi Sai</button>
-            </div>
-          </form>
+      <!-- TOP PANEL 1: CÔNG CỤ (Default Open) -->
+      <div id="mind-top-tools" class="mind-top-panel active">
+        <div class="body-subtabs mind-tool-subtabs no-print" role="tablist" aria-label="Công cụ học tập" data-liquid-glass data-refraction="22" data-edge-width="18" data-blur="2" data-saturate="1.6" data-chromatic="0.02">
+          <button type="button" class="mindset-subtab-btn active" data-mind-subtab="notes">🗂️ Ôn tập &amp; Note tài liệu</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="session">⏱️ Đồng hồ 70 phút</button>
+          <button type="button" class="mindset-subtab-btn" data-mind-subtab="exams">📅 Lịch thi &amp; Deadline</button>
         </div>
 
-        <div class="card">
-          <div class="body-panel-head">
-            <h2 style="margin:0;font-size:1.1rem">Danh sách Sổ Lỗi Sai &amp; Tiến độ Ôn 1-3-7-14</h2>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-              <button type="button" class="btn-sec btn-xs err-filter-btn active" data-efilter="all">Tất cả</button>
-              <button type="button" class="btn-sec btn-xs err-filter-btn" data-efilter="due">Cần ôn hôm nay</button>
-              <label class="btn-sec btn-xs" style="cursor:pointer;margin:0;display:inline-flex;align-items:center">📥 Nhập CSV/JSON<input id="errLocalImportInput" type="file" accept=".csv,.json" style="display:none" /></label>
-              <button type="button" class="btn-sec btn-xs" id="errExportJsonBtn">📤 Sao lưu JSON</button>
+        <!-- TOOL 1: ÔN TẬP & NOTE TÀI LIỆU (REPLACES SỔ LỖI SAI) -->
+        <div id="mind-sub-notes" class="mind-subpanel active">
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.14rem">Ôn tập &amp; Note tài liệu (1 – 3 – 7 – 14 ngày)</h2>
+                <p class="subtitle">Lật Flashcard ghi nhớ chủ động, quản lý Note theo từng tài liệu và trích xuất tự động từ ảnh/PDF.</p>
+              </div>
+              <span id="mindDueBadge" class="pill warn">0 thẻ cần ôn hôm nay</span>
+            </div>
+
+            <div class="mind-note-tabs no-print" role="tablist" aria-label="Chức năng Ôn tập và Note">
+              <button type="button" class="mind-note-tab-btn active" data-note-tab="review">🔥 Ôn hôm nay</button>
+              <button type="button" class="mind-note-tab-btn" data-note-tab="docs">📚 Tài liệu &amp; Note</button>
+              <button type="button" class="mind-note-tab-btn" data-note-tab="upload">📤 Tải tài liệu &amp; Quiz</button>
+            </div>
+
+            <!-- SUB-PANE A: ÔN HÔM NAY (FLASHCARD 1-3-7-14) -->
+            <div id="note-pane-review" class="note-subpane active">
+              <div class="note-filter-bar">
+                <div class="note-filter-chips">
+                  <button type="button" class="btn-sec btn-xs note-filter-btn active" data-nfilter="all">Tất cả</button>
+                  <button type="button" class="btn-sec btn-xs note-filter-btn" data-nfilter="mistake">Chỉ lỗi sai</button>
+                  <select id="noteSubjectFilter" class="note-subj-select" aria-label="Lọc theo môn">
+                    <option value="all">Mọi môn học</option>
+                  </select>
+                </div>
+                <button type="button" class="btn-sec btn-xs" id="syncDueNotesBtn">+ Đưa thẻ đến hạn vào Checklist</button>
+              </div>
+              <div id="noteFlashcardStage" style="margin-top:12px"></div>
+            </div>
+
+            <!-- SUB-PANE B: TÀI LIỆU & NOTE -->
+            <div id="note-pane-docs" class="note-subpane" style="display:none">
+              <div class="note-filter-bar">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-primary btn-xs" id="toggleManualNoteBtn" style="margin-top:0;width:auto;padding:8px 13px">+ Thêm Note thủ công</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                  <label class="btn-sec btn-xs" style="cursor:pointer;margin:0;display:inline-flex;align-items:center">📥 Nhập CSV/JSON<input id="noteLocalImportInput" type="file" accept=".csv,.json" style="display:none" /></label>
+                  <button type="button" class="btn-sec btn-xs" id="noteExportJsonBtn">📤 Sao lưu JSON</button>
+                </div>
+              </div>
+
+              <div id="manualNoteFormWrap" class="mind-upload-box" style="display:none;margin-top:12px">
+                <form id="mindManualNoteForm">
+                  <div class="grid-3">
+                    <div>
+                      <label for="manualNoteDocTitle">Tên tài liệu / Bài học</label>
+                      <input id="manualNoteDocTitle" type="text" placeholder="Vd: Chương 2 - Đạo hàm, Đề thi thử số 1..." required />
+                    </div>
+                    <div>
+                      <label for="manualNoteSubject">Môn học / Kỹ năng</label>
+                      <select id="manualNoteSubject">
+                        <option value="Toán">Toán</option>
+                        <option value="Vật Lý">Vật Lý</option>
+                        <option value="Hóa Học">Hóa Học</option>
+                        <option value="Ngữ Văn">Ngữ Văn</option>
+                        <option value="Lịch Sử">Lịch Sử</option>
+                        <option value="Địa Lý">Địa Lý</option>
+                        <option value="Sinh Học">Sinh Học</option>
+                        <option value="Tiếng Anh">Tiếng Anh</option>
+                        <option value="Tin học">Tin học</option>
+                        <option value="Toán cao cấp / Kỹ thuật">Toán cao cấp / Kỹ thuật</option>
+                        <option value="Lập trình & CNTT">Lập trình &amp; CNTT</option>
+                        <option value="Kinh tế / Luật / Xã hội">Kinh tế / Luật / Xã hội</option>
+                        <option value="Ngoại ngữ học thuật">Ngoại ngữ học thuật</option>
+                        <option value="Kỹ năng / Khác">Kỹ năng / Khác</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="manualNoteType">Loại Note</label>
+                      <select id="manualNoteType">
+                        <option value="key_point">Ý chính</option>
+                        <option value="formula">Công thức</option>
+                        <option value="mistake">Lỗi sai / Bẫy đề</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="grid-2" style="margin-top:10px">
+                    <div>
+                      <label for="manualNoteTopic">Phần / Chương</label>
+                      <input id="manualNoteTopic" type="text" placeholder="Vd: Cực trị hàm số, Thì HTHT..." required />
+                    </div>
+                    <div>
+                      <label for="manualNoteFront">Mặt trước (Câu hỏi / Ý gợi nhớ / Lỗi sai)</label>
+                      <input id="manualNoteFront" type="text" placeholder="Vd: Điều kiện cần để hàm đạt cực trị tại x0 là gì?" required />
+                    </div>
+                  </div>
+                  <div class="grid-2" style="margin-top:10px">
+                    <div>
+                      <label for="manualNoteBack">Mặt sau (Đáp án / Công thức / Cách sửa)</label>
+                      <input id="manualNoteBack" type="text" placeholder="Vd: f'(x0) = 0 hoặc không xác định, và f' đổi dấu qua x0" required />
+                    </div>
+                    <div>
+                      <label for="manualNoteDetail">Ghi chú thêm / Bẫy dễ nhầm (tùy chọn)</label>
+                      <input id="manualNoteDetail" type="text" placeholder="Vd: Đừng quên kiểm tra bước đổi dấu!" />
+                    </div>
+                  </div>
+                  <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px">
+                    <button type="button" class="btn-sec btn-xs" id="cancelManualNoteBtn">Hủy</button>
+                    <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:9px 18px">+ Lưu Note</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="mindDocsList" style="margin-top:12px"></div>
+            </div>
+
+            <!-- SUB-PANE C: TẢI TÀI LIỆU & QUIZ -->
+            <div id="note-pane-upload" class="note-subpane" style="display:none">
+              <div class="note-upload-mode-bar">
+                <button type="button" class="btn-sec btn-xs study-upmode-btn active" data-upmode="notes">✨ Trích xuất Note ôn tập</button>
+                <button type="button" class="btn-sec btn-xs study-upmode-btn" data-upmode="quiz">⚡ Tạo Quiz kiểm tra</button>
+              </div>
+
+              <form id="mindStudyUploadForm" class="mind-upload-box" style="margin-top:10px">
+                <div class="grid-3">
+                  <div>
+                    <label for="studyUploadFile">Chọn ảnh vở / PDF / file ghi chú (tối đa 10MB)</label>
+                    <input id="studyUploadFile" type="file" accept="image/*,.pdf,.txt,.md,.csv" required />
+                  </div>
+                  <div>
+                    <label for="studySubjectHint">Môn học / Chủ đề (tùy chọn)</label>
+                    <input id="studySubjectHint" type="text" placeholder="Vd: Giải tích, OOP, IELTS..." />
+                  </div>
+                  <div id="studyNoteHintWrap">
+                    <label for="studyUploadNote">Ghi chú cho AI (tùy chọn)</label>
+                    <input id="studyUploadNote" type="text" placeholder="Vd: Lọc công thức và lỗi hay nhầm..." />
+                  </div>
+                  <div id="studyQuizNumWrap" style="display:none">
+                    <label for="studyQuizNumSelect">Số câu hỏi kiểm tra</label>
+                    <select id="studyQuizNumSelect">
+                      <option value="3">3 câu (Nhanh)</option>
+                      <option value="5" selected>5 câu (Chuẩn)</option>
+                      <option value="8">8 câu (Chuyên sâu)</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span id="studyUploadStatus" style="font-size:0.81rem;color:var(--muted)">Tệp chỉ đọc tạm trong RAM, không lưu lên máy chủ.</span>
+                  <button type="submit" id="studyUploadBtn" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">✨ Trích xuất Note ôn tập</button>
+                </div>
+              </form>
+
+              <div id="mindExtractedNotesBox" style="margin-top:12px"></div>
+              <div id="mindQuizContainer" style="margin-top:12px"></div>
             </div>
           </div>
-          <div id="mindErrorsList" style="margin-top:12px"></div>
+        </div>
+
+        <!-- TOOL 2: 70-MIN STUDY SESSION + BLURTING/FEYNMAN -->
+        <div id="mind-sub-session" class="mind-subpanel">
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.14rem">Đồng hồ Phiên học chuẩn (Cấu trúc 70 phút)</h2>
+                <p class="subtitle">Công thức bền nhất: <strong>Hiểu bài → Tự nhớ lại → Làm bài → Sửa lỗi → Ôn cách quãng</strong>.</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn-sec btn-xs mind-mode-btn active" data-mode="full70">Chuẩn 70p (5 chặng)</button>
+                <button type="button" class="btn-sec btn-xs mind-mode-btn" data-mode="pomo25">Pomodoro 25/5</button>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:12px">
+              <div>
+                <label for="mindSessionSubject">Môn học / Chủ đề hôm nay</label>
+                <input id="mindSessionSubject" type="text" placeholder="Vd: Toán — Phương trình bậc hai, Tiếng Anh — 20 từ mới..." />
+              </div>
+              <div>
+                <label for="mindSessionGoal">Mục tiêu chốt trong 5 phút đầu</label>
+                <input id="mindSessionGoal" type="text" placeholder="Vd: Hiểu công thức Viète và tự giải 10 bài cơ bản không nhìn lời giải" />
+              </div>
+            </div>
+
+            <div id="mindStagesBar" class="mind-stages-bar"></div>
+
+            <div class="mind-timer-box">
+              <div id="mindStageTitle" class="mind-stage-title">Chặng 1/5: 5 phút đầu — Chốt mục tiêu</div>
+              <div id="mindTimerDisplay" class="mind-timer-display">05:00</div>
+              <div id="mindStageGuide" class="mind-stage-guide">Không mở sách học đại. Viết rõ hôm nay cần nắm phần nào và làm được bao nhiêu câu.</div>
+              <div class="mind-timer-actions">
+                <button type="button" class="btn-primary" id="mindStartBtn" style="margin-top:0;width:auto;padding:10px 22px">▶ Bắt đầu</button>
+                <button type="button" class="btn-sec" id="mindResetBtn">↺ Đặt lại chặng</button>
+                <button type="button" class="btn-sec" id="mindNextStageBtn">⏭ Chặng tiếp</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.12rem">Giấy nháp Blurting &amp; Feynman (Active Recall)</h2>
+                <p class="subtitle">Gấp sách lại — viết hết những gì bạn nhớ (Blurting) hoặc giải thích lại bằng lời đơn giản nhất như đang giảng cho người chưa biết gì (Feynman), rồi mới mở sách kiểm tra chỗ thiếu.</p>
+              </div>
+              <button type="button" class="btn-sec btn-xs" id="mindSaveRecallBtn">💾 Lưu ghi chú nhanh</button>
+            </div>
+            <textarea id="mindRecallPad" rows="5" style="margin-top:10px;width:100%;resize:vertical" placeholder="Viết lại ý chính, công thức, ví dụ bằng lời của riêng bạn mà không nhìn tài liệu..."></textarea>
+            <div id="mindRecallSavedList" style="margin-top:10px"></div>
+          </div>
+        </div>
+
+        <!-- TOOL 3: EXAM COUNTDOWN & EISENHOWER DEADLINE MATRIX -->
+        <div id="mind-sub-exams" class="mind-subpanel">
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.14rem">Lập lịch Ôn thi Tự động (Exam Countdown)</h2>
+                <p class="subtitle">Nhập môn thi, ngày thi và số chương/slide — app tự tính tốc độ học mỗi ngày, chia 3 giai đoạn ôn tập và đẩy thẳng vào Checklist.</p>
+              </div>
+            </div>
+            <form id="mindExamForm" style="margin-top:12px">
+              <div class="grid-3">
+                <div>
+                  <label for="examName">Tên môn thi / Học phần</label>
+                  <input id="examName" type="text" placeholder="Vd: Đại số tuyến tính, Kinh tế vi mô, IELTS..." required />
+                </div>
+                <div>
+                  <label for="examDate">Ngày thi</label>
+                  <input id="examDate" type="date" required />
+                </div>
+                <div>
+                  <label for="examChapters">Số chương / chủ đề cần ôn</label>
+                  <input id="examChapters" type="number" min="1" max="50" value="6" required />
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <input id="examNote" type="text" style="flex:1;min-width:220px" placeholder="Ghi chú mục tiêu (tùy chọn, vd: Mục tiêu A+, trọng tâm chương 3–5...)" />
+                <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">+ Tạo lịch ôn thi</button>
+              </div>
+            </form>
+            <div id="mindExamsList" style="margin-top:14px"></div>
+          </div>
+
+          <div class="card">
+            <div class="body-panel-head">
+              <div>
+                <h2 style="margin:0 0 4px;font-size:1.14rem">Quản lý Deadline &amp; Ma trận Eisenhower</h2>
+                <p class="subtitle">Phân loại bài tập lớn, đồ án, báo cáo nhóm theo mức độ Khẩn cấp × Quan trọng để không bị dồn việc sát hạn.</p>
+              </div>
+            </div>
+            <form id="mindDeadlineForm" style="margin-top:12px">
+              <div class="grid-3">
+                <div>
+                  <label for="dlTitle">Tên Deadline / Bài tập lớn / Đồ án</label>
+                  <input id="dlTitle" type="text" placeholder="Vd: Nộp báo cáo nhóm OOP, Slide thuyết trình..." required />
+                </div>
+                <div>
+                  <label for="dlDate">Hạn chót</label>
+                  <input id="dlDate" type="date" required />
+                </div>
+                <div>
+                  <label for="dlQuad">Phân loại ưu tiên</label>
+                  <select id="dlQuad">
+                    <option value="q1">🔥 Làm ngay (Khẩn cấp &amp; Quan trọng)</option>
+                    <option value="q2">📅 Lên lịch (Quan trọng, chưa khẩn cấp)</option>
+                    <option value="q3">🤝 Nhờ / Chia việc (Khẩn cấp, ít quan trọng)</option>
+                    <option value="q4">🧹 Cắt giảm / Làm sau (Không khẩn, ít quan trọng)</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:flex-end">
+                <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">+ Thêm Deadline</button>
+              </div>
+            </form>
+            <div id="mindEisenhowerGrid" class="eisenhower-grid" style="margin-top:14px"></div>
+          </div>
         </div>
       </div>
 
-      <!-- MINDSET SUBTAB 3: EXAM COUNTDOWN & EISENHOWER DEADLINE MATRIX -->
-      <div id="mind-sub-exams" class="mind-subpanel">
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.14rem">Lập lịch Ôn thi Tự động (Exam Countdown)</h2>
-              <p class="subtitle">Nhập môn thi, ngày thi và số chương/slide — app tự tính tốc độ học mỗi ngày, chia 3 giai đoạn ôn tập và đẩy thẳng vào Checklist.</p>
-            </div>
-          </div>
-          <form id="mindExamForm" style="margin-top:12px">
-            <div class="grid-3">
-              <div>
-                <label for="examName">Tên môn thi / Học phần</label>
-                <input id="examName" type="text" placeholder="Vd: Đại số tuyến tính, Kinh tế vi mô, IELTS..." required />
-              </div>
-              <div>
-                <label for="examDate">Ngày thi</label>
-                <input id="examDate" type="date" required />
-              </div>
-              <div>
-                <label for="examChapters">Số chương / chủ đề cần ôn</label>
-                <input id="examChapters" type="number" min="1" max="50" value="6" required />
-              </div>
-            </div>
-            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input id="examNote" type="text" style="flex:1;min-width:220px" placeholder="Ghi chú mục tiêu (tùy chọn, vd: Mục tiêu A+, trọng tâm chương 3–5...)" />
-              <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">+ Tạo lịch ôn thi</button>
-            </div>
-          </form>
-          <div id="mindExamsList" style="margin-top:14px"></div>
-        </div>
-
-        <div class="card">
-          <div class="body-panel-head">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:1.14rem">Quản lý Deadline &amp; Ma trận Eisenhower</h2>
-              <p class="subtitle">Phân loại bài tập lớn, đồ án, báo cáo nhóm theo mức độ Khẩn cấp × Quan trọng để không bị dồn việc sát hạn.</p>
-            </div>
-          </div>
-          <form id="mindDeadlineForm" style="margin-top:12px">
-            <div class="grid-3">
-              <div>
-                <label for="dlTitle">Tên Deadline / Bài tập lớn / Đồ án</label>
-                <input id="dlTitle" type="text" placeholder="Vd: Nộp báo cáo nhóm OOP, Slide thuyết trình..." required />
-              </div>
-              <div>
-                <label for="dlDate">Hạn chót</label>
-                <input id="dlDate" type="date" required />
-              </div>
-              <div>
-                <label for="dlQuad">Phân loại ưu tiên</label>
-                <select id="dlQuad">
-                  <option value="q1">🔥 Làm ngay (Khẩn cấp &amp; Quan trọng)</option>
-                  <option value="q2">📅 Lên lịch (Quan trọng, chưa khẩn cấp)</option>
-                  <option value="q3">🤝 Nhờ / Chia việc (Khẩn cấp, ít quan trọng)</option>
-                  <option value="q4">🧹 Cắt giảm / Làm sau (Không khẩn, ít quan trọng)</option>
-                </select>
-              </div>
-            </div>
-            <div style="margin-top:10px;display:flex;justify-content:flex-end">
-              <button type="submit" class="btn-primary" style="margin-top:0;width:auto;padding:10px 18px">+ Thêm Deadline</button>
-            </div>
-          </form>
-          <div id="mindEisenhowerGrid" class="eisenhower-grid" style="margin-top:14px"></div>
-        </div>
-      </div>
-
-      <!-- MINDSET SUBTAB 4: AUDIENCE STRATEGIES, SUBJECTS & 10 METHODS -->
-      <div id="mind-sub-methods" class="mind-subpanel">
+      <!-- TOP PANEL 2: LỜI KHUYÊN (All Knowledge, 10 Methods, Audience Filter, 10-10-10 & Life Skills) -->
+      <div id="mind-top-advice" class="mind-top-panel" style="display:none">
         <div class="card">
           <div class="body-panel-head">
             <div>
@@ -943,12 +980,9 @@
           <p class="subtitle" style="margin-bottom:12px">Trích trọn vẹn từ tài liệu gốc <strong>Cách học hiệu quả</strong> — bấm <strong>+ Checklist</strong> để biến bất kỳ phương pháp nào thành thói quen hằng ngày.</p>
           <div id="mindMethodsGrid" class="body-wk-grid"></div>
         </div>
-      </div>
 
-      <!-- MINDSET SUBTAB 4: CRITICAL THINKING & LIFE SKILLS -->
-      <div id="mind-sub-skills" class="mind-subpanel">
         <div class="card">
-          <h2 style="margin:0 0 4px;font-size:1.14rem">Công cụ Ra quyết định 10 – 10 – 10 & Tư duy phản biện</h2>
+          <h2 style="margin:0 0 4px;font-size:1.14rem">Công cụ Ra quyết định 10 – 10 – 10 &amp; Tư duy phản biện</h2>
           <p class="subtitle" style="margin-bottom:12px">Khi phân vân, bị cảm xúc chi phối hoặc muốn rèn tư duy rõ ràng: soi quyết định qua 3 mốc thời gian (10 phút • 10 tháng • 10 năm).</p>
           <form id="mindDecisionForm">
             <div>
@@ -1396,8 +1430,8 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/liquid-glass.js?v=43" defer></script>
-  <script src="/static/app.js?v=43"></script>
+  <script src="/static/liquid-glass.js?v=44" defer></script>
+  <script src="/static/app.js?v=44"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

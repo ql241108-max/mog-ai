@@ -3600,7 +3600,29 @@ let _mindAudience = (function () {
 let _activeMindSubject = Object.keys(SUBJECT_GUIDES_BY_AUDIENCE[_mindAudience])[0];
 let _skillCatFilter = "all";
 
+function switchMindTop(topId) {
+  const target = topId === "advice" ? "advice" : "tools";
+  document.querySelectorAll(".mind-top-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mindTop === target);
+  });
+  const toolsPane = document.getElementById("mind-top-tools");
+  const advicePane = document.getElementById("mind-top-advice");
+  if (toolsPane) {
+    toolsPane.style.display = target === "tools" ? "block" : "none";
+    toolsPane.classList.toggle("active", target === "tools");
+  }
+  if (advicePane) {
+    advicePane.style.display = target === "advice" ? "block" : "none";
+    advicePane.classList.toggle("active", target === "advice");
+  }
+}
+
+document.querySelectorAll(".mind-top-btn").forEach((b) => {
+  b.addEventListener("click", () => switchMindTop(b.dataset.mindTop));
+});
+
 function switchMindSubtab(subId) {
+  switchMindTop("tools");
   document.querySelectorAll(".mindset-subtab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.mindSubtab === subId);
   });
@@ -3773,7 +3795,19 @@ document.getElementById("mindSaveRecallBtn")?.addEventListener("click", () => {
   renderRecallNotes();
 });
 
-// Error Log & Spaced Repetition (1-3-7-14)
+// Notes, Flashcards & Spaced Repetition (1-3-7-14)
+const MIND_DOCS_KEY = "mog_mind_docs_v1";
+const MIND_NOTES_KEY = "mog_mind_notes_v1";
+const MIND_MIGRATED_KEY = "mog_mind_errors_migrated_v1";
+const SR_STEPS = [1, 3, 7, 14];
+
+let _activeNoteTab = "review";
+let _noteFilterType = "all";
+let _noteFilterSubject = "all";
+let _fcIndex = 0;
+let _fcFlipped = false;
+let _expandedDocId = null;
+
 function _addDaysISO(baseIso, days) {
   const d = new Date(baseIso + "T00:00:00");
   d.setDate(d.getDate() + days);
@@ -3784,108 +3818,376 @@ function _todayISO() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-function renderMindErrors() {
-  const items = _loadJsonLS(MIND_ERRORS_KEY, []);
-  const today = _todayISO();
-  const SR_DAYS = [1, 3, 7, 14];
+function migrateLegacyErrorsToNotes() {
+  const legacy = _loadJsonLS(MIND_ERRORS_KEY, []);
+  if (!Array.isArray(legacy) || !legacy.length) return;
+  const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+  const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+  const existingIds = new Set(notes.map((n) => n.id));
+  const legacyDocId = "doc_legacy_errors";
+  let added = 0;
 
-  let dueItems = [];
-  items.forEach((it) => {
-    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
-    const nextStep = SR_DAYS.find((d) => !doneArr.includes(d));
-    if (nextStep) {
-      const dueDate = _addDaysISO(it.createdDate, nextStep);
-      if (dueDate <= today) dueItems.push({ ...it, nextStep, dueDate });
-    }
+  legacy.forEach((it, idx) => {
+    if (!it) return;
+    const nid = it.id || ("err_mig_" + idx);
+    if (existingIds.has(nid)) return;
+    const created = it.createdDate || _todayISO();
+    const done = Array.isArray(it.doneSteps) ? it.doneSteps : [];
+    const nextStep = SR_STEPS.find((d) => !done.includes(d));
+    const nextReviewDate = nextStep ? _addDaysISO(created, nextStep) : "9999-12-31";
+    notes.push({
+      id: nid,
+      docId: legacyDocId,
+      type: "mistake",
+      subject: it.subject || "Kỹ năng / Khác",
+      topic: it.topic || "Tổng hợp",
+      front: it.mistake || "Lỗi cần ôn lại",
+      back: it.fix || "Xem lại cách giải chuẩn",
+      note_detail: it.reason || "",
+      createdDate: created,
+      doneSteps: done,
+      nextReviewDate,
+    });
+    existingIds.add(nid);
+    added++;
   });
 
-  const badge = document.getElementById("mindDueBadge");
-  if (badge) {
-    badge.textContent = `${dueItems.length} mục cần ôn hôm nay`;
-    badge.className = dueItems.length > 0 ? "pill warn" : "pill ok";
-  }
-
-  const listEl = document.getElementById("mindErrorsList");
-  if (!listEl) return;
-  const shown = _errFilter === "due" ? items.filter((it) => dueItems.some((d) => d.id === it.id)) : items;
-  if (!shown.length) {
-    listEl.innerHTML = `<p style="color:var(--muted);margin:0">${_errFilter === "due" ? "Hôm nay bạn không có lỗi nào quá hạn ôn tập!" : "Chưa có mục nào trong Sổ Lỗi Sai. Hãy thêm lỗi đầu tiên ở khung trên."}</p>`;
-    return;
-  }
-
-  listEl.innerHTML = "";
-  shown.forEach((it) => {
-    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
-    const card = document.createElement("div");
-    card.className = "body-finding-card";
-    card.innerHTML = `
-      <div class="body-finding-head">
-        <div>
-          <span class="pill" style="margin-right:6px">${_escHtml(it.subject)}</span>
-          <strong>${_escHtml(it.topic)}</strong>
-        </div>
-        <button type="button" class="btn-sec btn-xs btn-danger del-err-btn">Xóa</button>
-      </div>
-      <div style="font-size:0.84rem;margin-bottom:4px"><strong style="color:#fca5a5">Lỗi sai:</strong> ${_escHtml(it.mistake)}</div>
-      <div style="font-size:0.83rem;color:var(--muted);margin-bottom:4px"><strong>Lý do:</strong> ${_escHtml(it.reason)}</div>
-      <div style="font-size:0.84rem;color:#86efac"><strong>Cách sửa:</strong> ${_escHtml(it.fix)}</div>
-      <div class="sr-steps-row">
-        ${SR_DAYS.map((d) => {
-          const targetDate = _addDaysISO(it.createdDate, d);
-          const isDone = doneArr.includes(d);
-          const isDue = !isDone && targetDate <= today;
-          return `<button type="button" class="sr-step-btn ${isDone ? "done" : (isDue ? "due" : "")}" data-step="${d}">${isDone ? "✓ " : ""}Ôn +${d} ngày (${targetDate.slice(5)})</button>`;
-        }).join("")}
-      </div>
-    `;
-    card.querySelectorAll(".sr-step-btn").forEach((sBtn) => {
-      sBtn.addEventListener("click", () => {
-        const step = Number(sBtn.dataset.step);
-        const all = _loadJsonLS(MIND_ERRORS_KEY, []);
-        const target = all.find((x) => x.id === it.id);
-        if (!target) return;
-        target.doneSteps = Array.isArray(target.doneSteps) ? target.doneSteps : [];
-        const idx = target.doneSteps.indexOf(step);
-        if (idx >= 0) target.doneSteps.splice(idx, 1);
-        else target.doneSteps.push(step);
-        _saveJsonLS(MIND_ERRORS_KEY, all);
-        renderMindErrors();
+  if (added > 0) {
+    if (!docs.some((d) => d.id === legacyDocId)) {
+      docs.push({
+        id: legacyDocId,
+        title: "Sổ Lỗi Sai (Đã chuyển đổi)",
+        subject: "Tổng hợp",
+        summary: "Dữ liệu được tự động chuyển đổi từ Sổ Lỗi Sai cũ để tiếp tục ôn theo lịch 1-3-7-14 ngày.",
+        createdDate: _todayISO(),
       });
-    });
-    card.querySelector(".del-err-btn").addEventListener("click", () => {
-      const all = _loadJsonLS(MIND_ERRORS_KEY, []).filter((x) => x.id !== it.id);
-      _saveJsonLS(MIND_ERRORS_KEY, all);
-      renderMindErrors();
-    });
-    listEl.appendChild(card);
+    }
+    _saveJsonLS(MIND_DOCS_KEY, docs);
+    _saveJsonLS(MIND_NOTES_KEY, notes);
+  }
+  try { localStorage.setItem(MIND_MIGRATED_KEY, "1"); } catch {}
+}
+
+function _getDueNotes(notes, filterType = "all", filterSubject = "all") {
+  const today = _todayISO();
+  return notes.filter((n) => {
+    const done = Array.isArray(n.doneSteps) ? n.doneSteps : [];
+    const nextStep = SR_STEPS.find((d) => !done.includes(d));
+    if (!nextStep) return false;
+    const dueDate = n.nextReviewDate || _addDaysISO(n.createdDate || today, nextStep);
+    if (dueDate > today) return false;
+    if (filterType === "mistake" && n.type !== "mistake") return false;
+    if (filterSubject !== "all" && n.subject !== filterSubject) return false;
+    return true;
   });
 }
 
-document.getElementById("mindErrorForm")?.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const item = {
-    id: "err_" + Date.now().toString(36),
-    createdDate: _todayISO(),
-    subject: document.getElementById("errSubject").value,
-    topic: document.getElementById("errTopic").value.trim(),
-    mistake: document.getElementById("errMistake").value.trim(),
-    reason: document.getElementById("errReason").value.trim(),
-    fix: document.getElementById("errFix").value.trim(),
-    doneSteps: [],
-  };
-  const all = _loadJsonLS(MIND_ERRORS_KEY, []);
-  all.unshift(item);
-  _saveJsonLS(MIND_ERRORS_KEY, all);
-  e.target.reset();
-  renderMindErrors();
+function _noteTypeLabel(t) {
+  if (t === "formula") return "Công thức";
+  if (t === "mistake") return "Lỗi sai";
+  return "Ý chính";
+}
+
+function switchNoteSubpane(tabName) {
+  _activeNoteTab = ["review", "docs", "upload"].includes(tabName) ? tabName : "review";
+  document.querySelectorAll(".mind-note-tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.noteTab === _activeNoteTab);
+  });
+  document.querySelectorAll("#mind-sub-notes .note-subpane").forEach((p) => {
+    const isMatch = p.id === `note-pane-${_activeNoteTab}`;
+    p.style.display = isMatch ? "block" : "none";
+    p.classList.toggle("active", isMatch);
+  });
+  if (_activeNoteTab === "review") renderFlashcardStage();
+  else if (_activeNoteTab === "docs") renderDocsAndNotes();
+}
+
+document.querySelectorAll(".mind-note-tab-btn").forEach((b) => {
+  b.addEventListener("click", () => switchNoteSubpane(b.dataset.noteTab));
 });
 
-document.querySelectorAll(".err-filter-btn").forEach((b) => {
-  b.addEventListener("click", () => {
-    _errFilter = b.dataset.efilter || "all";
-    document.querySelectorAll(".err-filter-btn").forEach((x) => x.classList.toggle("active", x === b));
-    renderMindErrors();
+function _refreshSubjectFilterOptions(notes) {
+  const sel = document.getElementById("noteSubjectFilter");
+  if (!sel) return;
+  const subjects = Array.from(new Set(notes.map((n) => n.subject).filter(Boolean))).sort();
+  const prev = _noteFilterSubject;
+  sel.innerHTML = `<option value="all">Mọi môn học (${notes.length})</option>` +
+    subjects.map((s) => `<option value="${_escHtml(s)}">${_escHtml(s)}</option>`).join("");
+  sel.value = subjects.includes(prev) ? prev : "all";
+  _noteFilterSubject = sel.value;
+}
+
+function renderFlashcardStage() {
+  const stage = document.getElementById("noteFlashcardStage");
+  if (!stage) return;
+  const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+  const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+  _refreshSubjectFilterOptions(notes);
+
+  const allDue = _getDueNotes(notes, "all", "all");
+  const badge = document.getElementById("mindDueBadge");
+  if (badge) {
+    badge.textContent = `${allDue.length} thẻ cần ôn hôm nay`;
+    badge.className = allDue.length > 0 ? "pill warn" : "pill ok";
+  }
+
+  const dueList = _getDueNotes(notes, _noteFilterType, _noteFilterSubject);
+  if (!dueList.length) {
+    stage.innerHTML = `
+      <div class="flashcard-shell" style="text-align:center;padding:24px 16px">
+        <div style="font-size:1.05rem;font-weight:700;color:#86EFAC;margin-bottom:6px">${notes.length ? "🎉 Bạn đã hoàn thành thẻ đến hạn hôm nay!" : "Chưa có thẻ Note nào để ôn"}</div>
+        <div style="font-size:0.85rem;color:var(--muted);margin-bottom:14px">${notes.length ? "Có thể chuyển sang Tài liệu & Note để xem lại toàn bộ hoặc tải thêm tài liệu mới." : "Tải ảnh bài học/PDF hoặc thêm Note thủ công để hệ thống tự lên lịch ôn 1-3-7-14 ngày."}</div>
+        <button type="button" class="btn-primary" id="fcGoUploadBtn" style="margin-top:0;width:auto;padding:9px 18px">📤 Tải tài liệu / Tạo Note ngay</button>
+      </div>
+    `;
+    document.getElementById("fcGoUploadBtn")?.addEventListener("click", () => switchNoteSubpane("upload"));
+    return;
+  }
+
+  if (_fcIndex >= dueList.length) _fcIndex = 0;
+  const card = dueList[_fcIndex];
+  const docObj = docs.find((d) => d.id === card.docId);
+  const doneArr = Array.isArray(card.doneSteps) ? card.doneSteps : [];
+  const nextStep = SR_STEPS.find((d) => !doneArr.includes(d)) || 1;
+  const typeCls = `type-${card.type || "key_point"}`;
+
+  stage.innerHTML = `
+    <div class="flashcard-shell">
+      <div class="flashcard-top">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="note-type-badge ${typeCls}">${_noteTypeLabel(card.type)}</span>
+          <span class="pill">${_escHtml(card.subject || "Tổng hợp")}</span>
+          <span style="font-size:0.82rem;color:var(--muted)">${_escHtml(card.topic || "")}</span>
+        </div>
+        <span class="pill">Thẻ ${_fcIndex + 1}/${dueList.length} • Mốc +${nextStep}d</span>
+      </div>
+
+      <div class="flashcard-face" id="fcFlipSurface" role="button" tabindex="0" title="Bấm để lật thẻ">
+        <div class="flashcard-q">${_escHtml(card.front)}</div>
+        ${_fcFlipped ? `
+          <div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:10px;margin-top:4px">
+            <div class="flashcard-a">✅ ${_escHtml(card.back)}</div>
+            ${card.note_detail ? `<div class="flashcard-detail" style="margin-top:6px">💡 ${_escHtml(card.note_detail)}</div>` : ""}
+            <div class="flashcard-src" style="margin-top:6px">📄 Nguồn: ${_escHtml(docObj?.title || "Ghi chú cá nhân")}</div>
+          </div>
+        ` : `<div style="font-size:0.8rem;color:#93C5FD;margin-top:6px">👆 Bấm vào thẻ để lật xem đáp án &amp; giải thích</div>`}
+      </div>
+
+      ${_fcFlipped ? `
+        <div class="flashcard-actions">
+          <button type="button" class="fc-rate-btn forgot" data-rate="forgot">Quên (ôn ngày mai)</button>
+          <button type="button" class="fc-rate-btn blurry" data-rate="blurry">Nhớ mờ (+1 ngày)</button>
+          <button type="button" class="fc-rate-btn solid" data-rate="solid">Nhớ chắc (lên mốc)</button>
+        </div>
+      ` : `
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <button type="button" class="btn-sec btn-xs" id="fcSkipNextBtn">Bỏ qua thẻ sau →</button>
+          <button type="button" class="btn-primary" id="fcRevealBtn" style="margin-top:0;width:auto;padding:9px 20px">Lật xem đáp án</button>
+        </div>
+      `}
+    </div>
+  `;
+
+  const flipFn = () => {
+    _fcFlipped = !_fcFlipped;
+    renderFlashcardStage();
+  };
+  document.getElementById("fcFlipSurface")?.addEventListener("click", flipFn);
+  document.getElementById("fcRevealBtn")?.addEventListener("click", () => {
+    _fcFlipped = true;
+    renderFlashcardStage();
   });
+  document.getElementById("fcSkipNextBtn")?.addEventListener("click", () => {
+    _fcIndex = (_fcIndex + 1) % dueList.length;
+    _fcFlipped = false;
+    renderFlashcardStage();
+  });
+
+  stage.querySelectorAll(".fc-rate-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rate = btn.dataset.rate;
+      const allNotes = _loadJsonLS(MIND_NOTES_KEY, []);
+      const target = allNotes.find((x) => x.id === card.id);
+      if (target) {
+        const today = _todayISO();
+        target.doneSteps = Array.isArray(target.doneSteps) ? target.doneSteps : [];
+        if (rate === "forgot") {
+          target.doneSteps = [];
+          target.nextReviewDate = _addDaysISO(today, 1);
+        } else if (rate === "blurry") {
+          target.nextReviewDate = _addDaysISO(today, 1);
+        } else {
+          const curStep = SR_STEPS.find((d) => !target.doneSteps.includes(d));
+          if (curStep) target.doneSteps.push(curStep);
+          const nextAfter = SR_STEPS.find((d) => !target.doneSteps.includes(d));
+          target.nextReviewDate = nextAfter ? _addDaysISO(today, nextAfter) : "9999-12-31";
+        }
+        _saveJsonLS(MIND_NOTES_KEY, allNotes);
+      }
+      _fcFlipped = false;
+      renderFlashcardStage();
+    });
+  });
+}
+
+function renderDocsAndNotes() {
+  const box = document.getElementById("mindDocsList");
+  if (!box) return;
+  const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+  const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+  if (!docs.length && !notes.length) {
+    box.innerHTML = `<p style="color:var(--muted);margin:0">Chưa có tài liệu nào. Hãy bấm <strong>+ Thêm Note thủ công</strong> hoặc qua mục <strong>Tải tài liệu &amp; Quiz</strong> để AI tự tạo bộ Note.</p>`;
+    return;
+  }
+
+  // Group orphan notes if any
+  const docIds = new Set(docs.map((d) => d.id));
+  const groups = [...docs];
+  const orphans = notes.filter((n) => !docIds.has(n.docId));
+  if (orphans.length) {
+    groups.push({ id: "doc_misc", title: "Ghi chú lẻ", subject: "Tổng hợp", summary: "", createdDate: _todayISO() });
+  }
+
+  box.innerHTML = "";
+  groups.forEach((doc) => {
+    const docNotes = notes.filter((n) => (doc.id === "doc_misc" ? !docIds.has(n.docId) : n.docId === doc.id));
+    if (!docNotes.length && doc.id === "doc_misc") return;
+    const isOpen = _expandedDocId === doc.id || groups.length === 1;
+    const wrap = document.createElement("div");
+    wrap.className = "doc-group-card";
+    wrap.innerHTML = `
+      <div class="doc-group-head">
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="pill">${_escHtml(doc.subject || "Tổng hợp")}</span>
+            <strong>${_escHtml(doc.title || "Tài liệu")}</strong>
+          </div>
+          ${doc.summary ? `<div style="font-size:0.8rem;color:var(--muted);margin-top:4px">${_escHtml(doc.summary)}</div>` : ""}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <span class="pill">${docNotes.length} note</span>
+          <button type="button" class="btn-sec btn-xs btn-danger del-doc-btn" title="Xóa tài liệu">Xóa</button>
+        </div>
+      </div>
+      <div class="doc-notes-body" style="display:${isOpen ? "flex" : "none"}">
+        ${docNotes.length ? docNotes.map((n) => `
+          <div class="doc-note-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="note-type-badge type-${n.type || "key_point"}">${_noteTypeLabel(n.type)}</span>
+                <strong style="font-size:0.84rem">${_escHtml(n.topic || "")}</strong>
+              </div>
+              <button type="button" class="btn-sec btn-xs btn-danger del-note-btn" data-nid="${_escHtml(n.id)}">Xóa</button>
+            </div>
+            <div style="font-size:0.85rem;color:#F8FAFC;margin-bottom:3px"><strong>Hỏi / Ý:</strong> ${_escHtml(n.front)}</div>
+            <div style="font-size:0.84rem;color:#86EFAC"><strong>Đáp án:</strong> ${_escHtml(n.back)}</div>
+            ${n.note_detail ? `<div style="font-size:0.8rem;color:var(--muted);margin-top:3px">💡 ${_escHtml(n.note_detail)}</div>` : ""}
+          </div>
+        `).join("") : `<div style="font-size:0.82rem;color:var(--muted)">Tài liệu này chưa có ghi chú nào.</div>`}
+      </div>
+    `;
+
+    wrap.querySelector(".doc-group-head").addEventListener("click", (ev) => {
+      if (ev.target.closest(".del-doc-btn")) return;
+      _expandedDocId = _expandedDocId === doc.id ? null : doc.id;
+      renderDocsAndNotes();
+    });
+    wrap.querySelector(".del-doc-btn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!confirm(`Xóa tài liệu "${doc.title}" và toàn bộ ${docNotes.length} note bên trong?`)) return;
+      const nextDocs = _loadJsonLS(MIND_DOCS_KEY, []).filter((d) => d.id !== doc.id);
+      const nextNotes = _loadJsonLS(MIND_NOTES_KEY, []).filter((n) => n.docId !== doc.id);
+      _saveJsonLS(MIND_DOCS_KEY, nextDocs);
+      _saveJsonLS(MIND_NOTES_KEY, nextNotes);
+      renderNotesModule();
+    });
+    wrap.querySelectorAll(".del-note-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nid = btn.dataset.nid;
+        const nextNotes = _loadJsonLS(MIND_NOTES_KEY, []).filter((n) => n.id !== nid);
+        _saveJsonLS(MIND_NOTES_KEY, nextNotes);
+        renderNotesModule();
+      });
+    });
+    box.appendChild(wrap);
+  });
+}
+
+function renderNotesModule() {
+  migrateLegacyErrorsToNotes();
+  renderFlashcardStage();
+  if (_activeNoteTab === "docs") renderDocsAndNotes();
+}
+
+function renderMindErrors() {
+  renderNotesModule();
+}
+
+document.querySelectorAll(".note-filter-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    _noteFilterType = b.dataset.nfilter || "all";
+    document.querySelectorAll(".note-filter-btn").forEach((x) => x.classList.toggle("active", x === b));
+    _fcIndex = 0;
+    _fcFlipped = false;
+    renderFlashcardStage();
+  });
+});
+
+document.getElementById("noteSubjectFilter")?.addEventListener("change", (e) => {
+  _noteFilterSubject = e.target.value || "all";
+  _fcIndex = 0;
+  _fcFlipped = false;
+  renderFlashcardStage();
+});
+
+document.getElementById("toggleManualNoteBtn")?.addEventListener("click", () => {
+  const wrap = document.getElementById("manualNoteFormWrap");
+  if (!wrap) return;
+  wrap.style.display = wrap.style.display === "none" ? "block" : "none";
+});
+document.getElementById("cancelManualNoteBtn")?.addEventListener("click", () => {
+  const wrap = document.getElementById("manualNoteFormWrap");
+  if (wrap) wrap.style.display = "none";
+});
+
+document.getElementById("mindManualNoteForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const docTitle = document.getElementById("manualNoteDocTitle").value.trim() || "Ghi chú tự nhập";
+  const subject = document.getElementById("manualNoteSubject").value || "Kỹ năng / Khác";
+  const type = document.getElementById("manualNoteType").value || "key_point";
+  const topic = document.getElementById("manualNoteTopic").value.trim();
+  const front = document.getElementById("manualNoteFront").value.trim();
+  const back = document.getElementById("manualNoteBack").value.trim();
+  const note_detail = document.getElementById("manualNoteDetail").value.trim();
+  const today = _todayISO();
+
+  const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+  let doc = docs.find((d) => d.title.toLowerCase() === docTitle.toLowerCase());
+  if (!doc) {
+    doc = { id: "doc_" + Date.now().toString(36), title: docTitle, subject, summary: "", createdDate: today };
+    docs.unshift(doc);
+    _saveJsonLS(MIND_DOCS_KEY, docs);
+  }
+  const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+  notes.unshift({
+    id: "note_" + Date.now().toString(36),
+    docId: doc.id,
+    type,
+    subject,
+    topic,
+    front,
+    back,
+    note_detail,
+    createdDate: today,
+    doneSteps: [],
+    nextReviewDate: today,
+  });
+  _saveJsonLS(MIND_NOTES_KEY, notes);
+  _expandedDocId = doc.id;
+  e.target.reset();
+  document.getElementById("manualNoteFormWrap").style.display = "none";
+  renderNotesModule();
+  renderDocsAndNotes();
 });
 
 async function _pushMindHabits(items, btn, originalLabel, phase = "7d") {
@@ -3905,23 +4207,15 @@ async function _pushMindHabits(items, btn, originalLabel, phase = "7d") {
   }
 }
 
-document.getElementById("syncDueErrorsBtn")?.addEventListener("click", (ev) => {
-  const items = _loadJsonLS(MIND_ERRORS_KEY, []);
-  const today = _todayISO();
-  const SR_DAYS = [1, 3, 7, 14];
-  const habits = [];
-  items.forEach((it) => {
-    const doneArr = Array.isArray(it.doneSteps) ? it.doneSteps : [];
-    const nextStep = SR_DAYS.find((d) => !doneArr.includes(d));
-    if (nextStep && _addDaysISO(it.createdDate, nextStep) <= today) {
-      habits.push(`[Ôn +${nextStep}d] ${it.subject} — ${it.topic}: ${it.mistake}`);
-    }
-  });
+document.getElementById("syncDueNotesBtn")?.addEventListener("click", (ev) => {
+  const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+  const due = _getDueNotes(notes, "all", "all");
+  const habits = due.map((n) => `[Ôn ${_noteTypeLabel(n.type)}] ${n.subject} — ${n.topic}: ${n.front}`);
   if (!habits.length) {
-    alert("Hiện chưa có mục nào đến hạn ôn hôm nay!");
+    alert("Hiện chưa có thẻ nào đến hạn ôn hôm nay!");
     return;
   }
-  _pushMindHabits(habits, ev.currentTarget, "+ Đưa mục cần ôn hôm nay vào Checklist", "7d");
+  _pushMindHabits(habits, ev.currentTarget, "+ Đưa thẻ đến hạn vào Checklist", "7d");
 });
 
 // Audience Strategies, Subjects & 10 Methods
@@ -4566,148 +4860,40 @@ function maybeShowWelcomeModal() {
   });
 })();
 
-// ==================== MINDSET UPLOAD: AI ERROR EXTRACTION + KNOWLEDGE QUIZ ====================
+// ==================== MINDSET UPLOAD: AI NOTES EXTRACTION + KNOWLEDGE QUIZ ====================
 (function initMindsetUploadTools() {
-  // 1. AI Extract Errors from Uploaded Image / PDF / Notes
-  const errForm = document.getElementById("errUploadForm");
-  const errFile = document.getElementById("errUploadFile");
-  const errNote = document.getElementById("errUploadNote");
-  const errStatus = document.getElementById("errUploadStatus");
-  const errBtn = document.getElementById("errUploadBtn");
-
-  errForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!errFile || !errFile.files || !errFile.files[0]) {
-      alert("Vui lòng chọn một tệp ảnh, PDF hoặc ghi chú để tải lên.");
-      return;
-    }
-    const fd = new FormData();
-    fd.append("file", errFile.files[0]);
-    fd.append("subject_hint", document.getElementById("errSubject")?.value || "");
-    fd.append("note", errNote ? errNote.value.trim() : "");
-
-    errBtn.disabled = true;
-    errBtn.textContent = "Đang đọc tệp...";
-    if (errStatus) errStatus.textContent = "AI đang phân tích nội dung và trích xuất lỗi sai...";
-    try {
-      const res = await fetch("/api/mindset/extract-errors", { method: "POST", body: fd });
-      const data = await parseApiResponse(res, "Không trích xuất được lỗi sai từ tệp");
-      const items = Array.isArray(data.errors) ? data.errors : [];
-      if (!items.length) {
-        if (errStatus) errStatus.textContent = "Không tìm thấy lỗi sai rõ ràng trong tệp này. Bạn có thể ghi chú cụ thể hơn hoặc nhập thủ công.";
-      } else {
-        const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
-        const today = _todayISO();
-        items.reverse().forEach((it, idx) => {
-          existing.unshift({
-            id: "err_" + Date.now().toString(36) + "_" + idx,
-            createdDate: today,
-            subject: it.subject || "Kỹ năng / Khác",
-            topic: it.topic || "Tổng hợp",
-            mistake: it.mistake || "",
-            reason: it.reason || "",
-            fix: it.fix || "",
-            doneSteps: [],
-          });
-        });
-        _saveJsonLS(MIND_ERRORS_KEY, existing);
-        renderMindErrors();
-        errForm.reset();
-        const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
-        if (errStatus) errStatus.textContent = `✅ Đã tự động thêm ${items.length} mục vào Sổ Lỗi Sai!${qTxt}`;
-      }
-    } catch (err) {
-      if (errStatus) errStatus.textContent = `❌ ${err.message}`;
-    } finally {
-      errBtn.disabled = false;
-      errBtn.textContent = "✨ AI đọc & thêm vào Sổ Lỗi Sai";
-    }
-  });
-
-  // 2. Offline CSV / JSON Import & JSON Backup Export for Error Log
-  const localImportInput = document.getElementById("errLocalImportInput");
-  localImportInput?.addEventListener("change", async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    try {
-      const text = await f.text();
-      const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
-      const today = _todayISO();
-      let added = 0;
-
-      if (f.name.toLowerCase().endsWith(".json")) {
-        const parsed = JSON.parse(text);
-        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.errors) ? parsed.errors : []);
-        arr.forEach((it, idx) => {
-          if (!it || !it.mistake) return;
-          existing.unshift({
-            id: it.id || ("err_" + Date.now().toString(36) + "_" + idx),
-            createdDate: it.createdDate || today,
-            subject: String(it.subject || "Kỹ năng / Khác"),
-            topic: String(it.topic || "Tổng hợp"),
-            mistake: String(it.mistake),
-            reason: String(it.reason || ""),
-            fix: String(it.fix || ""),
-            doneSteps: Array.isArray(it.doneSteps) ? it.doneSteps : [],
-          });
-          added++;
-        });
-      } else {
-        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-        lines.forEach((line, idx) => {
-          const cols = line.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
-          if (idx === 0 && /môn|subject|lỗi|mistake/i.test(cols[0] + " " + (cols[2] || ""))) return;
-          if (cols.length >= 2) {
-            existing.unshift({
-              id: "err_" + Date.now().toString(36) + "_" + idx,
-              createdDate: today,
-              subject: cols[0] || "Kỹ năng / Khác",
-              topic: cols[1] || "Tổng hợp",
-              mistake: cols[2] || cols[1] || "",
-              reason: cols[3] || "Cần xem lại bản chất",
-              fix: cols[4] || "Ôn lại mốc 1-3-7-14",
-              doneSteps: [],
-            });
-            added++;
-          }
-        });
-      }
-      _saveJsonLS(MIND_ERRORS_KEY, existing);
-      renderMindErrors();
-      alert(`Đã nhập thành công ${added} mục vào Sổ Lỗi Sai!`);
-    } catch (err) {
-      alert("Không đọc được tệp CSV/JSON: " + err.message);
-    } finally {
-      e.target.value = "";
-    }
-  });
-
-  document.getElementById("errExportJsonBtn")?.addEventListener("click", () => {
-    const data = _loadJsonLS(MIND_ERRORS_KEY, []);
-    if (!data.length) {
-      alert("Sổ Lỗi Sai hiện đang trống.");
-      return;
-    }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `mog-so-loi-sai-${_todayISO()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-
-  // 3. AI Knowledge Check Quiz from Uploaded Notes / PDF / Image
-  const quizForm = document.getElementById("mindQuizUploadForm");
-  const quizFile = document.getElementById("quizUploadFile");
-  const quizSubj = document.getElementById("quizSubjectHint");
-  const quizNum = document.getElementById("quizNumSelect");
-  const quizStatus = document.getElementById("quizUploadStatus");
-  const quizBtn = document.getElementById("quizUploadBtn");
+  let _uploadMode = "notes";
+  const upModeBtns = document.querySelectorAll(".study-upmode-btn");
+  const studyForm = document.getElementById("mindStudyUploadForm");
+  const studyFile = document.getElementById("studyUploadFile");
+  const studySubj = document.getElementById("studySubjectHint");
+  const studyNote = document.getElementById("studyUploadNote");
+  const studyNoteWrap = document.getElementById("studyNoteHintWrap");
+  const studyQuizWrap = document.getElementById("studyQuizNumWrap");
+  const studyQuizNum = document.getElementById("studyQuizNumSelect");
+  const studyStatus = document.getElementById("studyUploadStatus");
+  const studyBtn = document.getElementById("studyUploadBtn");
+  const extractedBox = document.getElementById("mindExtractedNotesBox");
   const quizBox = document.getElementById("mindQuizContainer");
 
   let _activeQuiz = null;
   let _quizAnswers = {};
+
+  function syncUploadModeUI() {
+    upModeBtns.forEach((b) => b.classList.toggle("active", b.dataset.upmode === _uploadMode));
+    if (studyNoteWrap) studyNoteWrap.style.display = _uploadMode === "notes" ? "block" : "none";
+    if (studyQuizWrap) studyQuizWrap.style.display = _uploadMode === "quiz" ? "block" : "none";
+    if (studyBtn) {
+      studyBtn.textContent = _uploadMode === "notes" ? "✨ Trích xuất Note ôn tập" : "⚡ Tạo Quiz kiểm tra";
+    }
+  }
+  upModeBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      _uploadMode = b.dataset.upmode === "quiz" ? "quiz" : "notes";
+      syncUploadModeUI();
+    });
+  });
+  syncUploadModeUI();
 
   function renderActiveQuiz() {
     if (!quizBox || !_activeQuiz) return;
@@ -4731,7 +4917,7 @@ function maybeShowWelcomeModal() {
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="pill ${answeredCount === qs.length && wrongCount === 0 ? "ok" : ""}">Đúng ${correctCount}/${qs.length}</span>
-          ${wrongCount > 0 ? `<button type="button" id="saveQuizWrongBtn" class="btn-sec btn-xs">📒 Lưu ${wrongCount} câu sai vào Sổ Lỗi Sai</button>` : ""}
+          ${wrongCount > 0 ? `<button type="button" id="saveQuizWrongBtn" class="btn-sec btn-xs">🗂️ Lưu ${wrongCount} câu sai thành Note Lỗi sai</button>` : ""}
         </div>
       </div>
       ${qs.map((q, idx) => {
@@ -4766,63 +4952,266 @@ function maybeShowWelcomeModal() {
     });
 
     document.getElementById("saveQuizWrongBtn")?.addEventListener("click", (ev) => {
-      const existing = _loadJsonLS(MIND_ERRORS_KEY, []);
+      const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+      const notes = _loadJsonLS(MIND_NOTES_KEY, []);
       const today = _todayISO();
+      const docTitle = _activeQuiz.title || "Bài kiểm tra kiến thức";
+      const docSubj = _activeQuiz.subject || "Kỹ năng / Khác";
+      let doc = docs.find((d) => d.title === docTitle);
+      if (!doc) {
+        doc = {
+          id: "doc_quiz_" + Date.now().toString(36),
+          title: docTitle,
+          subject: docSubj,
+          summary: _activeQuiz.summary || "",
+          createdDate: today,
+        };
+        docs.unshift(doc);
+      }
       let saved = 0;
       qs.forEach((q, idx) => {
         if (_quizAnswers[idx] !== undefined && _quizAnswers[idx] !== q.answer_index) {
-          existing.unshift({
-            id: "err_" + Date.now().toString(36) + "_q" + idx,
+          notes.unshift({
+            id: "note_q_" + Date.now().toString(36) + "_" + idx,
+            docId: doc.id,
+            type: "mistake",
+            subject: docSubj,
+            topic: q.topic || docTitle,
+            front: q.question,
+            back: `Đáp án đúng: "${q.options[q.answer_index] || ""}"`,
+            note_detail: `Đã chọn nhầm "${q.options[_quizAnswers[idx]] || ""}". ${q.explanation || ""}`.trim(),
             createdDate: today,
-            subject: _activeQuiz.subject || "Kỹ năng / Khác",
-            topic: q.topic || _activeQuiz.title || "Kiểm tra kiến thức",
-            mistake: q.question,
-            reason: `Chọn nhầm "${q.options[_quizAnswers[idx]] || ""}"`,
-            fix: `Đáp án đúng: "${q.options[q.answer_index] || ""}" — ${q.explanation || ""}`,
             doneSteps: [],
+            nextReviewDate: today,
           });
           saved++;
         }
       });
-      _saveJsonLS(MIND_ERRORS_KEY, existing);
-      renderMindErrors();
-      ev.currentTarget.textContent = `✅ Đã lưu ${saved} câu vào Sổ Lỗi Sai!`;
+      _saveJsonLS(MIND_DOCS_KEY, docs);
+      _saveJsonLS(MIND_NOTES_KEY, notes);
+      _expandedDocId = doc.id;
+      renderNotesModule();
+      ev.currentTarget.textContent = `✅ Đã lưu ${saved} câu vào Tài liệu & Note!`;
       ev.currentTarget.disabled = true;
     });
   }
 
-  quizForm?.addEventListener("submit", async (e) => {
+  studyForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!quizFile || !quizFile.files || !quizFile.files[0]) {
-      alert("Vui lòng chọn ảnh trang vở, PDF hoặc file ghi chú.");
+    if (!studyFile || !studyFile.files || !studyFile.files[0]) {
+      alert("Vui lòng chọn ảnh, PDF hoặc file ghi chú để tải lên.");
       return;
     }
     const fd = new FormData();
-    fd.append("file", quizFile.files[0]);
-    fd.append("subject_hint", quizSubj ? quizSubj.value.trim() : "");
-    fd.append("num_questions", quizNum ? quizNum.value : "5");
+    fd.append("file", studyFile.files[0]);
+    fd.append("subject_hint", studySubj ? studySubj.value.trim() : "");
 
-    quizBtn.disabled = true;
-    quizBtn.textContent = "Đang tạo đề...";
-    if (quizStatus) quizStatus.textContent = "AI đang đọc tài liệu và soạn câu hỏi kiểm tra hiểu sâu...";
-    try {
-      const res = await fetch("/api/mindset/quiz-from-upload", { method: "POST", body: fd });
-      const data = await parseApiResponse(res, "Không tạo được bài kiểm tra từ tệp");
-      if (!data.questions || !data.questions.length) {
-        if (quizStatus) quizStatus.textContent = "Không tạo được câu hỏi từ tệp này. Hãy thử ảnh rõ nét hoặc tài liệu có nhiều chữ hơn.";
-        return;
+    studyBtn.disabled = true;
+    if (_uploadMode === "notes") {
+      fd.append("note", studyNote ? studyNote.value.trim() : "");
+      studyBtn.textContent = "Đang trích xuất...";
+      if (studyStatus) studyStatus.textContent = "AI đang đọc tài liệu & tạo bộ Note (Ý chính / Công thức / Lỗi sai)...";
+      try {
+        const res = await fetch("/api/mindset/extract-notes", { method: "POST", body: fd });
+        const data = await parseApiResponse(res, "Không trích xuất được Note từ tệp");
+        const list = Array.isArray(data.notes) ? data.notes : [];
+        if (!list.length) {
+          if (studyStatus) studyStatus.textContent = "Không trích xuất được Note rõ ràng từ tệp này. Hãy thử ảnh rõ nét hoặc ghi chú thêm.";
+        } else {
+          const today = _todayISO();
+          const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+          const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+          const docId = "doc_" + Date.now().toString(36);
+          const docTitle = data.doc_title || (studyFile.files[0]?.name || "Tài liệu học tập");
+          const docSubj = data.subject || studySubj?.value.trim() || "Kỹ năng / Khác";
+          docs.unshift({
+            id: docId,
+            title: docTitle,
+            subject: docSubj,
+            summary: data.summary || "",
+            createdDate: today,
+          });
+          list.slice().reverse().forEach((n, idx) => {
+            notes.unshift({
+              id: "note_" + Date.now().toString(36) + "_" + idx,
+              docId,
+              type: ["key_point", "formula", "mistake"].includes(n.type) ? n.type : "key_point",
+              subject: n.subject || docSubj,
+              topic: n.topic || "Tổng hợp",
+              front: n.front || "",
+              back: n.back || "",
+              note_detail: n.note_detail || "",
+              createdDate: today,
+              doneSteps: [],
+              nextReviewDate: today,
+            });
+          });
+          _saveJsonLS(MIND_DOCS_KEY, docs);
+          _saveJsonLS(MIND_NOTES_KEY, notes);
+          _expandedDocId = docId;
+          renderNotesModule();
+          if (extractedBox) {
+            extractedBox.innerHTML = `
+              <div class="doc-group-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                  <strong>📄 ${_escHtml(docTitle)} (${list.length} Note)</strong>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn-sec btn-xs" id="jumpToDocsBtn">Xem Tài liệu &amp; Note</button>
+                    <button type="button" class="btn-primary btn-xs" id="jumpToReviewBtn" style="margin-top:0;width:auto;padding:6px 12px">Ôn Flashcard ngay</button>
+                  </div>
+                </div>
+                ${data.summary ? `<div style="font-size:0.83rem;color:var(--muted);margin-bottom:8px">${_escHtml(data.summary)}</div>` : ""}
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  ${list.slice(0, 4).map((n) => `
+                    <div class="doc-note-item">
+                      <span class="note-type-badge type-${n.type || "key_point"}">${_noteTypeLabel(n.type)}</span>
+                      <span style="font-size:0.84rem;margin-left:6px">${_escHtml(n.front)}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `;
+            document.getElementById("jumpToDocsBtn")?.addEventListener("click", () => switchNoteSubpane("docs"));
+            document.getElementById("jumpToReviewBtn")?.addEventListener("click", () => switchNoteSubpane("review"));
+          }
+          studyForm.reset();
+          const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
+          if (studyStatus) studyStatus.textContent = `✅ Đã lưu ${list.length} Note vào "${docTitle}"!${qTxt}`;
+        }
+      } catch (err) {
+        if (studyStatus) studyStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        studyBtn.disabled = false;
+        syncUploadModeUI();
       }
-      _activeQuiz = data;
-      _quizAnswers = {};
-      renderActiveQuiz();
-      const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
-      if (quizStatus) quizStatus.textContent = `✅ Đã tạo ${data.questions.length} câu kiểm tra kiến thức!${qTxt}`;
-    } catch (err) {
-      if (quizStatus) quizStatus.textContent = `❌ ${err.message}`;
-    } finally {
-      quizBtn.disabled = false;
-      quizBtn.textContent = "⚡ Tạo bài kiểm tra ngay";
+    } else {
+      fd.append("num_questions", studyQuizNum ? studyQuizNum.value : "5");
+      studyBtn.textContent = "Đang tạo đề...";
+      if (studyStatus) studyStatus.textContent = "AI đang đọc tài liệu và soạn câu hỏi kiểm tra hiểu sâu...";
+      try {
+        const res = await fetch("/api/mindset/quiz-from-upload", { method: "POST", body: fd });
+        const data = await parseApiResponse(res, "Không tạo được bài kiểm tra từ tệp");
+        if (!data.questions || !data.questions.length) {
+          if (studyStatus) studyStatus.textContent = "Không tạo được câu hỏi từ tệp này. Hãy thử ảnh rõ nét hoặc tài liệu có nhiều chữ hơn.";
+        } else {
+          _activeQuiz = data;
+          _quizAnswers = {};
+          renderActiveQuiz();
+          const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay (${data.quota.remaining_total}/${data.quota.limit_total} tổng)` : "";
+          if (studyStatus) studyStatus.textContent = `✅ Đã tạo ${data.questions.length} câu kiểm tra kiến thức!${qTxt}`;
+        }
+      } catch (err) {
+        if (studyStatus) studyStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        studyBtn.disabled = false;
+        syncUploadModeUI();
+      }
     }
+  });
+
+  // Offline CSV / JSON Import & JSON Backup Export for Docs + Notes
+  const localImportInput = document.getElementById("noteLocalImportInput");
+  localImportInput?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const text = await f.text();
+      const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+      const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+      const today = _todayISO();
+      let added = 0;
+
+      if (f.name.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(text);
+        if (parsed && Array.isArray(parsed.docs) && Array.isArray(parsed.notes)) {
+          const docIds = new Set(docs.map((d) => d.id));
+          const noteIds = new Set(notes.map((n) => n.id));
+          parsed.docs.forEach((d) => {
+            if (d && d.id && !docIds.has(d.id)) { docs.unshift(d); docIds.add(d.id); }
+          });
+          parsed.notes.forEach((n) => {
+            if (n && n.front && !noteIds.has(n.id)) { notes.unshift(n); noteIds.add(n.id); added++; }
+          });
+        } else {
+          const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.errors) ? parsed.errors : []);
+          const impDocId = "doc_imp_" + Date.now().toString(36);
+          if (arr.length) {
+            docs.unshift({ id: impDocId, title: f.name, subject: "Nhập từ JSON", summary: "", createdDate: today });
+          }
+          arr.forEach((it, idx) => {
+            const front = it?.front || it?.mistake;
+            if (!front) return;
+            notes.unshift({
+              id: it.id || ("note_imp_" + Date.now().toString(36) + "_" + idx),
+              docId: it.docId || impDocId,
+              type: it.type || "mistake",
+              subject: String(it.subject || "Kỹ năng / Khác"),
+              topic: String(it.topic || "Tổng hợp"),
+              front: String(front),
+              back: String(it.back || it.fix || ""),
+              note_detail: String(it.note_detail || it.reason || ""),
+              createdDate: it.createdDate || today,
+              doneSteps: Array.isArray(it.doneSteps) ? it.doneSteps : [],
+              nextReviewDate: it.nextReviewDate || today,
+            });
+            added++;
+          });
+        }
+      } else {
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const impDocId = "doc_csv_" + Date.now().toString(36);
+        let hasAny = false;
+        lines.forEach((line, idx) => {
+          const cols = line.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+          if (idx === 0 && /môn|subject|lỗi|mistake|front/i.test(cols[0] + " " + (cols[2] || ""))) return;
+          if (cols.length >= 2) {
+            if (!hasAny) {
+              docs.unshift({ id: impDocId, title: f.name, subject: cols[0] || "CSV", summary: "", createdDate: today });
+              hasAny = true;
+            }
+            notes.unshift({
+              id: "note_csv_" + Date.now().toString(36) + "_" + idx,
+              docId: impDocId,
+              type: "mistake",
+              subject: cols[0] || "Kỹ năng / Khác",
+              topic: cols[1] || "Tổng hợp",
+              front: cols[2] || cols[1] || "",
+              back: cols[4] || "Ôn lại mốc 1-3-7-14",
+              note_detail: cols[3] || "",
+              createdDate: today,
+              doneSteps: [],
+              nextReviewDate: today,
+            });
+            added++;
+          }
+        });
+      }
+      _saveJsonLS(MIND_DOCS_KEY, docs);
+      _saveJsonLS(MIND_NOTES_KEY, notes);
+      renderNotesModule();
+      renderDocsAndNotes();
+      alert(`Đã nhập thành công ${added} Note!`);
+    } catch (err) {
+      alert("Không đọc được tệp CSV/JSON: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("noteExportJsonBtn")?.addEventListener("click", () => {
+    const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+    const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+    if (!notes.length && !docs.length) {
+      alert("Danh sách Tài liệu & Note hiện đang trống.");
+      return;
+    }
+    const blob = new Blob([JSON.stringify({ docs, notes }, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mog-notes-backup-${_todayISO()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   async function refreshMindsetAiQuotaUI() {
@@ -4833,8 +5222,7 @@ function maybeShowWelcomeModal() {
       const label = q.unlimited
         ? "Admin: Không giới hạn lượt tải tệp AI • Chỉ đọc tạm trong RAM."
         : `Hạn mức tải tệp AI: còn ${q.remaining_today}/${q.limit_per_day} lượt hôm nay • ${q.remaining_total}/${q.limit_total} lượt tổng (tệp chỉ đọc tạm trong RAM).`;
-      if (quizStatus) quizStatus.textContent = label;
-      if (errStatus) errStatus.textContent = label;
+      if (studyStatus) studyStatus.textContent = label;
     } catch {}
   }
 

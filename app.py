@@ -3195,6 +3195,7 @@ async def _call_gemini_json(parts: list, system_instruction: str, temperature: f
     )
 
 
+@app.post("/api/mindset/extract-notes")
 @app.post("/api/mindset/extract-errors")
 async def extract_errors_from_upload(
     file: UploadFile = File(...),
@@ -3214,42 +3215,97 @@ async def extract_errors_from_upload(
     try:
         file_part = await _prepare_study_upload_part(file)
         prompt = (
-            "Hãy đọc kỹ ảnh bài làm / đề kiểm tra / trang vở hoặc tài liệu đính kèm và trích xuất các lỗi sai, "
-            "chỗ hay nhầm lẫn hoặc điểm yếu kiến thức cần ghi vào Sổ Lỗi Sai ôn cách quãng 1-3-7-14 ngày.\n"
+            "Hãy đọc kỹ ảnh bài học / bài làm / slide PDF / trang vở hoặc file ghi chú đính kèm và trích xuất bộ Note ôn tập chất lượng cao "
+            "phục vụ ôn thi & ghi nhớ chủ động (Active Recall + Spaced Repetition 1-3-7-14 ngày).\n"
             f"- Gợi ý môn học từ người dùng: {subject_hint.strip() or 'Tự nhận diện theo nội dung'}\n"
             f"- Ghi chú thêm từ người dùng: {note.strip() or 'Không có'}\n"
             "Trả về DUY NHẤT JSON hợp lệ đúng cấu trúc:\n"
-            '{"summary": "Tóm tắt ngắn 1 câu về các lỗi chính", "errors": [{"subject": "Tên môn", "topic": "Phần/chương", "mistake": "Câu làm sai hoặc chỗ hay quên", "reason": "Nguyên nhân gốc dẫn đến sai", "fix": "Cách sửa ngắn gọn cho lần sau"}]}\n'
-            "Trích tối đa 8 mục sát thực tế nhất, viết ngắn gọn, rõ ràng bằng tiếng Việt."
+            '{"doc_title": "Tên ngắn gọn của tài liệu/bài học", "subject": "Tên môn học", '
+            '"summary": "Tóm tắt cốt lõi tài liệu trong 2-3 câu ngắn gọn", '
+            '"notes": [{"type": "key_point | formula | mistake", "topic": "Phần/chương", '
+            '"front": "Câu hỏi gợi nhớ / tên khái niệm / câu làm sai", '
+            '"back": "Đáp án chuẩn / công thức / cách giải đúng", '
+            '"note_detail": "Giải thích bản chất, điều kiện áp dụng hoặc bẫy dễ nhầm"}]}\n'
+            "Quy tắc chọn type:\n"
+            "- 'key_point': ý chính, định nghĩa, nguyên lý cốt lõi cần nhớ.\n"
+            "- 'formula': công thức, quy tắc, cấu trúc ngữ pháp, định lý.\n"
+            "- 'mistake': lỗi sai trong bài làm, bẫy đề thi hoặc chỗ rất dễ nhầm.\n"
+            "Trích tối đa 10 note sát thực tế nhất, viết ngắn gọn, rõ ràng bằng tiếng Việt."
         )
         system_instruction = (
-            "Bạn là gia sư học thuật của MOG AI chuyên phân tích bài làm sai và lập Sổ Lỗi Sai (Error Log) theo phương pháp Spaced Repetition 1-3-7-14. "
-            "Chỉ trích xuất dựa trên nội dung thực sự có trong tệp tải lên; không bịa đặt."
+            "Bạn là gia sư học thuật của MOG AI chuyên chưng cất tài liệu thành Flashcard Note (Ý chính, Công thức, Lỗi sai) "
+            "theo phương pháp Active Recall và Spaced Repetition 1-3-7-14. Chỉ trích xuất từ nội dung thực sự có trong tệp; không bịa đặt."
         )
         data, used_model = await _call_gemini_json([file_part, prompt], system_instruction, temperature=0.2)
-        raw_errors = data.get("errors") if isinstance(data, dict) else []
-        cleaned = []
-        if isinstance(raw_errors, list):
+        data = data if isinstance(data, dict) else {}
+
+        doc_title = str(data.get("doc_title") or (file.filename or "Tài liệu học tập")).strip()[:120]
+        doc_subject = str(data.get("subject") or subject_hint or "Kỹ năng / Khác").strip()[:60]
+        raw_notes = data.get("notes") if isinstance(data.get("notes"), list) else []
+
+        cleaned_notes = []
+        valid_types = {"key_point", "formula", "mistake"}
+        for item in raw_notes[:12]:
+            if not isinstance(item, dict):
+                continue
+            n_type = str(item.get("type") or "key_point").strip().lower()
+            if n_type not in valid_types:
+                n_type = "key_point"
+            front = str(item.get("front") or item.get("mistake") or "").strip()
+            back = str(item.get("back") or item.get("fix") or "").strip()
+            if not front and not back:
+                continue
+            cleaned_notes.append(
+                {
+                    "type": n_type,
+                    "subject": str(item.get("subject") or doc_subject).strip()[:60],
+                    "topic": str(item.get("topic") or "Tổng hợp").strip()[:120],
+                    "front": (front or "Điểm cần nhớ")[:280],
+                    "back": (back or "Xem lại nội dung trọng tâm trong tài liệu")[:320],
+                    "note_detail": str(item.get("note_detail") or item.get("reason") or "").strip()[:280],
+                }
+            )
+
+        # Backward-compatible errors list
+        raw_errors = data.get("errors") if isinstance(data.get("errors"), list) else []
+        cleaned_errors = []
+        if raw_errors:
             for item in raw_errors[:8]:
                 if not isinstance(item, dict):
                     continue
                 mistake = str(item.get("mistake") or "").strip()
                 if not mistake:
                     continue
-                cleaned.append(
+                cleaned_errors.append(
                     {
-                        "subject": str(item.get("subject") or subject_hint or "Kỹ năng / Khác").strip()[:60],
+                        "subject": str(item.get("subject") or doc_subject).strip()[:60],
                         "topic": str(item.get("topic") or "Tổng hợp").strip()[:120],
                         "mistake": mistake[:240],
                         "reason": str(item.get("reason") or "Cần xem lại bản chất & điều kiện áp dụng").strip()[:240],
                         "fix": str(item.get("fix") or "Làm lại không nhìn lời giải & ôn mốc 1-3-7-14").strip()[:240],
                     }
                 )
+        else:
+            for n in cleaned_notes:
+                if n["type"] == "mistake":
+                    cleaned_errors.append(
+                        {
+                            "subject": n["subject"],
+                            "topic": n["topic"],
+                            "mistake": n["front"][:240],
+                            "reason": (n["note_detail"] or "Dễ nhầm lẫn / cần ôn kỹ")[:240],
+                            "fix": n["back"][:240],
+                        }
+                    )
+
         if not is_admin_user:
             _record_mindset_ai_usage(owner_code, "extract_errors")
         return {
-            "summary": str(data.get("summary") or f"Đã trích xuất {len(cleaned)} mục lỗi sai từ tệp tải lên.").strip(),
-            "errors": cleaned,
+            "doc_title": doc_title,
+            "subject": doc_subject,
+            "summary": str(data.get("summary") or f"Đã trích xuất {len(cleaned_notes)} ghi chú ôn tập từ tài liệu.").strip(),
+            "notes": cleaned_notes,
+            "errors": cleaned_errors,
             "used_model": used_model,
             "quota": _get_mindset_ai_quota(owner_code, is_admin_user),
         }
