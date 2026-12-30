@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=45" />
+  <link rel="stylesheet" href="/static/styles.css?v=46" />
 </head>
 <body>
   <div class="ios-wallpaper no-print" aria-hidden="true">
@@ -723,12 +723,39 @@
             <div id="note-pane-docs" class="note-subpane" style="display:none">
               <div class="note-filter-bar">
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <button type="button" class="btn-primary btn-xs" id="toggleManualNoteBtn" style="margin-top:0;width:auto;padding:8px 13px">+ Thêm Note thủ công</button>
+                  <button type="button" class="btn-primary btn-xs" id="toggleDocsUploadBtn" style="margin-top:0;width:auto;padding:8px 13px">📸 Tải ảnh / PDF tạo Note</button>
+                  <button type="button" class="btn-sec btn-xs" id="toggleManualNoteBtn">+ Thêm Note thủ công</button>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
                   <label class="btn-sec btn-xs" style="cursor:pointer;margin:0;display:inline-flex;align-items:center">📥 Nhập CSV/JSON<input id="noteLocalImportInput" type="file" accept=".csv,.json" style="display:none" /></label>
                   <button type="button" class="btn-sec btn-xs" id="noteExportJsonBtn">📤 Sao lưu JSON</button>
                 </div>
+              </div>
+
+              <div id="docsUploadFormWrap" class="mind-upload-box" style="display:none;margin-top:12px">
+                <form id="docsQuickUploadForm">
+                  <div class="grid-3">
+                    <div>
+                      <label for="docsUploadFile">Chọn ảnh bài học / PDF / file ghi chú (tối đa 10MB)</label>
+                      <input id="docsUploadFile" type="file" accept="image/*,.pdf,.txt,.md,.csv" required />
+                    </div>
+                    <div>
+                      <label for="docsUploadSubject">Môn học / Chủ đề (tùy chọn)</label>
+                      <input id="docsUploadSubject" type="text" placeholder="Vd: Giải tích, Tiếng Anh, Sinh học..." />
+                    </div>
+                    <div>
+                      <label for="docsUploadNote">Ghi chú cho AI (tùy chọn)</label>
+                      <input id="docsUploadNote" type="text" placeholder="Vd: Trích ý chính, công thức & lỗi hay sai..." />
+                    </div>
+                  </div>
+                  <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span id="docsUploadStatus" style="font-size:0.81rem;color:var(--muted)">Ảnh/PDF chỉ đọc tạm trong RAM để AI trích xuất thành Note lưu vào máy bạn.</span>
+                    <div style="display:flex;gap:8px">
+                      <button type="button" class="btn-sec btn-xs" id="cancelDocsUploadBtn">Đóng</button>
+                      <button type="submit" id="docsUploadSubmitBtn" class="btn-primary" style="margin-top:0;width:auto;padding:9px 16px">✨ Tạo Tài liệu &amp; Note</button>
+                    </div>
+                  </div>
+                </form>
               </div>
 
               <div id="manualNoteFormWrap" class="mind-upload-box" style="display:none;margin-top:12px">
@@ -1536,8 +1563,8 @@
   </div>
 
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/liquid-glass.js?v=45" defer></script>
-  <script src="/static/app.js?v=45"></script>
+  <script src="/static/liquid-glass.js?v=46" defer></script>
+  <script src="/static/app.js?v=46"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

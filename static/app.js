@@ -4142,12 +4142,97 @@ document.getElementById("noteSubjectFilter")?.addEventListener("change", (e) => 
 
 document.getElementById("toggleManualNoteBtn")?.addEventListener("click", () => {
   const wrap = document.getElementById("manualNoteFormWrap");
+  const upWrap = document.getElementById("docsUploadFormWrap");
+  if (upWrap) upWrap.style.display = "none";
   if (!wrap) return;
   wrap.style.display = wrap.style.display === "none" ? "block" : "none";
 });
 document.getElementById("cancelManualNoteBtn")?.addEventListener("click", () => {
   const wrap = document.getElementById("manualNoteFormWrap");
   if (wrap) wrap.style.display = "none";
+});
+
+document.getElementById("toggleDocsUploadBtn")?.addEventListener("click", () => {
+  const upWrap = document.getElementById("docsUploadFormWrap");
+  const manualWrap = document.getElementById("manualNoteFormWrap");
+  if (manualWrap) manualWrap.style.display = "none";
+  if (!upWrap) return;
+  upWrap.style.display = upWrap.style.display === "none" ? "block" : "none";
+});
+document.getElementById("cancelDocsUploadBtn")?.addEventListener("click", () => {
+  const upWrap = document.getElementById("docsUploadFormWrap");
+  if (upWrap) upWrap.style.display = "none";
+});
+
+document.getElementById("docsQuickUploadForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fileEl = document.getElementById("docsUploadFile");
+  const subjEl = document.getElementById("docsUploadSubject");
+  const noteEl = document.getElementById("docsUploadNote");
+  const statusEl = document.getElementById("docsUploadStatus");
+  const btnEl = document.getElementById("docsUploadSubmitBtn");
+  if (!fileEl || !fileEl.files || !fileEl.files[0]) {
+    alert("Vui lòng chọn ảnh, PDF hoặc file ghi chú để tải lên.");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", fileEl.files[0]);
+  fd.append("subject_hint", subjEl ? subjEl.value.trim() : "");
+  fd.append("note", noteEl ? noteEl.value.trim() : "");
+
+  btnEl.disabled = true;
+  btnEl.textContent = "Đang đọc tệp...";
+  if (statusEl) statusEl.textContent = "AI đang đọc ảnh/tài liệu & tạo bộ Note (Ý chính / Công thức / Lỗi sai)...";
+  try {
+    const res = await fetch("/api/mindset/extract-notes", { method: "POST", body: fd });
+    const data = await parseApiResponse(res, "Không trích xuất được Note từ tệp");
+    const list = Array.isArray(data.notes) ? data.notes : [];
+    if (!list.length) {
+      if (statusEl) statusEl.textContent = "Không trích xuất được Note rõ ràng từ tệp này. Hãy thử ảnh rõ nét hơn.";
+    } else {
+      const today = _todayISO();
+      const docs = _loadJsonLS(MIND_DOCS_KEY, []);
+      const notes = _loadJsonLS(MIND_NOTES_KEY, []);
+      const docId = "doc_" + Date.now().toString(36);
+      const docTitle = data.doc_title || (fileEl.files[0]?.name || "Tài liệu học tập");
+      const docSubj = data.subject || subjEl?.value.trim() || "Kỹ năng / Khác";
+      docs.unshift({
+        id: docId,
+        title: docTitle,
+        subject: docSubj,
+        summary: data.summary || "",
+        createdDate: today,
+      });
+      list.slice().reverse().forEach((n, idx) => {
+        notes.unshift({
+          id: "note_" + Date.now().toString(36) + "_" + idx,
+          docId,
+          type: ["key_point", "formula", "mistake"].includes(n.type) ? n.type : "key_point",
+          subject: n.subject || docSubj,
+          topic: n.topic || "Tổng hợp",
+          front: n.front || "",
+          back: n.back || "",
+          note_detail: n.note_detail || "",
+          createdDate: today,
+          doneSteps: [],
+          nextReviewDate: today,
+        });
+      });
+      _saveJsonLS(MIND_DOCS_KEY, docs);
+      _saveJsonLS(MIND_NOTES_KEY, notes);
+      _expandedDocId = docId;
+      renderNotesModule();
+      renderDocsAndNotes();
+      e.target.reset();
+      const qTxt = data.quota && !data.quota.unlimited ? ` • Còn ${data.quota.remaining_today}/${data.quota.limit_per_day} lượt hôm nay` : "";
+      if (statusEl) statusEl.textContent = `✅ Đã lưu ${list.length} Note vào tài liệu "${docTitle}"!${qTxt}`;
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `❌ ${err.message}`;
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = "✨ Tạo Tài liệu & Note";
+  }
 });
 
 document.getElementById("mindManualNoteForm")?.addEventListener("submit", (e) => {
