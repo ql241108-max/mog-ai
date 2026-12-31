@@ -3830,12 +3830,37 @@ body.winter-theme .lg-nav-pill {
   transform: scale(0.98);
 }
 .mind-tool-subtabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 5px;
   margin-bottom: 14px;
+}
+.mind-tool-subtabs .mindset-subtab-btn {
+  min-width: 0;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 9px 8px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mind-note-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   margin-top: 12px;
   padding: 4px;
   border-radius: 14px;
@@ -3843,16 +3868,21 @@ body.winter-theme .lg-nav-pill {
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .mind-note-tab-btn {
+  min-width: 0;
+  width: 100%;
   border: 1px solid transparent;
   background: transparent;
   color: rgba(226, 232, 240, 0.78);
-  padding: 8px 8px;
+  padding: 8px 4px;
   border-radius: 10px;
   font-family: var(--font-ios);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 .mind-note-tab-btn.active {
@@ -4026,13 +4056,21 @@ body.winter-theme .lg-nav-pill {
   border-radius: 12px;
   padding: 10px 12px;
 }
+@media (max-width: 768px) {
+  .mind-tool-subtabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
 @media (max-width: 640px) {
   .mind-note-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px;
   }
   .mind-note-tab-btn {
-    font-size: 0.75rem;
-    padding: 8px 4px;
+    font-size: 0.72rem;
+    padding: 8px 2px;
   }
   .flashcard-actions {
     grid-template-columns: 1fr;
