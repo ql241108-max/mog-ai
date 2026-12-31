@@ -38,95 +38,83 @@
   },
   "scoring_rubric": {
     "scale": "0-10",
+    "philosophy": "Harmony & Signature Beauty — ưu tiên tự nhận diện nhóm nét đẹp riêng (Archetype), độ hài hòa tổng thể phù hợp nét Á Đông/cá nhân và sức sống da/độ gọn mặt; dùng số đo MediaPipe 478 làm tham khảo có trừ hao sai số ống kính 2D.",
     "categories": [
       {
-        "id": "proportions_symmetry",
-        "name": "Tỉ lệ & Độ đối xứng khuôn mặt",
+        "id": "posture_harmony",
+        "name": "Hài hòa tổng thể, Vẻ đẹp riêng & Tư thế",
         "weight": 0.25,
-        "measurement_method": "mediapipe_landmarks + vision",
+        "measurement_method": "vision (front/side)",
         "key_metrics": [
           {
-            "metric": "ESR (Eye Separation Ratio / tỉ lệ mặt quan trọng)",
-            "ideal_range": "0.45 - 0.47",
-            "warning_threshold": "< 0.45",
-            "source_doc": "tỉ lệ mặt quan trọng"
-          },
+            "metric": "Nhóm nét đẹp tự nhiên (Archetype), 1-2 nét nổi bật cốt lõi (Signature Traits), độ ăn khớp giữa các ngũ quan theo nét Á Đông/giới tính, tư thế đầu–cổ",
+            "ideal_range": "Các đường nét ăn khớp hài hòa, có nét riêng cuốn hút, đầu thẳng trục, vai thả lỏng",
+            "source_doc": "cải thiện tư thế(cho chad), thở, bài tập tốt nhất"
+          }
+        ]
+      },
+      {
+        "id": "skin_bloat",
+        "name": "Làn da, Độ gọn mặt & Sức sống",
+        "weight": 0.23,
+        "measurement_method": "vision",
+        "key_metrics": [
           {
-            "metric": "Độ đối xứng hai bên (lông mày, mắt, đường hàm)",
-            "ideal_range": "Cân đối, độ lệch < 3%",
-            "warning_threshold": "Lệch rõ 1 bên lông mày hoặc đường hàm",
-            "source_doc": "Lệch mặt"
+            "metric": "Độ đều màu, mụn viêm, lỗ chân lông, độ săn chắc collagen, mức độ sưng phù/giữ nước và mỡ mặt",
+            "ideal_range": "Da sáng đều, ít viêm, mặt gọn gàng không sưng phù/bloat",
+            "source_doc": "Tối ưu hóa quá trình sản xuất collagen cho da, bloat mặt và cơ thể, Guide sinh hoạt và ăn uống để da đẹp hơn và giảm bloat"
+          }
+        ]
+      },
+      {
+        "id": "eyes",
+        "name": "Vùng mắt & Ánh nhìn",
+        "weight": 0.18,
+        "measurement_method": "vision + mediapipe_landmarks",
+        "key_metrics": [
+          {
+            "metric": "Độ sáng và thần thái ánh mắt, lòng trắng mắt, quầng thâm, dáng và mật độ lông mày/lông mi phù hợp khung mặt",
+            "ideal_range": "Ánh mắt có thần, lòng trắng sáng không đỏ/vàng, ít quầng thâm, lông mày cân đối tôn khung mặt",
+            "source_doc": "lòng trắng mắt, mắt, Blood Circulation Maxxing"
           }
         ]
       },
       {
         "id": "jaw_lower_third",
         "name": "Hàm & 1/3 khuôn mặt dưới",
-        "weight": 0.25,
-        "measurement_method": "mediapipe_landmarks (front + side profile) + vision",
+        "weight": 0.14,
+        "measurement_method": "vision + mediapipe_landmarks (tham khảo)",
         "key_metrics": [
           {
-            "metric": "Gonial Angle (Góc hàm - cần ảnh góc nghiêng)",
-            "ideal_range": "115° - 130°",
-            "warning_threshold": "< 115° hoặc > 130°",
-            "source_doc": "cách cải thiện vùng hàm"
-          },
-          {
-            "metric": "Độ rõ đường viền hàm, cành hàm, cằm & nọng cằm",
-            "ideal_range": "Đường hàm sắc nét, không thụt/lẹm, không nọng cằm hay bloat",
+            "metric": "Độ gọn gàng đường viền hàm, nọng cằm/bloat và sự hài hòa của tầng mặt dưới với tổng thể khuôn mặt (không ép góc hàm vuông cứng kiểu Tây)",
+            "ideal_range": "Viền hàm sạch mỡ/bloat, cằm cân đối hài hòa với nhóm nét đẹp tự nhiên",
             "source_doc": "cách cải thiện vùng hàm"
           }
         ]
       },
       {
-        "id": "eyes",
-        "name": "Vùng mắt (lòng trắng, mi, lông mày, quầng thâm)",
-        "weight": 0.18,
-        "measurement_method": "vision + mediapipe_landmarks",
+        "id": "proportions_symmetry",
+        "name": "Tỉ lệ & Đối xứng tham khảo",
+        "weight": 0.12,
+        "measurement_method": "mediapipe_landmarks (tham khảo có trừ hao 2D) + vision",
         "key_metrics": [
           {
-            "metric": "Độ trắng sáng lòng trắng mắt, quầng thâm, mật độ lông mày/lông mi, độ cân bằng trục mắt",
-            "ideal_range": "Lòng trắng sáng không đỏ/vàng, ít quầng thâm, lông mày dày cân đối",
-            "source_doc": "lòng trắng mắt, mắt, Blood Circulation Maxxing"
-          }
-        ]
-      },
-      {
-        "id": "skin_bloat",
-        "name": "Làn da & Độ gọn (Bloat / Puffiness)",
-        "weight": 0.17,
-        "measurement_method": "vision",
-        "key_metrics": [
-          {
-            "metric": "Độ đều màu, mụn viêm, lỗ chân lông, độ săn chắc collagen, mức độ sưng phù/giữ nước",
-            "ideal_range": "Da sáng đều, ít viêm, không sưng phù mặt",
-            "source_doc": "Tối ưu hóa quá trình sản xuất collagen cho da, bloat mặt và cơ thể, Guide sinh hoạt và ăn uống để da đẹp hơn và giảm bloat"
+            "metric": "Tỉ lệ 3 tầng mặt, ESR, độ cân đối hai bên (chỉ tham khảo hỗ trợ cân bằng tóc/lông mày, không trừ điểm gắt lệch tự nhiên nhẹ)",
+            "ideal_range": "Cân đối tự nhiên trên tổng thể, không mất cân xứng quá rõ",
+            "source_doc": "tỉ lệ mặt quan trọng, Lệch mặt"
           }
         ]
       },
       {
         "id": "nose_lips",
         "name": "Mũi & Môi",
-        "weight": 0.10,
+        "weight": 0.08,
         "measurement_method": "vision + mediapipe_landmarks",
         "key_metrics": [
           {
-            "metric": "Độ gọn bề mặt mũi (dầu, lỗ chân lông, đỏ viêm) và độ ẩm/căng mọng của môi",
-            "ideal_range": "Mũi gọn không bóng dầu/viêm đỏ, môi đủ ẩm và đầy đặn",
+            "metric": "Độ cân đối mũi–môi với tầng mặt giữa, độ gọn bề mặt mũi và độ ẩm/sức sống của môi",
+            "ideal_range": "Mũi gọn hài hòa không bóng dầu/viêm đỏ, môi đủ ẩm và cân đối tổng thể",
             "source_doc": "nhỏ mũi, môi"
-          }
-        ]
-      },
-      {
-        "id": "posture_harmony",
-        "name": "Tư thế đầu–cổ & Tổng thể hài hòa",
-        "weight": 0.05,
-        "measurement_method": "vision (side/front)",
-        "key_metrics": [
-          {
-            "metric": "Tư thế đầu hướng trước (forward head posture), trục tai–vai–hông, thói quen thở mũi",
-            "ideal_range": "Đầu thẳng trục, cổ dài tự nhiên, vai thả lỏng",
-            "source_doc": "cải thiện tư thế(cho chad), thở, bài tập tốt nhất"
           }
         ]
       }

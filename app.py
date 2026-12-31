@@ -1641,19 +1641,20 @@ async def analyze_face(
             f"- Độ tuổi người dùng: {age}\n"
             f"- Giới tính: {gender}\n"
             f"- Mục tiêu ưu tiên: {goal}\n"
-            f"- Chỉ số đo hình học MediaPipe (478 điểm mốc): {json.dumps(landmarks_summary_for_ai, ensure_ascii=False)}\n\n"
+            f"- Chỉ số đo hình học MediaPipe 478 điểm (chỉ dùng tham khảo có trừ hao sai số ống kính 2D): {json.dumps(landmarks_summary_for_ai, ensure_ascii=False)}\n\n"
             "Yêu cầu bắt buộc:\n"
-            "1. Kiểm tra chất lượng ảnh trước: nếu ảnh thẳng bị lệch góc nặng, quá tối/ngược sáng, mờ nhòe hoặc che khuất không đủ rõ để đo chính xác, đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và báo thẳng lý do trong photo_quality_note thay vì đoán mò.\n"
-            "2. Chấm điểm trung thực theo phân phối chuẩn: mức trung bình của số đông là 5.0–5.5/10 (tuyệt đối không nới tay đẩy lên 7–8/10), trên 7.5 phải thực sự xuất sắc theo đúng tỉ lệ trong bộ 25 tài liệu. Cấm khen xã giao, nói giảm nói tránh hay động viên chung chung.\n"
-            "3. Trích dẫn trực tiếp số đo MediaPipe (ESR, độ đối xứng %, 3 tầng mặt, Canthal Tilt, fWHR) và chỉ thẳng từng điểm yếu thực tế trên ảnh (lệch tỉ lệ, góc hàm, mỡ mặt/bloat, vùng mắt, da, tư thế) kèm giải pháp thực tế.\n"
-            "4. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) dựa trên các chỉ số yếu nhất từ 478 điểm mốc MediaPipe + phân tích trực quan, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
-            "5. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
-            "6. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
-            "7. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
+            "1. Kiểm tra chất lượng ảnh trước: nếu ảnh thẳng bị lệch góc nặng, quá tối/ngược sáng, mờ nhòe hoặc che khuất không đủ rõ để quan sát chính xác, đặt photo_gradable=false, overall_score=0.0, potential_score=0.0 và báo thẳng lý do trong photo_quality_note thay vì đoán mò.\n"
+            "2. TỰ NHẬN DIỆN VẺ ĐẸP RIÊNG TRƯỚC KHI CHẤM: Xác định nhóm nét đẹp tự nhiên (Archetype) phù hợp giới tính và nét Á Đông/cá nhân của người dùng cùng 1–2 nét nổi bật cốt lõi cần tôn lên, ghi rõ ở đầu mục posture_harmony.summary theo mẫu 'Vẻ đẹp riêng: ... — Nét nổi bật cần tôn lên: ...'. Chấm điểm theo độ hài hòa tổng thể của chính nhóm nét đẹp đó, KHÔNG chấm máy móc theo tỉ lệ vàng 1.618 hay ép khung xương kiểu phương Tây.\n"
+            "3. Chấm điểm trung thực theo phân phối chuẩn (5.0–5.5 là trung bình số đông, không nịnh hót; 7.5+ dành cho gương mặt hài hòa xuất sắc, da/độ gọn tốt và nét riêng cuốn hút). Tuân thủ đúng bộ trọng số mới: posture_harmony 25%, skin_bloat 23%, eyes 18%, jaw_lower_third 14%, proportions_symmetry 12%, nose_lips 8%.\n"
+            "4. Dùng số đo MediaPipe làm dữ liệu tham khảo (trừ hao sai số 2D, không trừ gắt lệch tự nhiên nhẹ), đồng thời chỉ thẳng các điểm nghẽn đang kìm hãm độ hài hòa (bloat/mỡ mặt, da, quầng mắt, tư thế, kiểu tóc/lông mày) kèm giải pháp thực tế.\n"
+            "5. Tự động tạo 3–5 đề xuất mục tiêu ưu tiên (recommended_goals) tập trung 80% vào các yếu tố tự nhiên dễ nâng cấp giúp tăng độ hài hòa và tôn vẻ đẹp riêng, mỗi mục gồm title, priority (high/medium), reason ngắn gọn, concrete_action cụ thể và source_doc.\n"
+            "6. Phát hiện cụ thể các trường hợp (case_id) khớp với rules_and_cases.json, nêu bằng chứng, lời khuyên từng bước và tên tài liệu gốc.\n"
+            "7. Lập lộ trình phát triển 3 giai đoạn (7 ngày đầu, 30-90 ngày, thói quen dài hạn) phù hợp độ tuổi và tuân thủ nghiêm ngặt quy tắc an toàn.\n"
+            "8. Trả về DUY NHẤT JSON hợp lệ đúng schema đã quy định trong System Prompt."
         )
         if is_deep:
             user_context += (
-                "\n8. CHẾ ĐỘ PHÂN TÍCH CHUYÊN SÂU (PRO DEEP): Phân tích chi tiết hơn từng tỉ lệ khung xương, mô mềm, độ đối xứng, góc nghiêng/tư thế cổ và giải thích cơ chế cải thiện cụ thể, rõ bước thực hiện cho từng nhóm vấn đề."
+                "\n9. CHẾ ĐỘ PHÂN TÍCH CHUYÊN SÂU (PRO DEEP): Phân tích sâu hơn sự ăn khớp tổng thể theo nhóm nét đẹp riêng (Archetype), tương quan mô mềm/bloat/da/vùng mắt, góc nghiêng/tư thế cổ và gợi ý chi tiết cách phối kiểu tóc, lông mày, routine để nâng tối đa sức hút tự nhiên."
             )
         parts.append(user_context)
 

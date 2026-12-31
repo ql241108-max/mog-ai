@@ -1,10 +1,10 @@
 const CATEGORY_LABELS = {
-  proportions_symmetry: "Tỉ lệ & Độ đối xứng",
+  posture_harmony: "Hài hòa, Vẻ đẹp riêng & Tư thế",
+  skin_bloat: "Làn da, Độ gọn & Sức sống",
+  eyes: "Vùng mắt & Ánh nhìn",
   jaw_lower_third: "Hàm & 1/3 mặt dưới",
-  eyes: "Vùng mắt",
-  skin_bloat: "Làn da & Độ gọn (Bloat)",
+  proportions_symmetry: "Tỉ lệ & Đối xứng (tham khảo)",
   nose_lips: "Mũi & Môi",
-  posture_harmony: "Tư thế & Hài hòa tổng thể",
 };
 
 const PHASE_LABELS = {
