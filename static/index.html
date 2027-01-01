@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=50" />
+  <link rel="stylesheet" href="/static/styles.css?v=51" />
 </head>
 <body>
   <div class="ios-wallpaper no-print" aria-hidden="true">
@@ -179,7 +179,8 @@
                   <span class="settings-section-title" style="margin:0">Lúc chờ chấm AI</span>
                   <button type="button" id="previewWaitExpBtn" class="wait-preview-link">Chơi thử</button>
                 </div>
-                <div class="wait-mode-grid-3" id="waitModeSelector">
+                <div class="wait-mode-grid-3 wait-mode-grid-4" id="waitModeSelector">
+                  <button type="button" class="wait-mode-opt" data-wait-mode="scan" role="menuitem">✨ Quét AI</button>
                   <button type="button" class="wait-mode-opt" data-wait-mode="game" role="menuitem">🎯 1.618</button>
                   <button type="button" class="wait-mode-opt" data-wait-mode="breath" role="menuitem">🌬️ Thở 4-4-4</button>
                   <button type="button" class="wait-mode-opt" data-wait-mode="off" role="menuitem">Tắt</button>
@@ -1518,9 +1519,50 @@
         <button type="button" id="waitExpCloseBtn" class="wait-exp-close" aria-label="Đóng">✕</button>
       </div>
 
-      <div class="wait-exp-switch" role="tablist">
+      <div class="wait-exp-switch wait-exp-switch-3" role="tablist">
+        <button type="button" class="wait-tab-btn" data-wait-tab="scan">✨ Quét AI</button>
         <button type="button" class="wait-tab-btn" data-wait-tab="game">🎯 Canh 1.618</button>
         <button type="button" class="wait-tab-btn" data-wait-tab="breath">🌬️ Thở 4-4-4</button>
+      </div>
+
+      <!-- MODE 0: CINEMATIC BIOMETRIC FACE SCAN + RESULT SYNTHESIS -->
+      <div id="waitScanPane" class="wait-pane">
+        <!-- Phase 1: Live Face Scanline + Biometric Vectors -->
+        <div id="scanPhaseLive" class="scan-phase-live">
+          <div class="scan-top-bar">
+            <div class="scan-top-bar-fill" id="scanTopBarFill"></div>
+          </div>
+          <div class="scan-viewport">
+            <img id="scanPhotoImg" class="scan-photo-img" alt="Ảnh đang quét" style="display:none" />
+            <div id="scanPhotoFallback" class="scan-photo-fallback">
+              <svg viewBox="0 0 120 120" width="92" height="92" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.6">
+                <ellipse cx="60" cy="56" rx="32" ry="42" stroke-dasharray="5 4"/>
+                <circle cx="47" cy="48" r="3" fill="rgba(255,255,255,0.5)"/>
+                <circle cx="73" cy="48" r="3" fill="rgba(255,255,255,0.5)"/>
+                <path d="M50 74 Q60 80 70 74" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="scan-laser-line" aria-hidden="true"></div>
+            <svg id="scanBiometricSvg" class="scan-biometric-svg" viewBox="0 0 300 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+          </div>
+          <div class="scan-hud">
+            <div class="scan-metric-code" id="scanMetricCode">CANTHAL TILT</div>
+            <div class="scan-metric-sub" id="scanMetricSub">ĐỘ NGHIÊNG KHÓE MẮT</div>
+            <div class="scan-metric-state">ĐANG TÍNH...</div>
+          </div>
+        </div>
+
+        <!-- Phase 2: Preparing Results Checklist -->
+        <div id="scanPhaseSynth" class="scan-phase-synth" style="display:none">
+          <div class="scan-pct-hero" id="scanPctNum">0%</div>
+          <div class="scan-synth-title">ĐANG CHUẨN BỊ KẾT QUẢ</div>
+          <div class="scan-synth-track">
+            <div class="scan-synth-fill" id="scanSynthBarFill"></div>
+          </div>
+          <div class="scan-synth-sub" id="scanSynthSub">Đang tổng hợp cấu trúc hàm...</div>
+          <div class="scan-checklist-title">CÁC MỤC ĐANG TỔNG HỢP</div>
+          <div class="scan-checklist" id="scanChecklistEl"></div>
+        </div>
       </div>
 
       <!-- MODE 1: GOLDEN RATIO 1.618 TIMING GAME -->
@@ -1566,9 +1608,12 @@
     </div>
   </div>
 
+  <!-- EDITORIAL LUXURY PDF REPORT SHEET (hidden on screen, rendered cleanly in @media print) -->
+  <div id="pdfReportSheet" class="pdf-report-sheet" aria-hidden="true"></div>
+
   <audio id="bgmAudio" src="/static/bgm.mp3" loop preload="none"></audio>
-  <script src="/static/liquid-glass.js?v=50" defer></script>
-  <script src="/static/app.js?v=50"></script>
+  <script src="/static/liquid-glass.js?v=51" defer></script>
+  <script src="/static/app.js?v=51"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

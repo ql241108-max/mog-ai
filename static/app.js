@@ -1052,8 +1052,116 @@ document.getElementById("syncHabitsBtn").addEventListener("click", async () => {
   alert(`Đã thêm ${data.added || 0} mục từ lộ trình vào Checklist hằng ngày!`);
 });
 
+function buildFacePdfReport(data) {
+  const sheet = document.getElementById("pdfReportSheet");
+  if (!sheet || !data) return;
+
+  const frontImgEl = document.getElementById("frontPreview");
+  const sideImgEl = document.getElementById("sidePreview");
+  const frontSrc = frontImgEl && frontImgEl.getAttribute("src") ? frontImgEl.src : "";
+  const sideSrc = sideImgEl && sideImgEl.getAttribute("src") ? sideImgEl.src : "";
+
+  const isGradable = data.photo_gradable !== false;
+  const overall = Number(data.overall_score || 0);
+  const potential = Number(data.potential_score || overall);
+  const overallPct = Math.max(0, Math.min(100, overall * 10));
+  const potPct = Math.max(0, Math.min(100, potential * 10));
+  const todayStr = new Date().toLocaleDateString("vi-VN");
+
+  const catEntries = Object.entries(data.category_scores || {});
+  const catRowsHtml = catEntries.map(([key, val]) => {
+    const sc = Number(val?.score || 0);
+    const pct = Math.max(0, Math.min(100, sc * 10));
+    const label = (CATEGORY_LABELS[key] || key).toUpperCase();
+    return `
+      <div class="pdf-cat-row">
+        <div class="pdf-cat-name">${_escHtml(label)}</div>
+        <div class="pdf-gold-track"><div class="pdf-gold-fill" style="width:${pct}%"></div></div>
+        <div class="pdf-cat-val">${sc.toFixed(1)}</div>
+      </div>
+    `;
+  }).join("");
+
+  const m = data.landmarks_metrics || {};
+  const metricChips = [];
+  if (m.fwhr) metricChips.push(`fWHR: ${Number(m.fwhr).toFixed(2)}`);
+  if (m.symmetry_score !== undefined) metricChips.push(`Đối xứng: ${Number(m.symmetry_score).toFixed(1)}%`);
+  if (m.canthal_tilt_deg !== undefined) metricChips.push(`Canthal Tilt: ${Number(m.canthal_tilt_deg).toFixed(1)}°`);
+  if (m.midface_ratio) metricChips.push(`Midface: ${Number(m.midface_ratio).toFixed(2)}`);
+  if (m.esr) metricChips.push(`ESR: ${Number(m.esr).toFixed(2)}`);
+  if (m.jaw_to_cheek_ratio) metricChips.push(`Hàm / Gò má: ${Number(m.jaw_to_cheek_ratio).toFixed(2)}`);
+
+  const goalsHtml = (data.recommended_goals || []).slice(0, 5).map((g) => `
+    <div class="pdf-item-box">
+      <strong style="color:#fde68a">${_escHtml(g.goal || g.title || "")}</strong>
+      ${g.reason ? `<div style="margin-top:2px;color:#d1d5db">${_escHtml(g.reason)}</div>` : ""}
+      ${g.action ? `<div style="margin-top:2px;color:#86efac">→ ${_escHtml(g.action)}</div>` : ""}
+    </div>
+  `).join("");
+
+  const casesHtml = (data.detected_cases || []).map((c) => `
+    <div class="pdf-item-box">
+      <strong style="color:#ffffff">${_escHtml(c.condition_name || c.case_id || "")}</strong>
+      ${c.evidence ? `<div style="margin-top:2px;color:#9ca3af">${_escHtml(c.evidence)}</div>` : ""}
+      ${Array.isArray(c.advice_steps) && c.advice_steps.length ? `<ul style="margin:5px 0 0;padding-left:16px">${c.advice_steps.map((s) => `<li>${_escHtml(s)}</li>`).join("")}</ul>` : ""}
+    </div>
+  `).join("");
+
+  const plan = data.personalized_plan || {};
+  const renderPlanList = (arr) => (Array.isArray(arr) && arr.length ? `<ul>${arr.map((x) => `<li>${_escHtml(x)}</li>`).join("")}</ul>` : "<div style='color:#9ca3af'>—</div>");
+
+  sheet.innerHTML = `
+    <div class="pdf-hero-page">
+      <div class="pdf-gold-beam"></div>
+      <div class="pdf-top-meta">
+        <span>MOG AI • HARMONY &amp; SIGNATURE BEAUTY</span>
+        <span>${_escHtml(todayStr)}</span>
+      </div>
+
+      <div class="pdf-portrait-row">
+        <div class="pdf-avatar-ring">
+          ${frontSrc ? `<img class="pdf-avatar-img" src="${frontSrc}" alt="Chân dung người dùng" />` : `<div class="pdf-avatar-monogram">MOG</div>`}
+        </div>
+        ${sideSrc ? `<div class="pdf-avatar-ring side-mini"><img class="pdf-avatar-img" src="${sideSrc}" alt="Góc nghiêng" /></div>` : ""}
+      </div>
+
+      <div class="pdf-big-scores">
+        <div class="pdf-big-score-box">
+          <div class="pdf-big-lbl">TỔNG THỂ</div>
+          <div class="pdf-big-num">${isGradable ? overall.toFixed(1) : "N/A"} <span>/ 10</span></div>
+          <div class="pdf-gold-track"><div class="pdf-gold-fill" style="width:${isGradable ? overallPct : 0}%"></div></div>
+        </div>
+        <div class="pdf-big-score-box">
+          <div class="pdf-big-lbl">TIỀM NĂNG</div>
+          <div class="pdf-big-num" style="color:#fde68a">${isGradable ? potential.toFixed(1) : "N/A"} <span>/ 10</span></div>
+          <div class="pdf-gold-track"><div class="pdf-gold-fill" style="width:${isGradable ? potPct : 0}%"></div></div>
+        </div>
+      </div>
+
+      ${data.potential_explanation ? `<div class="pdf-potential-note">${_escHtml(data.potential_explanation)}</div>` : ""}
+
+      <div class="pdf-cat-list">${catRowsHtml}</div>
+
+      ${metricChips.length ? `<div class="pdf-metrics-grid">${metricChips.map((c) => `<div class="pdf-metric-chip">${_escHtml(c)}</div>`).join("")}</div>` : ""}
+    </div>
+
+    ${goalsHtml ? `<div class="pdf-detail-section"><h3 class="pdf-sec-title">Mục tiêu ưu tiên đề xuất</h3>${goalsHtml}</div>` : ""}
+    ${casesHtml ? `<div class="pdf-detail-section"><h3 class="pdf-sec-title">Phân tích chi tiết &amp; Giải pháp</h3>${casesHtml}</div>` : ""}
+    <div class="pdf-detail-section">
+      <h3 class="pdf-sec-title">Lộ trình cải thiện cá nhân hóa</h3>
+      <div class="pdf-plan-grid">
+        <div class="pdf-plan-col"><h4>7 Ngày đầu</h4>${renderPlanList(plan["7_days"])}</div>
+        <div class="pdf-plan-col"><h4>30 Ngày</h4>${renderPlanList(plan["30_days"])}</div>
+        <div class="pdf-plan-col"><h4>90 Ngày</h4>${renderPlanList(plan["90_days"])}</div>
+      </div>
+    </div>
+    <div class="pdf-footer">MOG AI • Báo cáo được tạo trực tiếp trên thiết bị (ảnh cá nhân không lưu trên máy chủ)</div>
+  `;
+}
+
 document.getElementById("exportPdfBtn").addEventListener("click", () => {
-  window.print();
+  if (latestResult) buildFacePdfReport(latestResult);
+  setTimeout(() => window.print(), 60);
 });
 
 document.getElementById("exportPngBtn").addEventListener("click", () => {
@@ -5370,8 +5478,23 @@ function maybeShowWelcomeModal() {
   const modeButtons = document.querySelectorAll("#waitModeSelector .wait-mode-opt");
   const tabButtons = document.querySelectorAll("#waitExpModal .wait-tab-btn");
 
+  const scanPane = document.getElementById("waitScanPane");
   const gamePane = document.getElementById("waitGamePane");
   const breathPane = document.getElementById("waitBreathPane");
+
+  // Biometric scan elements
+  const scanPhaseLive = document.getElementById("scanPhaseLive");
+  const scanPhaseSynth = document.getElementById("scanPhaseSynth");
+  const scanTopBarFill = document.getElementById("scanTopBarFill");
+  const scanPhotoImg = document.getElementById("scanPhotoImg");
+  const scanPhotoFallback = document.getElementById("scanPhotoFallback");
+  const scanBioSvg = document.getElementById("scanBiometricSvg");
+  const scanMetricCode = document.getElementById("scanMetricCode");
+  const scanMetricSub = document.getElementById("scanMetricSub");
+  const scanPctNum = document.getElementById("scanPctNum");
+  const scanSynthBarFill = document.getElementById("scanSynthBarFill");
+  const scanSynthSub = document.getElementById("scanSynthSub");
+  const scanChecklistEl = document.getElementById("scanChecklistEl");
 
   // Game elements
   const scoreEl = document.getElementById("goldenScoreVal");
@@ -5392,10 +5515,10 @@ function maybeShowWelcomeModal() {
 
   if (!modal) return;
 
-  let savedMode = "game";
+  let savedMode = "scan";
   try {
     const m = localStorage.getItem(MODE_KEY);
-    if (["game", "breath", "off"].includes(m)) savedMode = m;
+    if (["scan", "game", "breath", "off"].includes(m)) savedMode = m;
   } catch {}
 
   let bestScore = 0;
@@ -5403,9 +5526,50 @@ function maybeShowWelcomeModal() {
     bestScore = Math.max(0, Number(localStorage.getItem(BEST_KEY) || 0) || 0);
   } catch {}
 
-  let activeTab = savedMode === "breath" ? "breath" : "game";
+  let activeTab = savedMode === "off" ? "scan" : savedMode;
   let isPreview = false;
   let onResultViewCb = null;
+
+  // Biometric scan state
+  let sTimer = null;
+  let sTick = 0;
+  const SCAN_METRICS = [
+    {
+      code: "CANTHAL TILT",
+      sub: "ĐỘ NGHIÊNG KHÓE MẮT",
+      svg: `<line x1="78" y1="138" x2="128" y2="130" stroke="#fffbeb" stroke-width="2.4" stroke-linecap="round"/><circle cx="78" cy="138" r="3" fill="#fde68a"/><circle cx="128" cy="130" r="3" fill="#fde68a"/><line x1="172" y1="130" x2="222" y2="138" stroke="#fffbeb" stroke-width="2.4" stroke-linecap="round"/><circle cx="172" cy="130" r="3" fill="#fde68a"/><circle cx="222" cy="138" r="3" fill="#fde68a"/>`,
+    },
+    {
+      code: "EAR • EYE RATIO",
+      sub: "TỶ LỆ KHUNG HÌNH MẮT",
+      svg: `<line x1="86" y1="134" x2="122" y2="134" stroke="#fffbeb" stroke-width="2"/><line x1="104" y1="118" x2="104" y2="150" stroke="#fffbeb" stroke-width="2"/><circle cx="104" cy="134" r="14" fill="none" stroke="rgba(253,230,138,0.65)" stroke-width="1.3" stroke-dasharray="3 3"/>`,
+    },
+    {
+      code: "FWHR & THIRDS",
+      sub: "TỶ LỆ KHUNG XƯƠNG & 1/3 MẶT",
+      svg: `<rect x="74" y="96" width="152" height="106" rx="8" fill="none" stroke="rgba(253,230,138,0.8)" stroke-width="1.6" stroke-dasharray="6 4"/><line x1="74" y1="149" x2="226" y2="149" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/><line x1="150" y1="62" x2="150" y2="262" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="4 4"/>`,
+    },
+    {
+      code: "JAWLINE & GONIAL",
+      sub: "VIỀN HÀM & GÓC HÀM",
+      svg: `<path d="M84 196 L106 238 L150 258 L194 238 L216 196" fill="none" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="106" cy="238" r="3.5" fill="#fffbeb"/><circle cx="150" cy="258" r="3.5" fill="#fffbeb"/><circle cx="194" cy="238" r="3.5" fill="#fffbeb"/>`,
+    },
+    {
+      code: "HARMONY INDEX",
+      sub: "ĐỘ HÀI HÒA & CÂN ĐỐI TỔNG THỂ",
+      svg: `<ellipse cx="150" cy="158" rx="82" ry="108" fill="none" stroke="rgba(253,230,138,0.82)" stroke-width="1.8" stroke-dasharray="6 4"/><line x1="150" y1="42" x2="150" y2="274" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>`,
+    },
+  ];
+  const SYNTH_ITEMS = [
+    "Cấu trúc hàm & cằm",
+    "Mắt & vùng quanh mắt",
+    "Gò má & khung xương",
+    "Tỉ lệ Harmony & đối xứng",
+    "Mũi & môi",
+    "Chất lượng da & độ gọn mặt",
+    "Điểm Tổng thể & Tiềm năng",
+    "Lộ trình cá nhân hóa",
+  ];
 
   // Game state
   let gRaf = null;
@@ -5434,10 +5598,83 @@ function maybeShowWelcomeModal() {
   }
 
   function setSavedMode(mode) {
-    if (!["game", "breath", "off"].includes(mode)) return;
+    if (!["scan", "game", "breath", "off"].includes(mode)) return;
     savedMode = mode;
     try { localStorage.setItem(MODE_KEY, savedMode); } catch {}
     syncModeButtons();
+  }
+
+  function stopScanLoop() {
+    if (sTimer) { clearInterval(sTimer); sTimer = null; }
+  }
+
+  function _renderSynthChecklist(doneCount) {
+    if (!scanChecklistEl) return;
+    scanChecklistEl.innerHTML = SYNTH_ITEMS.map((label, idx) => {
+      const isDone = idx < doneCount;
+      return `<div class="scan-check-row ${isDone ? "done" : ""}"><span>${label}</span><span class="scan-check-circle">${isDone ? "✓" : ""}</span></div>`;
+    }).join("");
+  }
+
+  function startScanLoop() {
+    stopScanLoop();
+    sTick = 0;
+    // Load user's local preview photo (stays 100% in browser RAM)
+    const faceImg = document.getElementById("frontPreview");
+    const bodyImg = document.getElementById("bodyFrontPreview");
+    const src = (faceImg && faceImg.getAttribute("src")) || (bodyImg && bodyImg.getAttribute("src")) || "";
+    if (scanPhotoImg && scanPhotoFallback) {
+      if (src) {
+        scanPhotoImg.src = src;
+        scanPhotoImg.style.display = "block";
+        scanPhotoFallback.style.display = "none";
+      } else {
+        scanPhotoImg.style.display = "none";
+        scanPhotoFallback.style.display = "flex";
+      }
+    }
+    if (scanPhaseLive) scanPhaseLive.style.display = "block";
+    if (scanPhaseSynth) scanPhaseSynth.style.display = "none";
+    _renderSynthChecklist(0);
+
+    const applyLiveMetric = (idx) => {
+      const m = SCAN_METRICS[idx % SCAN_METRICS.length];
+      if (scanMetricCode) scanMetricCode.textContent = m.code;
+      if (scanMetricSub) scanMetricSub.textContent = m.sub;
+      if (scanBioSvg) scanBioSvg.innerHTML = m.svg;
+      if (scanTopBarFill) scanTopBarFill.style.width = `${Math.min(96, 18 + idx * 19)}%`;
+    };
+    applyLiveMetric(0);
+
+    sTimer = setInterval(() => {
+      if (!modal.classList.contains("open") || activeTab !== "scan") return;
+      sTick += 1;
+      // Phase 1: ~6 seconds (ticks 0..5) scanning user's face metrics
+      if (sTick < 5) {
+        applyLiveMetric(sTick);
+      } else {
+        // Phase 2: Preparing results checklist
+        if (scanPhaseLive) scanPhaseLive.style.display = "none";
+        if (scanPhaseSynth) scanPhaseSynth.style.display = "block";
+        const synthStep = sTick - 5;
+        const pct = Math.min(95, 16 + synthStep * 11);
+        const doneCount = Math.min(SYNTH_ITEMS.length - 1, Math.floor((pct / 100) * SYNTH_ITEMS.length));
+        if (scanPctNum) scanPctNum.textContent = `${pct}%`;
+        if (scanSynthBarFill) scanSynthBarFill.style.width = `${pct}%`;
+        if (scanSynthSub) scanSynthSub.textContent = `Đang tổng hợp ${SYNTH_ITEMS[Math.min(doneCount, SYNTH_ITEMS.length - 1)].toLowerCase()}...`;
+        _renderSynthChecklist(doneCount);
+      }
+    }, 1200);
+  }
+
+  function completeScanVisual() {
+    stopScanLoop();
+    if (scanPhaseLive) scanPhaseLive.style.display = "none";
+    if (scanPhaseSynth) scanPhaseSynth.style.display = "block";
+    if (scanPctNum) scanPctNum.textContent = "100%";
+    if (scanSynthBarFill) scanSynthBarFill.style.width = "100%";
+    if (scanSynthSub) scanSynthSub.textContent = "Đã hoàn tất phân tích & lộ trình cá nhân hóa!";
+    _renderSynthChecklist(SYNTH_ITEMS.length);
   }
 
   function stopGameLoop() {
@@ -5555,15 +5792,21 @@ function maybeShowWelcomeModal() {
   }
 
   function switchActiveTab(tab) {
-    activeTab = tab === "breath" ? "breath" : "game";
+    activeTab = ["scan", "game", "breath"].includes(tab) ? tab : "scan";
     tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.waitTab === activeTab));
+    if (scanPane) scanPane.style.display = activeTab === "scan" ? "block" : "none";
     if (gamePane) gamePane.style.display = activeTab === "game" ? "block" : "none";
     if (breathPane) breathPane.style.display = activeTab === "breath" ? "block" : "none";
-    if (activeTab === "game") { stopBreathLoop(); startGameLoop(); }
-    else { stopGameLoop(); startBreathLoop(); }
+    stopScanLoop();
+    stopGameLoop();
+    stopBreathLoop();
+    if (activeTab === "scan") startScanLoop();
+    else if (activeTab === "game") startGameLoop();
+    else startBreathLoop();
   }
 
   function closeModal() {
+    stopScanLoop();
     stopGameLoop();
     stopBreathLoop();
     modal.classList.remove("open");
@@ -5598,7 +5841,7 @@ function maybeShowWelcomeModal() {
     if (pulseDot) pulseDot.className = "wait-pulse-dot done";
     if (readyBar) readyBar.style.display = "none";
     modal.classList.add("open");
-    switchActiveTab(savedMode === "breath" ? "breath" : "game");
+    switchActiveTab(savedMode === "off" ? "scan" : savedMode);
   });
 
   tapBtn?.addEventListener("click", handleGoldenTap);
@@ -5637,6 +5880,7 @@ function maybeShowWelcomeModal() {
       onResultViewCb = typeof onViewCb === "function" ? onViewCb : null;
       if (statusText) statusText.textContent = "Hoàn tất phân tích!";
       if (pulseDot) pulseDot.className = "wait-pulse-dot done";
+      if (activeTab === "scan") completeScanVisual();
       if (readyBar) readyBar.style.display = "flex";
     },
     stop() {
