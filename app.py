@@ -292,11 +292,40 @@ def _render_link_error_html(message: str) -> HTMLResponse:
     return HTMLResponse(content=html, status_code=403)
 
 
+_SYSTEM_INSTRUCTION_CACHE: dict = {"key": None, "value": None}
+
+
 def get_model_name() -> str:
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
-    if not model or model == "gemini-2.5-flash":
-        return "gemini-3.5-flash"
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    if not model or model == "gemini-3.5-flash":
+        return "gemini-2.5-flash"
     return model
+
+
+def _compress_image_for_ai(raw_bytes: bytes, mime_type: str, max_side: int = 1024, quality: int = 82) -> tuple[bytes, str]:
+    if not raw_bytes or len(raw_bytes) <= 260_000:
+        return raw_bytes, mime_type
+    try:
+        import cv2
+        import numpy as np
+
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            return raw_bytes, mime_type
+        h, w = img.shape[:2]
+        max_dim = max(h, w)
+        if max_dim > max_side:
+            scale = float(max_side) / max_dim
+            img = cv2.resize(img, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
+        ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+        if ok:
+            out_bytes = enc.tobytes()
+            if len(out_bytes) < len(raw_bytes):
+                return out_bytes, "image/jpeg"
+    except Exception:
+        pass
+    return raw_bytes, mime_type
 
 
 def load_system_instruction() -> str:
@@ -304,13 +333,37 @@ def load_system_instruction() -> str:
         raise RuntimeError(
             "Thiếu file trong thư mục knowledge_base/ (system_prompt.md hoặc rules_and_cases.json)."
         )
+    cache_key = (SYSTEM_PROMPT_PATH.stat().st_mtime_ns, RULES_PATH.stat().st_mtime_ns)
+    if _SYSTEM_INSTRUCTION_CACHE["key"] == cache_key and _SYSTEM_INSTRUCTION_CACHE["value"]:
+        return _SYSTEM_INSTRUCTION_CACHE["value"]
+
     prompt_text = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
-    rules_text = RULES_PATH.read_text(encoding="utf-8")
-    return (
+    raw_rules = RULES_PATH.read_text(encoding="utf-8")
+    try:
+        rules_obj = json.loads(raw_rules)
+        compact_cases = []
+        for c in rules_obj.get("cases", []):
+            if isinstance(c, dict):
+                # Strip YouTube video arrays from prompt; attach_videos_to_cases() injects them after AI returns
+                compact_cases.append({k: v for k, v in c.items() if k != "videos"})
+        compact_rules = {
+            "scoring_rubric": rules_obj.get("scoring_rubric", {}),
+            "conflict_resolution_rules": (rules_obj.get("metadata") or {}).get("conflict_resolution_rules", []),
+            "safety_guardrails": (rules_obj.get("metadata") or {}).get("safety_guardrails", []),
+            "cases": compact_cases,
+        }
+        rules_text = json.dumps(compact_rules, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        rules_text = raw_rules
+
+    compiled = (
         f"{prompt_text}\n\n"
         f"## CƠ SỞ TRI THỨC BẮT BUỘC (rules_and_cases.json)\n"
         f"```json\n{rules_text}\n```"
     )
+    _SYSTEM_INSTRUCTION_CACHE["key"] = cache_key
+    _SYSTEM_INSTRUCTION_CACHE["value"] = compiled
+    return compiled
 
 
 def load_case_videos_map() -> dict[str, list[dict[str, str]]]:
@@ -352,11 +405,12 @@ def attach_videos_to_cases(result: dict, overwrite: bool = True) -> dict:
 
 
 _PROXY_MODEL_MAP = {
+    "gemini-2.5-flash": "gemini-3.8-flash",
+    "gemini-2.5-flash-lite": "gemini-3.8-flash",
+    "gemini-2.5-pro": "gemini-4-argon",
     "gemini-3.5-flash": "gemini-3.8-flash",
     "gemini-3.5-flash-lite": "gemini-3.8-flash",
-    "gemini-3-flash-preview": "gemini-4-neon",
-    "gemini-2.5-flash-lite": "gemini-4-argon",
-    "gemini-2.5-pro": "gemini-4-hydrogen",
+    "gemini-3-flash-preview": "gemini-3.8-flash",
 }
 
 
@@ -392,27 +446,7 @@ class _AnthropicProxyModels:
                 mime_type = (getattr(inline, "mime_type", None) or "application/octet-stream").lower()
                 b64 = base64.b64encode(raw_bytes).decode("ascii")
                 if mime_type.startswith("image/"):
-                    send_bytes = raw_bytes
-                    send_mime = mime_type
-                    if len(raw_bytes) > 300_000:
-                        try:
-                            import cv2
-                            import numpy as np
-
-                            arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-                            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                            if img is not None:
-                                h, w = img.shape[:2]
-                                max_dim = max(h, w)
-                                if max_dim > 1024:
-                                    scale = 1024.0 / max_dim
-                                    img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
-                                ok, enc = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
-                                if ok:
-                                    send_bytes = enc.tobytes()
-                                    send_mime = "image/jpeg"
-                        except Exception:
-                            pass
+                    send_bytes, send_mime = _compress_image_for_ai(raw_bytes, mime_type)
                     blocks.append({
                         "type": "image",
                         "source": {
@@ -454,7 +488,7 @@ class _AnthropicProxyModels:
 
         payload: dict = {
             "model": mapped_model,
-            "max_tokens": 12000,
+            "max_tokens": 6000 if want_json else 2500,
             "stream": True,
             "messages": [{"role": "user", "content": blocks}],
         }
@@ -1621,8 +1655,9 @@ async def analyze_face(
             k: v for k, v in landmarks_data.items() if k != "overlay_points"
         }
 
+        ai_front_bytes, ai_front_mime = _compress_image_for_ai(front_bytes, front_image.content_type)
         parts = [
-            types.Part.from_bytes(data=front_bytes, mime_type=front_image.content_type),
+            types.Part.from_bytes(data=ai_front_bytes, mime_type=ai_front_mime),
         ]
 
         has_side = False
@@ -1633,7 +1668,8 @@ async def analyze_face(
             if len(side_bytes) > MAX_FILE_SIZE_BYTES:
                 raise HTTPException(status_code=400, detail="Ảnh góc nghiêng vượt quá 10MB.")
             if side_bytes:
-                parts.append(types.Part.from_bytes(data=side_bytes, mime_type=side_image.content_type))
+                ai_side_bytes, ai_side_mime = _compress_image_for_ai(side_bytes, side_image.content_type)
+                parts.append(types.Part.from_bytes(data=ai_side_bytes, mime_type=ai_side_mime))
                 has_side = True
 
         user_context = (
@@ -1984,16 +2020,20 @@ async def post_scan_chat(
     prompt_text = "\n".join(transcript_lines)
 
     client = get_gemini_client()
+    native_client = get_native_gemini_client()
     system_instruction = _build_scan_chat_system_prompt(scan_row)
+    is_proxy = isinstance(client, _AnthropicProxyClient)
+    proxy_chat_models = ["gemini-3.8-flash", "gemini-4-argon"]
 
     reply_text = None
     used_model = CHAT_FALLBACK_MODELS[0]
     last_error = None
-    for idx, model_name in enumerate(CHAT_FALLBACK_MODELS):
-        attempts = 2 if idx == 0 else 1
-        for attempt in range(attempts):
+
+    if native_client is not None:
+        for model_name in CHAT_FALLBACK_MODELS:
             try:
-                resp = client.models.generate_content(
+                resp = await asyncio.to_thread(
+                    native_client.models.generate_content,
                     model=model_name,
                     contents=[prompt_text],
                     config=types.GenerateContentConfig(
@@ -2008,15 +2048,41 @@ async def post_scan_chat(
                     break
             except Exception as exc:
                 last_error = exc
-                err_str = str(exc)
-                if "404" in err_str or "NOT_FOUND" in err_str:
+                continue
+
+    if reply_text is None:
+        fallback_models = proxy_chat_models if is_proxy else CHAT_FALLBACK_MODELS
+        for idx, model_name in enumerate(fallback_models):
+            attempts = 1 if is_proxy else (2 if idx == 0 else 1)
+            for attempt in range(attempts):
+                try:
+                    resp = await asyncio.to_thread(
+                        client.models.generate_content,
+                        model=model_name,
+                        contents=[prompt_text],
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            temperature=0.35,
+                        ),
+                    )
+                    text = (resp.text or "").strip()
+                    if text:
+                        reply_text = text
+                        used_model = model_name
+                        break
+                except Exception as exc:
+                    last_error = exc
+                    err_str = str(exc)
+                    if is_proxy and _is_proxy_rate_limit(exc):
+                        break
+                    if "404" in err_str or "NOT_FOUND" in err_str:
+                        break
+                    if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
+                        await asyncio.sleep(1.2)
+                        continue
                     break
-                if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
-                    await asyncio.sleep(1.2)
-                    continue
+            if reply_text is not None or (is_proxy and isinstance(last_error, Exception) and _is_proxy_rate_limit(last_error)):
                 break
-        if reply_text is not None:
-            break
 
     if reply_text is None:
         raise HTTPException(
@@ -2595,7 +2661,8 @@ async def analyze_body(
         if len(front_bytes) > MAX_FILE_SIZE_BYTES:
             raise HTTPException(status_code=400, detail="Ảnh thẳng vượt quá 10MB.")
 
-        parts = [types.Part.from_bytes(data=front_bytes, mime_type=front_image.content_type)]
+        ai_front_bytes, ai_front_mime = _compress_image_for_ai(front_bytes, front_image.content_type)
+        parts = [types.Part.from_bytes(data=ai_front_bytes, mime_type=ai_front_mime)]
         has_side = False
         if side_image and side_image.filename:
             if side_image.content_type not in ALLOWED_IMAGE_TYPES:
@@ -2604,7 +2671,8 @@ async def analyze_body(
             if len(side_bytes) > MAX_FILE_SIZE_BYTES:
                 raise HTTPException(status_code=400, detail="Ảnh nghiêng vượt quá 10MB.")
             if side_bytes:
-                parts.append(types.Part.from_bytes(data=side_bytes, mime_type=side_image.content_type))
+                ai_side_bytes, ai_side_mime = _compress_image_for_ai(side_bytes, side_image.content_type)
+                parts.append(types.Part.from_bytes(data=ai_side_bytes, mime_type=ai_side_mime))
                 has_side = True
 
         bmi = round(weight_kg / ((height_cm / 100.0) ** 2), 1)
@@ -3157,13 +3225,16 @@ async def get_mindset_ai_quota(session: dict = Depends(require_session)):
 
 async def _call_gemini_json(parts: list, system_instruction: str, temperature: float = 0.2) -> tuple[dict, str]:
     client = get_gemini_client()
-    candidate_models = list(CHAT_FALLBACK_MODELS)
+    native_client = get_native_gemini_client()
+    is_proxy = isinstance(client, _AnthropicProxyClient)
+    proxy_models = ["gemini-3.8-flash", "gemini-4-argon"]
     last_error = None
-    for idx, model_name in enumerate(candidate_models):
-        attempts = 2 if idx == 0 else 1
-        for attempt in range(attempts):
+
+    if native_client is not None:
+        for model_name in CHAT_FALLBACK_MODELS:
             try:
-                response = client.models.generate_content(
+                response = await asyncio.to_thread(
+                    native_client.models.generate_content,
                     model=model_name,
                     contents=parts,
                     config=types.GenerateContentConfig(
@@ -3173,23 +3244,44 @@ async def _call_gemini_json(parts: list, system_instruction: str, temperature: f
                     ),
                 )
                 raw_text = (response.text or "").strip()
-                if raw_text.startswith("```"):
-                    raw_text = raw_text.strip("`")
-                    if raw_text.lower().startswith("json"):
-                        raw_text = raw_text[4:].strip()
-                return json.loads(raw_text), model_name
+                return _parse_ai_json(raw_text), model_name
+            except Exception as exc:
+                last_error = exc
+                continue
+
+    candidate_models = proxy_models if is_proxy else list(CHAT_FALLBACK_MODELS)
+    for idx, model_name in enumerate(candidate_models):
+        attempts = 1 if is_proxy else (2 if idx == 0 else 1)
+        for attempt in range(attempts):
+            try:
+                response = await asyncio.to_thread(
+                    client.models.generate_content,
+                    model=model_name,
+                    contents=parts,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        response_mime_type="application/json",
+                        temperature=temperature,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                return _parse_ai_json(raw_text), model_name
             except json.JSONDecodeError as exc:
                 last_error = exc
                 break
             except Exception as exc:
                 last_error = exc
                 err_str = str(exc)
+                if is_proxy and _is_proxy_rate_limit(exc):
+                    break
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     break
                 if ("503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str) and attempt + 1 < attempts:
                     await asyncio.sleep(1.3)
                     continue
                 break
+        if is_proxy and isinstance(last_error, Exception) and _is_proxy_rate_limit(last_error):
+            break
     raise HTTPException(
         status_code=503,
         detail=f"AI đang quá tải tạm thời hoặc không đọc được tệp. Vui lòng thử lại sau vài giây. ({last_error})",
